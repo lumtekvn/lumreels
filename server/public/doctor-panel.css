@@ -95,3 +95,23 @@ dialog.dr-dlg { width: min(760px, calc(100vw - 16px)); }
   .dr-badge { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .fv, .dr-dot.wait { animation: none; } }
+
+/* ---- Nhà cung cấp AI qua API (llmForm trong doctor-panel.js) ---- */
+.llm { margin-top: 10px; display: grid; gap: 12px; }
+.llm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.llm-grid .wide { grid-column: 1 / -1; }
+.llm-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.llm-f > label { font-size: 14px; font-weight: 600; }
+.llm-f .dr-key-in { flex: none; width: 100%; }
+.llm-sel { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 15px; max-width: 100%; }
+.llm-sel:focus, .llm-f .dr-key-in:focus { border-color: var(--accent); }
+.llm-help { margin: 0; font-size: 13px; color: var(--ink-3); }
+.llm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.llm-check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.llm-adv { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
+.llm-adv summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.llm-adv[open] { padding-bottom: 12px; }
+.llm .dr-key-act { margin-top: 0; }
+.llm .dr-key-msg { margin: 0; overflow-wrap: anywhere; }
+.llm .dr-key-note { margin: 0; }
+@media (max-width: 640px) { .llm-grid { grid-template-columns: 1fr; } }

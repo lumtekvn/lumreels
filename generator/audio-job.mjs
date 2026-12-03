@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import Anthropic from '@anthropic-ai/sdk';
+import { createLLM, isAuthError, errText, textOf } from './llm.mjs';
 import { readJob, jobDir, guidancePath, logTo, exportOutput } from './jobs.mjs';
 import { resolveRewriteEngine } from './rewrite.mjs';
 import { probe } from '../engine/lib.mjs';
@@ -67,8 +67,8 @@ ${brief ? `\nbrief.json (ô nội dung trên màn hình):\n${brief}` : ''}`;
   catch (e) {
     // khoá API sai (401/403) mà máy có Claude Code → thử claude, như "Viết lại kịch bản"
     const { findClaude } = await import('./claude.mjs');
-    if (engine === 'api' && (e.status === 401 || e.status === 403) && findClaude()) { log(`lời đọc: API lỗi ${e.status}, chuyển Claude Code`); text = await viaClaude(prompt); }
-    else throw new Error('AI viết lời đọc lỗi: ' + String(e.message).slice(0, 200));
+    if (engine === 'api' && isAuthError(e) && findClaude()) { log(`lời đọc: API lỗi ${e.status}, chuyển Claude Code`); text = await viaClaude(prompt); }
+    else throw new Error('AI viết lời đọc lỗi: ' + errText(e).slice(0, 200));
   }
   const m = text.match(/\{[\s\S]*\}/);
   let lines;
@@ -79,9 +79,9 @@ ${brief ? `\nbrief.json (ô nội dung trên màn hình):\n${brief}` : ''}`;
   return lines;
 }
 async function viaApi(prompt) {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: AI_TIMEOUT_MS });
-  const msg = await client.messages.create({ model: process.env.REWRITE_MODEL || 'claude-haiku-5-5', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] });
-  return (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+  const llm = createLLM({ maxRetries: 1, timeoutMs: AI_TIMEOUT_MS });
+  const msg = await llm.message({ model: llm.models.rewrite, maxTokens: 1000, content: prompt }); // Anthropic: REWRITE_MODEL || claude-haiku-5-5 như cũ
+  return textOf(msg);
 }
 async function viaClaude(prompt) {
   const { spawnClaude } = await import('./claude.mjs');

@@ -8,7 +8,7 @@ import { config, resolveModel } from './config.mjs';
 import { buildPrompt, pickGuidance, normGuidanceLang } from './prompt.mjs';
 import { runClaude, findClaude } from './claude.mjs';
 import { runApi, authMessage } from './api.mjs';
-import { cachedCheck } from './user-key.mjs';
+import { llmReady, llmKnownRejected } from './llm.mjs';
 import { preview } from '../engine/preview.mjs';
 import { render } from '../engine/render.mjs';
 import { lintScene, syncLib } from '../engine/lib.mjs';
@@ -223,11 +223,11 @@ export function jobRestricted(job) {
   return isRestrictedSource(job?.templateSource || 'builtin');
 }
 
-/** auto → api (có ANTHROPIC_API_KEY) → claude (có lệnh claude) → manual. */
+/** auto → api (khoá Anthropic, hoặc nhà cung cấp khác đã cấu hình đủ, xem llm.mjs) → claude (có lệnh claude) → manual. */
 export function resolveMode(mode) {
   if (mode !== 'auto') return mode;
   // khoá đã biết là sai (401/403 gần đây) mà máy có Claude Code → đi thẳng Claude Code, khỏi gọi API ăn 401 trước
-  if (config.hasApiKey() && !(cachedCheck(process.env.ANTHROPIC_API_KEY)?.valid === false && findClaude())) return 'api';
+  if (llmReady() && !(llmKnownRejected() && findClaude())) return 'api';
   if (findClaude()) return 'claude';
   return 'manual';
 }
@@ -284,10 +284,10 @@ export async function runJob(id, { force = false } = {}) {
       // Khoá sai/thu hồi (401/403): chế độ Tự động + máy có Claude Code → dựng bằng Claude Code (giống rewrite.mjs)
       const claudeOk = !!findClaude();
       if (job.mode === 'auto' && claudeOk) {
-        log(`api lỗi ${r.status} (khoá Anthropic không hợp lệ) → chuyển sang Claude Code`);
+        log(`api lỗi ${r.status} (khoá ${r.provider || 'Anthropic'} không hợp lệ) → chuyển sang Claude Code`);
         job = setStatus(readJob(id), 'generating', { engine: 'claude', fallbackFrom: `api lỗi ${r.status}` });
         r = await viaClaude();
-      } else r = { ...r, error: authMessage(r.status, { claudeAvailable: claudeOk }) };
+      } else r = { ...r, error: authMessage(r.status, { claudeAvailable: claudeOk, provider: r.provider || 'Anthropic' }) };
     }
     if (!r.ok) return setStatus(job, 'error', { error: r.error });
     return await renderJob(id, { claimed: true });

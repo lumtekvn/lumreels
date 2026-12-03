@@ -368,9 +368,9 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || t('err.status', { s: r.status }));
       rwResult = j;
-      const eng = j.engine === 'api' ? 'Claude API' : 'Claude Code';
-      const cost = j.usage?.costUSD != null ? ` · ≈ $${Number(j.usage.costUSD).toFixed(3)}` : '';
-      rwSet(() => rwShow('', `<div class="rw-h"><span>${esc(t('rw.title', { id: j.templateId, d: fmtDur(j.durationS) }))}</span><span class="eng">${eng}${cost}</span></div>
+      const eng = j.engine === 'api' ? (j.usage?.provider || 'Claude API') : 'Claude Code';
+      const cost = j.usage?.costUSD != null ? ` · ≈ $${Number(j.usage.costUSD).toFixed(3)}` : j.engine === 'api' && j.usage ? t('rw.costUnknown') : '';
+      rwSet(() => rwShow('', `<div class="rw-h"><span>${esc(t('rw.title', { id: j.templateId, d: fmtDur(j.durationS) }))}</span><span class="eng">${esc(eng)}${esc(cost)}</span></div>
         <pre id="rwScript">${esc(j.script)}</pre>
         ${j.notes ? `<div class="rw-n">${esc(j.notes)}</div>` : ''}
         ${j.fallbackFrom ? `<div class="rw-n">${esc(t('rw.fallback', { why: j.fallbackFrom }))}</div>` : ''}
@@ -493,7 +493,7 @@
           <span class="tt"></span></div>
         <div class="jid">${j.id} · ${fmtDur(j.durationS)} · ${ar} · ${esc(modeLabel(j.engine || j.mode) || j.mode)}${j.model && j.model.alias && (j.engine || j.mode) !== 'manual' ? ' · ' + esc(j.model.alias) : ''} ${out ? '· ' + out : ''}</div>
         ${j.status === 'scheduled' ? `<div class="cost">${esc(t('job.at', { t: fmtTime(j.runAt) }))}</div>` : ''}
-        ${j.usage ? `<div class="cost">${esc(t('job.api', { i: (j.usage.inputTokens / 1000).toFixed(1), o: (j.usage.outputTokens / 1000).toFixed(1), c: j.usage.costUSD.toFixed(3) }))}</div>` : ''}
+        ${j.usage ? `<div class="cost">${esc(t(j.usage.costUSD == null ? 'job.apiNoCost' : 'job.api', { i: (j.usage.inputTokens / 1000).toFixed(1), o: (j.usage.outputTokens / 1000).toFixed(1), c: Number(j.usage.costUSD || 0).toFixed(3) }))}${j.usage.provider ? ' · ' + esc(j.usage.provider) : ''}</div>` : ''}
         ${j.output?.exported ? `<div class="cost">${esc(t('job.exported', { p: j.output.exported }))}</div>` : ''}
         <div class="content">${esc(j.content)}</div>
         ${running && last ? `<div class="jid">${esc(last)}</div>` : ''}
@@ -616,6 +616,8 @@
       if (first) $('#mode').value = c.defaultMode;
       $('#mode').querySelector('[value=claude]').disabled = !c.claudeAvailable;
       $('#mode').querySelector('[value=api]').disabled = !c.apiAvailable;
+      // nhà cung cấp khác Anthropic (Kiểm tra máy → Nhà cung cấp AI): đổi nhãn ô "Claude API"
+      $('#mode').querySelector('[value=api]').textContent = c.apiProvider && c.apiProvider !== 'anthropic' ? 'API · ' + (c.apiProviderLabel || c.apiProvider) : 'Claude API';
       if ($('#mode').selectedOptions[0]?.disabled) $('#mode').value = 'auto';
       modeHint();
     }).catch(() => {});

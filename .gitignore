@@ -14,6 +14,7 @@ _out_test/
 # bí mật
 .env
 .env.*
+!.env.example
 
 # tài liệu tham chiếu riêng (video tham chiếu, manifest nguồn, log gỡ dấu) — không đưa lên repo
 templates/ref/

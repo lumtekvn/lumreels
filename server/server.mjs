@@ -11,6 +11,7 @@ import {
 import { findClaude } from '../generator/claude.mjs';
 import { rewriteScript, resolveRewriteEngine, REWRITE_MAX_CHARS } from '../generator/rewrite.mjs';
 import { config } from '../generator/config.mjs';
+import { llmReady, activeProviderId, providerConfig } from '../generator/llm.mjs';
 import { reAudio, listVersions, audioBusy, saveAudioSpec } from '../generator/audio-job.mjs';
 import { audioOptions, normalizeAudioPrefs, voiceEngine, sampleTextFor } from '../engine/audio/prefs.mjs';
 import { MUSIC_STYLES, writeMusic } from '../engine/audio/music.mjs';
@@ -263,7 +264,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/templates' && req.method === 'GET') return send(res, 200, templateList());
     if (p === '/api/version' && req.method === 'GET') return send(res, 200, { version: PKG_VERSION, update: updateState });
     if (p === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: config.hasApiKey(), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
+      return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: llmReady(), apiProvider: activeProviderId(), apiProviderLabel: ((c) => (c.id === 'custom' && c.origin ? new URL(c.origin).host : c.label))(providerConfig()), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
     }
     if (p === '/api/rewrite' && req.method === 'POST') {
       // Chống bấm liên tục: mỗi lúc 1 lượt, cách nhau ≥ 3 giây.

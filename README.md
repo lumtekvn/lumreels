@@ -99,6 +99,15 @@ If the Anthropic key is wrong or revoked (401/403) and Claude Code is available,
 
 **Remove key from app** falls back to 2 or 3 if present. Changing the key in the app takes effect immediately, no restart.
 
+**Other AI providers (optional).** The `api` engine can also go through a third-party provider: **System check** → *AI provider (API)* → pick **OpenRouter**, **DeepSeek**, **Gemini**, **Ollama** or **LM Studio** (both run on this computer), or **Custom** (any OpenAI-compatible `/chat/completions` or Anthropic-compatible `/v1/messages` endpoint). Fill in the Base URL (pre-filled from each provider's docs), the API key, and the model names for scenes / review / script rewrite (free text; review and rewrite default to the scene model), then **Test connection** (one tiny request; it tells you plainly about 401, a wrong path (404), a wrong model name or a timeout) and **Save and use**.
+
+- Each provider has its own key, stored in the same `~/.lumreels/credentials.json` with the same locked-down permissions, shown only by its last 4 characters. A key is tied to the host it was saved for: point the Base URL at a different host and the old key is dropped instead of being sent there.
+- Base URLs must be `https://`; plain `http://` is only allowed for `localhost` / `127.0.0.1`.
+- Cost: enter $ per 1M input/output tokens if you want it tracked; otherwise the cost shows as "unknown" (no guessing with Anthropic prices). The Opus/Sonnet/Haiku model picker only applies to Anthropic.
+- Untick *Model accepts images* for text-only models (DeepSeek, most local models): the template frames are then left out.
+- Settings in the app win over `.env`: `LLM_PROVIDER`, `LLM_KIND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_GEN_MODEL`, `LLM_REVIEW_MODEL`, `LLM_REWRITE_MODEL`, `LLM_PRICE_IN`, `LLM_PRICE_OUT`, `LLM_VISION`, `LLM_MAX_TOKENS` (see `.env.example`).
+- The **Claude Code** engine is unchanged and always uses your own Claude sign-in. LumReels deliberately does not pass a third-party `ANTHROPIC_BASE_URL` to it, because that would send your Claude login token to that provider.
+
 **System check** (`GET /api/doctor`) lists Node, ffmpeg, Chrome, free disk space, an AI scene writer (required) and the API key, Claude Code, voices, Git, Ollama (optional), each with a fix. It opens by itself on first launch when something required is missing; once everything required is there and you have no videos yet, a **Make your first video** card appears (template 009, vertical 9:16, 10 seconds, sample text included) that builds with one click.
 
 **Voice-over** is optional. Music and sound effects need nothing extra.

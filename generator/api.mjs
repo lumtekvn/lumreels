@@ -6,9 +6,8 @@
 // Khoá bị từ chối (401/403) → trả { authError: true } để jobs.mjs chuyển sang Claude Code nếu máy có (giống rewrite.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import Anthropic from '@anthropic-ai/sdk';
-import { config, costOf } from './config.mjs';
-import { markKeyRejected } from './user-key.mjs';
+import { config } from './config.mjs';
+import { createLLM, llmReady, isAuthError, errText, textOf } from './llm.mjs';
 import { preview } from '../engine/preview.mjs';
 import { lintScene, syncLib } from '../engine/lib.mjs';
 import { screenLang, screenTextCheck } from './prompt.mjs';
@@ -26,9 +25,6 @@ Trả lời ĐÚNG 2 khối code, không gì khác:
 function img(file) {
   return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(file).toString('base64') } };
 }
-function textOf(msg) {
-  return (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
-}
 function block(text, lang) {
   const re = new RegExp('```' + lang + '\\s*\\n([\\s\\S]*?)\\n```', 'i');
   const m = text.match(re);
@@ -43,36 +39,35 @@ function block(text, lang) {
 }
 
 /** Câu báo lỗi khoá dễ hiểu (không chứa khoá). */
-export function authMessage(status, { claudeAvailable = false } = {}) {
+export function authMessage(status, { claudeAvailable = false, provider = 'Anthropic' } = {}) {
   const what = status === 403
-    ? 'Khoá Anthropic không có quyền dùng model này (lỗi 403).'
-    : 'Khoá Anthropic không hợp lệ hoặc đã bị thu hồi (lỗi 401).';
+    ? `Khoá ${provider} không có quyền dùng model này (lỗi 403).`
+    : `Khoá ${provider} không hợp lệ hoặc đã bị thu hồi (lỗi 401).`;
+  const where = provider === 'Anthropic' ? ' (lấy ở console.anthropic.com)' : '';
   const fix = claudeAvailable
     ? ' Máy có Claude Code: chọn "Ai dựng cảnh: Claude Code" rồi dựng lại, hoặc mở "Kiểm tra máy" để dán khoá mới.'
-    : ' Mở "Kiểm tra máy" để dán khoá mới (lấy ở console.anthropic.com), hoặc cài Claude Code để dựng không cần khoá.';
+    : ` Mở "Kiểm tra máy" để dán khoá mới${where}, hoặc cài Claude Code để dựng không cần khoá.`;
   return what + fix;
 }
 
 export async function runApi(job, dir, prompt, log, saveUsage = () => {}) {
-  if (!config.hasApiKey()) return { ok: false, error: 'Chưa có khoá Anthropic. Mở "Kiểm tra máy" để dán khoá, hoặc chọn Ai dựng cảnh: Claude Code.' };
-  const apiKey = process.env.ANTHROPIC_API_KEY; // giữ khoá của lượt này (đổi khoá giữa job không đánh dấu nhầm khoá mới)
-  const client = new Anthropic({ apiKey, maxRetries: 2 });
-  const usage = { calls: [], inputTokens: 0, outputTokens: 0, costUSD: 0 };
+  if (!llmReady()) return { ok: false, error: 'Chưa cấu hình AI qua API (khoá / nhà cung cấp). Mở "Kiểm tra máy" để dán khoá, hoặc chọn Ai dựng cảnh: Claude Code.' };
+  const llm = createLLM({ maxRetries: 2 }); // giữ client + khoá của lượt này (đổi khoá giữa job không đánh dấu nhầm khoá mới)
+  // chi phí: Anthropic chính thức theo bảng giá; nhà khác chỉ khi người dùng nhập giá, không thì null = "không rõ"
+  const usage = { calls: [], inputTokens: 0, outputTokens: 0, costUSD: 0, ...(llm.official ? {} : { provider: llm.label }) };
   const record = (model, purpose, u) => {
-    const c = costOf(model, u);
+    const c = llm.cost(model, u);
     usage.calls.push({ model, purpose, input_tokens: u.input_tokens, output_tokens: u.output_tokens,
-      cache_read_input_tokens: u.cache_read_input_tokens || 0, cache_creation_input_tokens: u.cache_creation_input_tokens || 0, costUSD: +c.toFixed(5) });
+      cache_read_input_tokens: u.cache_read_input_tokens || 0, cache_creation_input_tokens: u.cache_creation_input_tokens || 0, costUSD: c === null ? null : +c.toFixed(5) });
     usage.inputTokens += (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
     usage.outputTokens += u.output_tokens || 0;
-    usage.costUSD = +(usage.costUSD + c).toFixed(5);
+    usage.costUSD = c === null || usage.costUSD === null ? null : +(usage.costUSD + c).toFixed(5);
     saveUsage(usage);
-    log(`api ${purpose}: ${model} in ${u.input_tokens}+${u.cache_read_input_tokens || 0}c out ${u.output_tokens} ≈ $${c.toFixed(4)} (tổng $${usage.costUSD.toFixed(4)})`);
+    const money = c === null ? 'chi phí không rõ' : `≈ $${c.toFixed(4)} (tổng $${usage.costUSD.toFixed(4)})`;
+    log(`api ${purpose}: ${llm.official ? '' : llm.label + ' · '}${model} in ${u.input_tokens}+${u.cache_read_input_tokens || 0}c out ${u.output_tokens} ${money}`);
   };
   const call = async (model, purpose, content, maxTokens = 64000) => {
-    const msg = await client.messages.stream({
-      model, max_tokens: maxTokens,
-      messages: [{ role: 'user', content }],
-    }).finalMessage();
+    const msg = await llm.message({ model, maxTokens, content, stream: true });
     record(model, purpose, msg.usage);
     if (msg.stop_reason === 'refusal') throw new Error(`${model} từ chối (${msg.stop_details?.category || 'không rõ'})`);
     if (msg.stop_reason === 'max_tokens') log(`api ${purpose}: chạm max_tokens, đầu ra có thể bị cắt`);
@@ -91,7 +86,7 @@ export async function runApi(job, dir, prompt, log, saveUsage = () => {}) {
 
   try {
     // ---- 1. sinh cảnh ----
-    const genModel = job.model?.id || config.genModel();
+    const genModel = llm.official ? job.model?.id || config.genModel() : llm.models.gen;
     log(`api: sinh cảnh bằng ${genModel}`);
     const genContent = [...(hasRef ? [img(refSheet)] : []), { type: 'text', text: prompt + API_NOTE }];
     let text = await call(genModel, 'sinh cảnh', genContent);
@@ -109,7 +104,7 @@ export async function runApi(job, dir, prompt, log, saveUsage = () => {}) {
     }
 
     // ---- 2. duyệt bằng ảnh preview, tối đa 2 vòng ----
-    const reviewModel = config.reviewModel();
+    const reviewModel = llm.official ? config.reviewModel() : llm.models.review;
     const rounds = config.maxReviewRounds();
     for (let round = 1; round <= rounds; round++) {
       const pv = await preview(sceneDir, path.join(dir, 'preview.jpg'), log, { restricted: !!job.restricted });
@@ -149,11 +144,9 @@ So ẢNH 1 với ẢNH 2 và guidance. Trả lời từng câu §12 "Tự kiểm
     }
     return { ok: true, usage };
   } catch (e) {
-    if (e instanceof Anthropic.APIError && (e.status === 401 || e.status === 403)) {
-      markKeyRejected(apiKey, e.status);
-      return { ok: false, authError: true, status: e.status, error: authMessage(e.status), usage };
+    if (isAuthError(e)) { // llm.mjs đã ghi nhận khoá bị từ chối (Kiểm tra máy báo đúng)
+      return { ok: false, authError: true, status: e.status, provider: llm.label, error: authMessage(e.status, { provider: llm.label }), usage };
     }
-    const msg = e instanceof Anthropic.APIError ? `API ${e.status ?? ''} ${e.name}: ${String(e.message).slice(0, 300)}` : e.message;
-    return { ok: false, error: msg, usage };
+    return { ok: false, error: errText(e), usage };
   }
 }

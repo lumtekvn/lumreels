@@ -16,12 +16,50 @@ export const credFile = () => path.join(userHome(), 'credentials.json');
 export function keyShapeOk(k) {
   return typeof k === 'string' && /^[\x21-\x7e]{20,300}$/.test(k);
 }
-/** Chỉ 4 ký tự cuối, để người dùng nhận ra khoá nào đang dùng. */
-export const keyHint = (k) => (k ? '…' + String(k).slice(-4) : null);
+/** Chỉ 4 ký tự cuối, để người dùng nhận ra khoá nào đang dùng. Khoá ngắn (< 16 ký tự) không lộ ký tự nào. */
+export const keyHint = (k) => (!k ? null : String(k).length < 16 ? '••••' : '…' + String(k).slice(-4));
 const fp = (k) => crypto.createHash('sha256').update(String(k)).digest('hex').slice(0, 16);
 
-function readCred() {
-  try { return JSON.parse(fs.readFileSync(credFile(), 'utf8')) || {}; } catch { return {}; }
+/**
+ * ANTHROPIC_BASE_URL (nếu có) qua cùng luật với base URL nhà cung cấp: https://, hoặc http:// chỉ cho localhost;
+ * không user:pass, không ?query/#. Trả URL (không "/" cuối), mặc định https://api.anthropic.com; sai luật → null (không gửi khoá).
+ */
+export function anthropicBaseURL() {
+  const raw = String(process.env.ANTHROPIC_BASE_URL || '').trim();
+  if (!raw) return 'https://api.anthropic.com';
+  try {
+    const u = new URL(raw);
+    const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname);
+    if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local)) || u.username || u.password || u.search || u.hash) return null;
+    return (u.origin + u.pathname).replace(/\/+$/, '');
+  } catch { return null; }
+}
+
+// File hỏng (không phải JSON): đổi tên thành credentials.json.corrupt-<thời điểm> để không ghi đè mất khoá, và nhớ để báo lên UI.
+let corrupt = null; // { file, at }
+/** File khoá hỏng đã được dời đi (để Kiểm tra máy báo), hoặc null. */
+export const credCorruption = () => corrupt;
+/**
+ * Đọc credentials.json. Không có file → {}. JSON hỏng → dời file sang .corrupt-<ts>, trả {}.
+ * Lỗi đọc khác (quyền, khoá file…): forWrite → ném lỗi (KHÔNG ghi đè), đọc thường → {}.
+ */
+function readCred({ forWrite = false } = {}) {
+  const file = credFile();
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (e.code === 'ENOENT') return {};
+    if (forWrite) throw Object.assign(new Error('Không đọc được file khoá ~/.lumreels/credentials.json (' + e.code + '), không ghi đè.'), { code: 'cred_unreadable' });
+    return {};
+  }
+  try {
+    const j = JSON.parse(text);
+    if (j && typeof j === 'object' && !Array.isArray(j)) return j;
+  } catch { /* hỏng → dời đi bên dưới */ }
+  const moved = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  try { fs.renameSync(file, moved); corrupt = { file: path.basename(moved), at: new Date().toISOString() }; } catch (e) {
+    throw Object.assign(new Error('File khoá ~/.lumreels/credentials.json bị hỏng và không dời đi được, không ghi đè.'), { code: 'cred_corrupt' });
+  }
+  return {};
 }
 
 /** Siết quyền file chỉ chủ sở hữu đọc/ghi. Trả true nếu làm được. */
@@ -46,6 +84,69 @@ export function credFileRestricted() {
   return true;
 }
 
+/**
+ * Ghi đè toàn bộ credentials.json nguyên tử (file tạm đã siết quyền → đổi tên). Trả true nếu file cuối siết được quyền.
+ * Không siết được quyền file tạm → xoá file tạm, ném lỗi code 'restrict' (không ghi khoá ra file người khác đọc được).
+ */
+function writeCred(data) {
+  fs.mkdirSync(userHome(), { recursive: true });
+  const file = credFile();
+  if (!Object.keys(data).length) { fs.rmSync(file, { force: true }); return true; }
+  const tmp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+  if (!restrict(tmp)) {
+    fs.rmSync(tmp, { force: true });
+    throw Object.assign(new Error('Không khoá được quyền file khoá (chỉ tài khoản của bạn đọc được), nên không lưu. Dùng biến môi trường thay thế.'), { code: 'restrict' });
+  }
+  fs.renameSync(tmp, file);
+  return restrict(file);
+}
+
+// ---- nhà cung cấp AI bên thứ 3 (generator/llm.mjs): cài đặt + mỗi nhà 1 khoá, cùng file, cùng cách siết quyền ----
+//   credentials.json: { llm: { active, providers: { <id>: {kind, baseURL, models, price, vision, maxTokens} } },
+//                       llmKeys: { <id>: { key, origin, savedAt } } }
+//   origin = scheme://host:port của base URL lúc lưu khoá: đổi base URL sang host khác thì khoá cũ KHÔNG được gửi tới host mới.
+/** Khoá nhà cung cấp hợp lệ về hình thức: 8–500 ký tự in được, không khoảng trắng. */
+export const providerKeyShapeOk = (k) => typeof k === 'string' && /^[\x21-\x7e]{8,500}$/.test(k);
+/** Cài đặt nhà cung cấp (không có khoá). */
+export function readLlmSettings() {
+  const l = readCred().llm;
+  return l && typeof l === 'object' ? { active: typeof l.active === 'string' ? l.active : null, providers: l.providers && typeof l.providers === 'object' ? l.providers : {} } : { active: null, providers: {} };
+}
+/** Ghi cài đặt nhà cung cấp. Trả { restricted }. */
+export function saveLlmSettings(settings) {
+  const data = readCred({ forWrite: true });
+  data.llm = { active: settings.active || null, providers: settings.providers || {} };
+  return { restricted: writeCred(data) };
+}
+/** { key, origin } của 1 nhà cung cấp, hoặc null. */
+export function readProviderKey(id) {
+  const all = readCred().llmKeys;
+  const e = all && typeof all === 'object' && Object.hasOwn(all, id) ? all[id] : null; // 'constructor'/'__proto__' không lọt
+  return e && providerKeyShapeOk(e.key) ? { key: e.key, origin: typeof e.origin === 'string' ? e.origin : null } : null;
+}
+/** Danh sách id nhà cung cấp có khoá + 4 ký tự cuối (không bao giờ trả khoá). */
+export function providerKeyHints() {
+  const out = {};
+  for (const [id, e] of Object.entries(readCred().llmKeys || {})) if (e && providerKeyShapeOk(e.key)) out[id] = { hint: keyHint(e.key), origin: e.origin || null };
+  return out;
+}
+export function saveProviderKey(id, key, origin) {
+  const k = String(key || '').trim();
+  if (!providerKeyShapeOk(k)) throw new Error('Khoá không đúng dạng (8–500 ký tự, không có dấu cách)');
+  const data = readCred({ forWrite: true });
+  data.llmKeys = { ...(data.llmKeys || {}), [id]: { key: k, origin, savedAt: new Date().toISOString() } };
+  return { hint: keyHint(k), restricted: writeCred(data) };
+}
+export function removeProviderKey(id) {
+  const data = readCred({ forWrite: true });
+  if (!data.llmKeys || !Object.hasOwn(data.llmKeys, id)) return false;
+  delete data.llmKeys[id];
+  if (!Object.keys(data.llmKeys).length) delete data.llmKeys;
+  writeCred(data);
+  return true;
+}
+
 /** Khoá đã lưu trong app, hoặc null. */
 export function readUserKey() {
   const k = readCred().anthropicApiKey;
@@ -56,25 +157,17 @@ export function readUserKey() {
 export function saveUserKey(key) {
   const k = String(key || '').trim();
   if (!keyShapeOk(k)) throw new Error('Khoá không đúng dạng (20–300 ký tự, không có dấu cách)');
-  fs.mkdirSync(userHome(), { recursive: true });
-  const file = credFile();
-  const data = { ...readCred(), anthropicApiKey: k, savedAt: new Date().toISOString() };
-  const tmp = file + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
-  restrict(tmp);
-  fs.renameSync(tmp, file);
-  const restricted = restrict(file);
+  const data = { ...readCred({ forWrite: true }), anthropicApiKey: k, savedAt: new Date().toISOString() };
+  const restricted = writeCred(data);
   return { hint: keyHint(k), restricted };
 }
 
-/** Xoá khoá đã lưu trong app (giữ các mục khác của credentials.json nếu có). */
+/** Xoá khoá đã lưu trong app (giữ các mục khác của credentials.json nếu có; ghi nguyên tử). */
 export function removeUserKey() {
-  const file = credFile();
-  const data = readCred();
+  const data = readCred({ forWrite: true });
   if (!('anthropicApiKey' in data)) return false;
   delete data.anthropicApiKey; delete data.savedAt;
-  if (Object.keys(data).length) { fs.writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 }); restrict(file); }
-  else fs.rmSync(file, { force: true });
+  writeCred(data);
   return true;
 }
 
@@ -93,12 +186,13 @@ export async function checkKey(key, { fresh = false, timeoutMs = 10000 } = {}) {
   const f = fp(key);
   const hit = cache.get(f);
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.result;
-  const base = String(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '');
+  const base = anthropicBaseURL();
+  if (!base) return { valid: null, status: null, code: 'bad_url', checkedAt: new Date().toISOString() }; // ANTHROPIC_BASE_URL sai luật: không gửi khoá
   let result;
   try {
     const r = await fetch(`${base}/v1/models?limit=1`, {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs), redirect: 'manual', // không theo chuyển hướng: khoá không đi sang host khác
     });
     const s = r.status;
     const code = s === 200 ? 'ok' : s === 401 ? 'invalid' : s === 403 ? 'forbidden' : s === 429 ? 'rate_limited' : s >= 500 ? 'server' : 'unknown';
