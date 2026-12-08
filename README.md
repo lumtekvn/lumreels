@@ -35,6 +35,7 @@
 | ⏱️ **3 seconds to 10 minutes** | Type `90` or `1:30`. Long videos are split into scenes, and every frame is a pure function of time, so renders are deterministic. |
 | 🔤 **Typography that holds up** | 25 font families with full Vietnamese diacritics. Missing glyphs, overflowing text and tiny type are flagged before rendering. |
 | ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Vietnamese), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| 🎞️ **Long video to reels** (beta) | Paste a file path or a YouTube link (yt-dlp, only videos you have the rights to) of a podcast or livestream up to 4 hours: LumReels transcribes it in resumable 5-minute blocks, Claude picks moments that stand on their own, scores them 0–100 and says why. Review, nudge the edges, pick a style per clip, then build each one into a 9:16 reel you can keep editing in Studio, or let it auto-build the top N. UI tab, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
 
 ## Style library
 

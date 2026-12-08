@@ -78,12 +78,15 @@ export function pyEnv(extra = {}) {
  * Chạy `python -X utf8 edit/py/lumedit.py <args>`. onProgress nhận object của mỗi dòng "@progress". env: biến thêm (vd FX_VCODEC_ARGS).
  * Trả {ok, result, code, log}. result = JSON của dòng "@result" cuối cùng.
  */
-export function runLumedit(args, { onProgress, onLine, env = {}, timeoutMs = 3 * 60 * 60 * 1000 } = {}) {
+export function runLumedit(args, { onProgress, onLine, env = {}, timeoutMs = 3 * 60 * 60 * 1000, signal = null } = {}) {
   return new Promise((resolve) => {
     if (!venvReady()) return resolve({ ok: false, code: 3, error: 'Chưa cài môi trường Edit: chạy node edit/setup.mjs', log: '' });
     const p = spawn(venvPython(), ['-X', 'utf8', LUMEDIT, ...args], { cwd: PACK, env: pyEnv(env), windowsHide: true });
     let log = ''; let buf = ''; let result = null;
     const timer = setTimeout(() => { log += '\n[lumedit] quá thời gian, dừng\n'; p.kill(); }, timeoutMs);
+    // signal (AbortSignal, tuỳ chọn — cắt clip dài: nút Dừng): huỷ → dừng tiến trình Python
+    const stop = () => { log += '\n[lumedit] đã huỷ\n'; p.kill(); };
+    if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
     const feed = (d) => {
       const s = d.toString();
       log += s; buf += s;
@@ -100,6 +103,7 @@ export function runLumedit(args, { onProgress, onLine, env = {}, timeoutMs = 3 *
     p.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, code: -1, error: String(e), log }); });
     p.on('close', (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
       if (buf.startsWith('@result ')) { try { result = JSON.parse(buf.slice(8)); } catch { /* bỏ qua */ } }
       const ok = code === 0 && result?.ok === true;
       resolve({ ok, code, result, log, error: ok ? undefined : (result?.error || log.trim().split(/\r?\n/).slice(-6).join('\n')) });

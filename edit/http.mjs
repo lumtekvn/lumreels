@@ -19,12 +19,13 @@
 //   DELETE /api/edits/:id             → xoá hẳn thư mục edits/<id>
 //   GET    /edits/:id/(out.mp4|out-r<n>.mp4|preview.jpg|preview-final.jpg|edl.json|base.mp4|strip-out*.jpg|music*.wav…)
 //   GET    /edit-styles/thumbs/<id>.webp  → ảnh minh hoạ dọc của thẻ kiểu (lưới chọn kiểu)
+//   GET    /edit-styles/demos/<id>.mp4    → clip demo 5 s, không tiếng của thẻ kiểu (thư viện kiểu edit)
 import fs from 'node:fs';
 import path from 'node:path';
 import { MUSIC_LIST, MUSIC_STYLES, writeMusic } from '../engine/audio/music.mjs';
 import {
   ID_RE, EDITS, editDir, newEditId, createEdit, runEditJob, reviseEditJob, editView, listEdits, editStyles, editReady, readEditJob,
-  markStaleEdits, deleteEdit, STYLE_THUMBS, manualState, manualEditJob, addMusicUpload, checkMusic, currentOut,
+  markStaleEdits, deleteEdit, STYLE_THUMBS, STYLE_DEMOS, manualState, manualEditJob, addMusicUpload, checkMusic, currentOut,
 } from './jobs.mjs';
 import { installStatus, startInstall } from './setup-run.mjs';
 import { stripOf, waveOf, musicFileFor, isMusicName } from './studio-media.mjs';
@@ -171,6 +172,8 @@ window.gfxRender = gfxRender;
   }
   const th = /^\/edit-styles\/thumbs\/([a-z0-9-]{1,40}\.webp)$/.exec(p);
   if (th && (req.method === 'GET' || req.method === 'HEAD')) { serveFile(req, res, STYLE_THUMBS, th[1]); return true; }
+  const dm = /^\/edit-styles\/demos\/([a-z0-9-]{1,40}\.mp4)$/.exec(p);
+  if (dm && (req.method === 'GET' || req.method === 'HEAD')) { serveFile(req, res, STYLE_DEMOS, dm[1]); return true; }
   if (!p.startsWith('/api/edit') && !p.startsWith('/edits/')) return false;
   if (['POST', 'DELETE', 'PUT', 'PATCH'].includes(req.method) && !originOk(req, allowedHosts)) { sendAndClose(res, req, send, 403, { error: 'origin không hợp lệ' }); return true; }
 

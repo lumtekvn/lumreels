@@ -28,6 +28,7 @@ import { buildEditMix } from './audio.mjs';
 import { pickEncoder, videoArgs } from './encoder.mjs';
 import { applyPatch, applyManual } from './manual.mjs';
 import { scriptFixes } from './reel.mjs';
+import { applyTreat, alignRange } from './long-treat.mjs';
 
 export const EDITS = path.join(ROOT, 'edits');
 const wordKey = (w) => w.toLowerCase().normalize('NFC').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -80,6 +81,12 @@ async function editVideoIn(video, opts) {
     const names = parseNames(opts.names);
     log(`edit ${id}: ${path.basename(video)} · khung ${OUT.ratio} (${OUT.width}×${OUT.height}) · kiểu ${style.id}${opts.draft ? ' · bản nháp (phụ đề PIL)' : ''}${opts.music ? ' · nhạc ' + path.basename(opts.music) : ''}${names.length ? ' · tên riêng: ' + names.join(', ') : ''}`);
 
+    // reel cắt từ clip dài (edit/long.mjs): keepRange = đoạn đã chọn trên file nguồn ngắn (đệm 1 s hai đầu),
+    // treat = cách xử lý máy quyết/người dùng ghi đè, lang = ngôn ngữ chép lời. Không truyền thì như cũ.
+    const keepRange = opts.keepRange && Number.isFinite(opts.keepRange.start) && Number.isFinite(opts.keepRange.end) ? { start: +opts.keepRange.start, end: +opts.keepRange.end, ...(Array.isArray(opts.keepRange.head) ? { head: opts.keepRange.head } : {}), ...(Array.isArray(opts.keepRange.tail) ? { tail: opts.keepRange.tail } : {}) } : null;
+    const treat = opts.treat && typeof opts.treat === 'object' ? opts.treat : null;
+    const pyLang = ['vi', 'en'].includes(opts.lang) ? { FX_LANG: opts.lang } : {};
+    if (keepRange || treat) log(`  reel từ clip dài: đoạn ${keepRange ? `${keepRange.start.toFixed(2)}–${keepRange.end.toFixed(2)} s` : 'cả file'}${treat ? ` · khung ${treat.reframe}, phụ đề ${treat.captions}, đồ hoạ ${treat.graphics}, zoom ${treat.zoom}, cắt ${treat.cut}` : ''}${opts.lang ? ` · ${opts.lang}` : ''}`);
     const ing = await step('nạp', () => ingest(path.resolve(video), path.join(dir, 'proxy.mov'), { log }));
     fs.writeFileSync(path.join(dir, 'ingest.json'), JSON.stringify(ing, null, 1));
     (checks.encoders ||= {}).proxy = ing.encoder === 'gpu' ? 'h264_nvenc' : 'libx264';
@@ -87,6 +94,7 @@ async function editVideoIn(video, opts) {
     const analysisFile = path.join(dir, 'analysis.json');
     const an = await step('phân tích', async (pg) => {
       const r = await runLumedit(['analyze', ing.proxy.file, '--out', analysisFile], {
+        env: pyLang,
         onProgress: (p) => { log(`  ${p.step}${p.note ? ': ' + p.note : ''}`); pg({ words: 10, quiet: 70, face: 80 }[p.step] ?? 50, p.step); },
       });
       if (!r.ok) throw new Error('phân tích lỗi: ' + r.error);
@@ -99,12 +107,22 @@ async function editVideoIn(video, opts) {
     const words = wordList(an.data);
     style.hesitations = new Set(an.data.hesitations || []);
     // độ dài: --target của người dùng, không có thì theo thẻ kiểu (style.target; nguồn đã ngắn thì bỏ qua như cũ)
-    const target = Number(opts.target) > 0 ? Math.round(Number(opts.target)) : Number(style.target) > 0 ? Math.round(style.target) : null;
+    // reel từ clip dài: đoạn đã chọn sẵn → không chọn đoạn lại theo độ dài của kiểu
+    const target = keepRange ? null : Number(opts.target) > 0 ? Math.round(Number(opts.target)) : Number(style.target) > 0 ? Math.round(style.target) : null;
     if (!(Number(opts.target) > 0) && target) log(`  độ dài theo kiểu: ${target} s${style.maxSec ? ` (trần ${style.maxSec} s)` : ''}`);
     const llmOn = (opts.llm || 'on') !== 'off' && !opts.keepAll;
+    // reel từ clip dài: tìm chữ đầu/cuối của đoạn trong lời chép lại theo NỘI DUNG (alignRange, mốc 2 lần chép lệch nhau);
+    // chữ ngoài [đầu, cuối] → bỏ sẵn (propose/compileEdl hiểu "exclude" như đoạn không dùng của --target)
     let selection = null;
+    if (keepRange) {
+      const al = alignRange(words, keepRange);
+      selection = { exclude: new Set(words.filter((w, k) => !al || k < al.from || k > al.to).map((w) => w.i)), segments: null, warnings: [] };
+      log(`  giữ ${words.length - selection.exclude.size}/${words.length} chữ trong đoạn đã chọn${al ? ` ("${words[al.from].w}" … "${words[al.to].w}")` : ''}`);
+    }
+    // gốc đã edit sẵn (giữ nguyên, phụ đề tắt): không cần LLM
+    const keepAsIs = treat?.cut === 'keep' && treat?.captions === 'off';
     // nhập từ reel (giữ nguyên): không LLM, không cắt; chữ whisper sửa theo lời đọc TTS của reel
-    const plan = opts.keepAll ? { proposal: { drop: [], highlights: [], zooms: [], sfx: [], fixes: scriptFixes(words, opts.script), notes: 'Nhập từ reel: giữ nguyên, không tự cắt, không tự thêm phụ đề' }, warnings: [], rounds: 0, graphics: [] } : await step('LLM lập EDL', async (pg) => {
+    const plan = opts.keepAll || keepAsIs ? { proposal: { drop: [], highlights: [], zooms: [], sfx: [], fixes: opts.keepAll ? scriptFixes(words, opts.script) : [], notes: opts.keepAll ? 'Nhập từ reel: giữ nguyên, không tự cắt, không tự thêm phụ đề' : 'Cắt từ clip dài, gốc đã có phụ đề: chỉ cắt đúng vào/ra, giữ nguyên hình' }, warnings: [], rounds: 0, graphics: [] } : await step('LLM lập EDL', async (pg) => {
       if (target && !llmOn) warnings.push('--target cần LLM: bỏ qua (LLM tắt)');
       else if (target && ing.source.duration < target * 1.15) log(`  nguồn ${ing.source.duration.toFixed(0)} s đã gần ${target} s: không chọn đoạn`);
       else if (target) {
@@ -115,7 +133,7 @@ async function editVideoIn(video, opts) {
       }
       pg(35, 'cắt ngập ngừng');
       const p = await propose({ words, style, content: opts.content, names, duration: ing.source.duration, llm: opts.llm || 'on', log, exclude: selection?.exclude });
-      if (style.graphics && llmOn) {
+      if (style.graphics && llmOn && treat?.graphics !== 'off') {
         pg(70, 'kế hoạch đồ hoạ');
         const dropped = new Set(selection?.exclude || []);
         for (const d of p.proposal.drop) for (let i = d.from; i <= d.to; i++) dropped.add(i);
@@ -124,7 +142,7 @@ async function editVideoIn(video, opts) {
         p.warnings.push(...gp.warnings);
         log(`  đồ hoạ (vòng ${gp.rounds}): ${gp.graphics.map((g) => `${g.type}@${words[g.at].s.toFixed(1)}s`).join(', ') || 'không có'}`);
         pg(85, 'đơn vị + nghe lại số');
-        const fc = await checkGraphicNumbers({ graphics: gp.graphics, words, proxy: ing.proxy.file, dir, log, warnings: p.warnings });
+        const fc = await checkGraphicNumbers({ graphics: gp.graphics, words, proxy: ing.proxy.file, dir, log, warnings: p.warnings, env: pyLang });
         p.graphics = fc.graphics; p.figures = fc.figures; p.units = fc.units;
       }
       return p;
@@ -145,6 +163,8 @@ async function editVideoIn(video, opts) {
       target, segments: selection?.segments || null, exclude: selection ? [...selection.exclude] : [], graphics: plan.graphics || [],
       figures: plan.figures || [], units: plan.units || [], cutRepairs: [],
       ...(opts.keepAll ? { keepAll: true, reel: opts.reel || null, musicGainDb: Number.isFinite(opts.musicGainDb) ? opts.musicGainDb : null } : {}),
+      // lưu để mọi lần dựng lại EDL (sửa bằng lời, chỉnh tay) giữ đúng cách xử lý của reel từ clip dài
+      ...(keepRange ? { keepRange } : {}), ...(treat ? { treat } : {}), ...(pyLang.FX_LANG ? { lang: pyLang.FX_LANG } : {}),
     };
     fs.writeFileSync(path.join(dir, 'state.json'), JSON.stringify(state, null, 1));
     let edl = await buildEdl({ id, dir, ing, analysis: an.data, words, style, state, checks, warnings, log });
@@ -191,7 +211,7 @@ function keepWhole(edl, ing, state) {
  * Số trên đồ hoạ (kế hoạch theo chỉ số chữ): điền đơn vị người nói dùng (ngay sau số hoặc câu xung quanh), nghe lại
  * riêng từng chỗ có số (lumedit hear), số không chắc thì không in lên đồ hoạ. Trả {graphics, figures, units}.
  */
-async function checkGraphicNumbers({ graphics, words, proxy, dir, log, warnings }) {
+async function checkGraphicNumbers({ graphics, words, proxy, dir, log, warnings, env = {} }) {
   const units = fillUnits(graphics, words);
   for (const u of units) log(`  đơn vị ${u.inferred ? 'suy từ câu xung quanh' : 'theo lời'}: ${u.type} "${u.text}" → ${u.unit} (lời: "${u.from}" ở ${u.at.toFixed(1)} s)`);
   const figs = figureList(graphics, words);
@@ -199,7 +219,7 @@ async function checkGraphicNumbers({ graphics, words, proxy, dir, log, warnings 
   let heard = {};
   if (spans.length) {
     const hf = path.join(dir, 'figures.heard.json');
-    const r = await runLumedit(['hear', proxy, '--spans', spans.join(','), '--out', hf]);
+    const r = await runLumedit(['hear', proxy, '--spans', spans.join(','), '--out', hf], { env });
     if (r.ok) heard = readJson(hf, {});
     else warnings.push('nghe lại số lỗi, chỉ xét xác suất whisper: ' + r.error);
   }
@@ -274,6 +294,7 @@ async function buildEdl({ id, dir, ing, analysis, words, style, state, checks, w
     exclude: state.exclude || [], graphics: state.graphics || [], restore: state.cutRepairs || [] });
   const gw = edl._warnings || []; delete edl._warnings;
   if (state.keepAll) edl = keepWhole(edl, ing, state);
+  if (state.treat) edl = applyTreat(edl, state.treat, ing, state.keepRange);
   const kept = gw.filter((w) => w.startsWith('không bỏ '));
   edl.notes = edlNotes(edl.notes, state) + (kept.length ? ` Code giữ lại (nói liền, cắt sẽ vào giữa từ): ${kept.map((w) => w.slice('không bỏ '.length)).join('; ')}.` : '');
   edl = applyExtraCuts(edl, state.extraCuts);
@@ -353,10 +374,13 @@ async function renderBase({ edlFile, base, draft, R, check = true }) {
   const cSig = cleanSig(edl);
   const wantClean = !(sigOk(dir, 'clean', cSig) && fs.existsSync(path.join(dir, CLEAN)));
   const cleanTmp = path.join(dir, 'preview-clean.v.mp4');
+  // nghe lại bản cắt bằng đúng ngôn ngữ của edit (reel tiếng Anh cắt từ clip dài); edit thường không có lang → như cũ
+  const lang = readJson(path.join(dir, 'state.json'), {})?.lang;
+  const langEnv = ['vi', 'en'].includes(lang) ? { FX_LANG: lang } : {};
   const rb = await step('render nền', async (pg) => {
     const go = (kind) => runLumedit(['render', edlFile, '--out', base, '--no-glass', ...(wantClean ? ['--clean-out', cleanTmp] : []),
       ...(draft ? ['--draft-captions'] : []), ...(check ? [] : ['--no-check'])], {
-      env: kind === 'gpu' ? { FX_VCODEC_ARGS: JSON.stringify(videoArgs('gpu', { quality: 18 })) } : {},
+      env: { ...langEnv, ...(kind === 'gpu' ? { FX_VCODEC_ARGS: JSON.stringify(videoArgs('gpu', { quality: 18 })) } : {}) },
       onProgress: (p) => {
         if (p.step === 'render') { pg(Math.round(p.pct * 0.6), `${p.done}/${p.total} khung`); if (p.pct % 25 === 0) log(`  render ${p.pct}% (${p.done}/${p.total})`); }
         else { pg(65, 'nghe lại bản cắt'); log(`  ${p.step}${p.note ? ': ' + p.note : ''}`); }

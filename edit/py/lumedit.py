@@ -5,6 +5,8 @@
     python -X utf8 lumedit.py stills <edl.json> --out preview.jpg [--count 16] [--draft-captions]
     python -X utf8 lumedit.py hear <proxy.mp4> --spans a-b,c-d --out heard.json
     python -X utf8 lumedit.py qc <final.mp4> --out qc.json
+    python -X utf8 lumedit.py scan-words <audio.pcm> --out-dir <dir> --lang auto|vi|en [--block 300]
+    python -X utf8 lumedit.py scan-visual <preview.mp4> --out visual.json [--fps 5]
 
 Talks to Node line by line: `@progress {json}` while it works, and one `@result {json}` at the end
 ({"ok": true, ...} or {"ok": false, "error": "..."}). Exit 0 on success, 2 on bad input, 3 when setup
@@ -728,9 +730,21 @@ def main(argv=None) -> int:
     h = sub.add_parser("hear"); h.add_argument("proxy"); h.add_argument("--spans", required=True)
     h.add_argument("--out", required=True)
     q = sub.add_parser("qc"); q.add_argument("video"); q.add_argument("--out", required=True)
+    # cắt clip dài (edit/py/longscan.py): chép lời theo khối (chạy tiếp được) + quét hình nhẹ trên bản xem trước
+    sw = sub.add_parser("scan-words"); sw.add_argument("pcm"); sw.add_argument("--out-dir", required=True)
+    sw.add_argument("--lang", default="auto", choices=["auto", "vi", "en"]); sw.add_argument("--block", type=float, default=300.0)
+    sv = sub.add_parser("scan-visual"); sv.add_argument("preview"); sv.add_argument("--out", required=True)
+    sv.add_argument("--fps", type=float, default=5.0)
     args = ap.parse_args(argv)
     try:
-        if args.cmd == "analyze":
+        if args.cmd in ("scan-words", "scan-visual"):
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import longscan
+            if args.cmd == "scan-words":
+                res = longscan.cmd_scan_words(Path(args.pcm).resolve(), Path(args.out_dir).resolve(), args.lang, args.block)
+            else:
+                res = longscan.cmd_scan_visual(Path(args.preview).resolve(), Path(args.out).resolve(), args.fps)
+        elif args.cmd == "analyze":
             res = cmd_analyze(Path(args.proxy).resolve(), Path(args.out).resolve())
         elif args.cmd == "render":
             res = cmd_render(Path(args.edl).resolve(), Path(args.out).resolve(), args.draft_captions, not args.no_check,

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { EDITS, editDir, newEditId, editVideo, reviseEdit, manualEdit, STEPS, baseSig, cleanSig, CLEAN, manualStartStep } from './pipeline.mjs';
 import { parseManual, manualView, applyPatch } from './manual.mjs';
 import { isMusicName } from './studio-media.mjs';
-import { LAYER } from './captions-hf.mjs';
+import { LAYER, lookOf } from './captions-hf.mjs';
 import { listStyles, loadStyle, parseNames, STYLES_DIR } from './planner.mjs';
 import { setupStatus } from './env.mjs';
 import { resolveEditStyle } from '../packs/registry.mjs';
@@ -58,6 +58,29 @@ export function readEditJob(id) {
 
 /** Ảnh minh hoạ dọc của từng kiểu (khung từ bản demo), server phục vụ ở /edit-styles/thumbs/<id>.webp. */
 export const STYLE_THUMBS = path.join(STYLES_DIR, 'thumbs');
+/** Clip demo ngắn (5 s, không tiếng) cắt từ bản đã dựng (scripts/make-edit-style-demos.mjs), phục vụ ở /edit-styles/demos/<id>.mp4. */
+export const STYLE_DEMOS = path.join(STYLES_DIR, 'demos');
+
+/** Đoạn văn đầu của phần hướng dẫn (bỏ tiêu đề #): mô tả "kiểu này cho clip nào" hiện ở thư viện. */
+const firstPara = (guide) => String(guide || '').replace(/\r\n/g, '\n').split(/\n\s*\n/).map((x) => x.trim()).find((x) => x && !x.startsWith('#')) || '';
+
+/** Đặc điểm đọc từ preset cho thẻ/chi tiết ở thư viện (UI tự dịch nhãn): nhịp cắt, phụ đề, zoom, đồ hoạ, độ dài gợi ý, nhạc. */
+export function styleTraits(s, about = '') {
+  const c = s.captions || {}; const l = { ...lookOf(c.style), ...(s.look || {}) }; const z = s.zoom || {}; const g = s.graphics;
+  const pause = Number(s.pause); const pm = (r) => (Array.isArray(r) && r.length === 2 ? r.map(Number) : null);
+  // độ dài gợi ý: "30–45 giây" trong đoạn mô tả, không có thì theo target/maxSec của preset
+  const m = /(\d{1,3})\s*[–-]\s*(\d{1,3})\s*giây/.exec(about);
+  const len = m && Number(m[2]) >= 8 ? [Number(m[1]), Number(m[2])] : s.target || s.maxSec ? [Number(s.target || s.maxSec), Number(s.maxSec || s.target)] : null;
+  return {
+    pace: !Number.isFinite(pause) ? null : pause <= 0.25 ? 'fast' : pause <= 0.5 ? 'tidy' : 'slow',
+    keepPauses: s.pauseKeep != null,
+    capWords: Number.isInteger(c.maxWords) ? c.maxWords : null, capPos: ['lower', 'middle', 'upper'].includes(c.position) ? c.position : 'lower',
+    capUpper: !!l.upper, karaoke: !!l.karaoke, ticker: !!l.box, quote: !!l.quote,
+    zoomKind: ['punch', 'push'].includes(z.kind) ? z.kind : null, zoomPerMin: pm(z.perMinute),
+    gfx: g ? (Array.isArray(g.types) && g.types.length ? g.types.map(String) : ['all']) : [], gfxPerMin: g ? pm(g.perMinute) : null,
+    hook: !!s.hook?.pullToFront, len, music: typeof s.music?.default === 'string' ? s.music.default : null,
+  };
+}
 
 /** Kiểu edit có sẵn (cho UI/MCP): tên + tóm tắt VI/EN, ảnh minh hoạ (nếu có), màu nhấn, độ dài mặc định. */
 export function editStyles() {
@@ -68,10 +91,14 @@ export function editStyles() {
     const r = builtin ? null : resolveEditStyle(id);
     const thumb = builtin ? (fs.existsSync(path.join(STYLE_THUMBS, `${id}.webp`)) ? `/edit-styles/thumbs/${id}.webp` : null)
       : r?.thumbFile ? `/pack-thumbs/${r.packId}/edit-style-${r.slug}.webp` : null;
+    const demo = builtin && fs.existsSync(path.join(STYLE_DEMOS, `${id}.mp4`)) ? `/edit-styles/demos/${id}.mp4` : null;
+    // cách dựng của gói: phần hướng dẫn đã bọc như dữ liệu người lạ → chỉ dùng "about" trong preset (đã qua lint)
+    const about = builtin ? firstPara(s.guide) : String(s.about || '');
     return {
       id, source: s.source || 'builtin', ...(r ? { packId: r.packId, restricted: true } : {}), order: builtin ? (s.order ?? 99) : 200 + (Number(s.order) || 0), name: s.name, nameEn: s.nameEn || s.name,
       summary: s.summary || s.guide.split('\n').find((l) => l.trim() && !l.startsWith('#')) || '', summaryEn: s.summaryEn || '',
       thumb, accent: s.graphics?.accent || s.look?.hi || null, target: s.target ?? null,
+      fit: s.fit || '', fitEn: s.fitEn || '', about, aboutEn: s.aboutEn || '', demo, traits: styleTraits(s, about),
     };
   }).sort((a, b) => a.order - b.order);
 }
@@ -91,7 +118,7 @@ export async function checkMedia(video, music) {
   try { info = await probeSource(video); } catch (e) { throw new Error(`không đọc được video (${path.basename(video)}): ${e.message}`); }
   if (!Number.isFinite(info.duration) || info.duration < 1) throw new Error('video quá ngắn hoặc hỏng (dưới 1 giây)');
   if (!info.hasAudio) throw new Error('video không có tiếng: cần tiếng nói để cắt và làm phụ đề');
-  if (info.duration > 30 * 60) throw new Error(`video dài ${Math.round(info.duration / 60)} phút; tối đa 30 phút`);
+  if (info.duration > 30 * 60) throw new Error(`video dài ${Math.round(info.duration / 60)} phút; tối đa 30 phút — video dài hơn dùng tab "Cắt clip dài" (cắt thành nhiều reel)`);
   if (music) await checkMusic(music);
   return info;
 }
@@ -129,8 +156,24 @@ export async function createEdit(input) {
     style, ratio, music, musicName: input.musicName || (music ? path.basename(music) : null),
     content, names: parseNames(input.names), draft: !!input.draft, llm: input.llm === 'off' ? 'off' : 'on', target, noMusic: !music && !!input.noMusic,
     ...(input.keepAll ? { keepAll: true, reel: input.reel || null, script: String(input.script || '').slice(0, 4000), musicGainDb: Number.isFinite(input.musicGainDb) ? input.musicGainDb : null } : {}),
+    // reel cắt từ clip dài (edit/long.mjs): hồ sơ gốc, đoạn đã chọn trên file nguồn ngắn, cách xử lý, ngôn ngữ
+    ...(input.long ? { long: { id: String(input.long.id), cand: String(input.long.cand) } } : {}),
+    ...(longRange(input.keepRange, info.duration) ? { keepRange: longRange(input.keepRange, info.duration) } : {}),
+    ...(input.treat && typeof input.treat === 'object' ? { treat: input.treat } : {}),
+    ...(['vi', 'en'].includes(input.lang) ? { lang: input.lang } : {}),
     createdAt: new Date().toISOString(), error: null, out: null, pid: process.pid,
   });
+}
+
+/** keepRange hợp lệ ({start, end} giây, 0 ≤ start < end ≤ độ dài; head/tail tuỳ chọn) hoặc null. */
+function longRange(r, dur) {
+  if (!r || typeof r !== 'object') return null;
+  const s = Number(r.start); const e = Number(r.end);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e <= s || e > dur + 0.5) return null;
+  // head/tail: vài chữ đầu/cuối theo lời chép clip dài, để khớp mép theo nội dung (long-treat.mjs alignRange)
+  const words = (x) => (Array.isArray(x) ? x.slice(0, 6).map((w) => String(w).slice(0, 40)).filter(Boolean) : []);
+  const head = words(r.head); const tail = words(r.tail);
+  return { start: +s.toFixed(3), end: +Math.min(e, dur).toFixed(3), ...(head.length ? { head } : {}), ...(tail.length ? { tail } : {}) };
 }
 
 /** --target (giây của short muốn ra): rỗng → null; số nguyên 15–180, sai → throw 400. */
@@ -231,6 +274,7 @@ export async function runEditJob(id, { log = () => {} } = {}) {
     try {
       r = await editVideo(job.source, {
         id, style: job.style, ratio: job.ratio || '9:16', music: job.music, noMusic: !!job.noMusic, keepAll: !!job.keepAll, script: job.script, musicGainDb: job.musicGainDb, reel: job.reel, content: job.content, names: job.names, draft: job.draft, llm: job.llm, target: job.target, log, progress: onProgress(id),
+        keepRange: job.keepRange || null, treat: job.treat || null, lang: job.lang || null,
       });
     } catch (e) { r = { ok: false, id, error: e.message }; }
     const freed = cleanupEdit(id);

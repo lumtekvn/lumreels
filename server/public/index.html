@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/fonts/fonts.css" />
 <link rel="stylesheet" href="/style.css" />
 <link rel="stylesheet" href="/studio/create.css" />
+<link rel="stylesheet" href="/studio/long.css" />
 <link rel="stylesheet" href="/studio/studio.css" />
 <link rel="stylesheet" href="/packs-panel.css" />
 <link rel="stylesheet" href="/doctor-panel.css" />
@@ -30,6 +31,7 @@
 <nav class="tabs" role="tablist" aria-label="Chế độ" data-i18n-aria="tabs.aria">
   <button type="button" class="tab" role="tab" data-tab="tpl" aria-selected="true" aria-controls="tplTab"><span data-i18n="tabs.tpl">Dựng từ mẫu</span></button>
   <button type="button" class="tab" role="tab" data-tab="edit" aria-selected="false" aria-controls="editTab"><span data-i18n="tabs.edit">Edit video của bạn</span><span class="new" data-i18n="tabs.new">MỚI</span></button>
+  <button type="button" class="tab" role="tab" data-tab="long" aria-selected="false" aria-controls="longTab"><span data-i18n="tabs.long">Cắt clip dài</span><span class="new" data-i18n="tabs.new">MỚI</span></button>
 </nav>
 
 <main class="layout" id="tplTab" role="tabpanel">
@@ -237,6 +239,11 @@
             <span class="small">hoặc bấm để chọn · mp4, mov, mkv… tối đa 2 GB · nói trước máy, tiếng Việt</span>
           </div>
           <label class="sr" for="edVideo" data-i18n="ed.fileLabel">File video</label><input type="file" id="edVideo" accept="video/*,.mkv,.mov" hidden />
+          <section class="sty-libbox" id="edLibBox" aria-labelledby="edLibH" hidden>
+            <div class="cr-listh"><h2 id="edLibH" data-i18n="lib.h">Thư viện kiểu edit</h2><span class="cr-count mono" id="edLibCount"></span></div>
+            <p class="cr-sub" data-i18n="lib.sub">Xem trước mỗi kiểu ra video trông thế nào. Chọn kiểu trước, thả clip sau cũng được.</p>
+            <div class="sty-lib" id="edLib"></div>
+          </section>
           <div class="cr-listh"><h2 data-i18n="ed.listH">Các bản đã dựng</h2><span class="cr-count mono" id="crCount"></span></div>
           <div class="cr-list" id="edList"></div>
         </div>
@@ -279,6 +286,8 @@
   </div>
 </section>
 
+<section class="edit-wrap lg cr" id="longTab" role="tabpanel" aria-label="Cắt clip dài thành reels" data-i18n-aria="lg.h1" hidden></section>
+
 <footer class="app-foot">
   <button type="button" data-log-kind="server" data-i18n="log.appBtn">Nhật ký app</button>
 </footer>
@@ -296,6 +305,7 @@
 <script src="/app.js"></script>
 <script src="/doctor-panel.js"></script>
 <script type="module" src="/studio/create.js"></script>
+<script type="module" src="/studio/long.js"></script>
 <script type="module" src="/studio/studio.js"></script>
 <script type="module" src="/studio/from-reel.js"></script>
 <script src="/packs-panel.js"></script>

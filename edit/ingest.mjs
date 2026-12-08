@@ -51,6 +51,14 @@ async function hasZscale() {
   return zscaleOk;
 }
 
+/** HDR → chuỗi lọc tonemap về SDR BT.709 (cần ffmpeg có zscale); SDR → []. Dùng chung cho proxy và file nguồn ngắn của "cắt clip dài". */
+export async function toneMapFilters(info, log = () => {}) {
+  if (!info.hdr) return [];
+  if (await hasZscale()) return ['zscale=t=linear:npl=100', 'format=gbrpf32le', 'zscale=p=bt709', 'tonemap=hable:desat=0', 'zscale=t=bt709:m=bt709:r=tv'];
+  log('cảnh báo: video HDR nhưng ffmpeg không có zscale, màu có thể nhạt');
+  return [];
+}
+
 /**
  * Proxy CFR 30 fps. Cạnh ngắn tối đa 1080 (dọc: rộng ≤ 1080; ngang: cao ≤ 1080). HDR → tonemap về SDR BT.709
  * (cần ffmpeg có zscale). Nguồn không có tiếng → chèn tiếng lặng để mọi bước sau có luồng âm.
@@ -65,11 +73,7 @@ export async function makeProxy(file, info, out, { log = console.log, encoder = 
 async function proxyWith(kind, file, info, out, log) {
   const portrait = info.height >= info.width;
   const scale = portrait ? "scale='min(1080,iw)':-2:flags=lanczos" : "scale=-2:'min(1080,ih)':flags=lanczos";
-  const vf = [];
-  if (info.hdr) {
-    if (await hasZscale()) vf.push('zscale=t=linear:npl=100', 'format=gbrpf32le', 'zscale=p=bt709', 'tonemap=hable:desat=0', 'zscale=t=bt709:m=bt709:r=tv');
-    else log('cảnh báo: video HDR nhưng ffmpeg không có zscale, màu có thể nhạt');
-  }
+  const vf = await toneMapFilters(info, log);
   vf.push(scale, 'setsar=1', 'fps=30', 'format=yuv420p');
   // -ss/-itsoffset không dùng: ffmpeg tự trừ start_time khi ghi (avoid_negative_ts), xoay được áp tự động (autorotate).
   // GPU: chỉ mã hoá bằng NVENC. Giải mã vẫn CPU: đo 60 s nguồn 4K H.264, NVDEC + chép khung về RAM 9,3 s, CPU 3,9 s;

@@ -7,13 +7,15 @@
 //   5. font Be Vietnam Pro TTF (ghép từ engine/fonts) cho phụ đề bản nháp
 //   6. whisper large-v3 (~2,9 GB, vào ~/.cache/huggingface) — tải lần đầu
 // Dòng cuối: READY | NEED_PYTHON | NEED_FFMPEG | NEED_NETWORK | NEED_NPM
-//   node edit/setup.mjs [--cpu] [--skip-model]
+//   7. (tuỳ chọn, --ytdlp) yt-dlp vào venv để tab "Cắt clip dài" tải link YouTube — app cũng tự cài khi bấm "Cài yt-dlp"
+//   node edit/setup.mjs [--cpu] [--skip-model] [--ytdlp]
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { EDIT, ROOT, PACK, VENV, venvPython, pyEnv, dirSize, fmtBytes, WHISPER_MODEL, READY_MARK } from './env.mjs';
+import { YTDLP_MIN } from './ytdlp.mjs';
 
 const args = new Set(process.argv.slice(2));
 const say = (s) => console.log(s);
@@ -80,6 +82,9 @@ if (gpu) {
 } else {
   say(args.has('--cpu') ? 'Bỏ qua GPU (--cpu).' : 'Không thấy GPU NVIDIA: whisper chạy CPU (chậm hơn nhiều).');
 }
+
+// ---- 3b. yt-dlp (tuỳ chọn) ------------------------------------------------------------------------------
+if (args.has('--ytdlp')) pip(['--upgrade', `yt-dlp[default]>=${YTDLP_MIN}`], `Cài yt-dlp ≥ ${YTDLP_MIN} (tải video YouTube cho tab Cắt clip dài)…`);
 
 // ---- 4. model MediaPipe ------------------------------------------------------------------------------
 {
