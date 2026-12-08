@@ -16,7 +16,7 @@ import { lintGuidance, lintWebp, parseFrontmatter, CATEGORIES } from './lint.mjs
 import { home, draftsDir, DRAFT_ID_RE, packDir, validSlug, readPackManifest, itemFile } from './registry.mjs';
 import { ENGINE_VERSION } from './pack.mjs';
 import { spawnClaude, claudeEnv, findClaude } from '../generator/claude.mjs';
-import { config, costOf } from '../generator/config.mjs';
+import { createLLM, llmReady, errText, textOf, activeProviderId, providerConfig } from '../generator/llm.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const MINE = 'local.mine';
@@ -227,31 +227,38 @@ function claudeWriter(cwd, prompt, { model, log, timeoutMs = 12 * 60 * 1000, tag
 }
 /** Chế độ API: ảnh là khối ảnh, không tool; AI trả các file trong khối ```file:<tên> … ```. */
 async function apiWriter(cwd, prompt, { images, files, model, log }) {
-  const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2 });
+  const llm = createLLM({ maxRetries: 2 });
   const img = (f) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(path.join(cwd, f)).toString('base64') } });
   const id = model || 'claude-sonnet-5-5';
   const text = `${prompt}\n\n---\n# Chế độ API (thay cho việc đọc/ghi file)\nCác file mày cần đọc nằm ngay dưới, ảnh đính kèm theo thứ tự: ${images.join(', ')}.\n${files.map((f) => `\n## File ${f}\n${fs.readFileSync(path.join(cwd, f), 'utf8')}`).join('\n')}\n\nTrả lời CHỈ gồm các khối, mỗi file 1 khối, dạng:\n~~~file:<tên file>\n…nội dung…\n~~~`;
-  const msg = await client.messages.stream({ model: id, max_tokens: 16000, messages: [{ role: 'user', content: [...images.map(img), { type: 'text', text }] }] }).finalMessage();
-  const out = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+  const msg = await llm.message({ model: id, maxTokens: 16000, content: [...images.map(img), { type: 'text', text }], stream: true }).catch((e) => { throw new Error(errText(e)); });
+  const out = textOf(msg);
   for (const m of out.matchAll(/~~~file:([\w.-]{1,40})\n([\s\S]*?)\n~~~/g)) {
     if (/^[\w-]+\.(md|json|txt)$/.test(m[1])) fs.writeFileSync(path.join(cwd, m[1]), m[2] + '\n');
   }
-  const costUSD = costOf(id, msg.usage);
-  log(`api ${id}: in ${msg.usage.input_tokens} out ${msg.usage.output_tokens} ≈ $${costUSD.toFixed(4)}`);
-  return { ok: true, costUSD, outTokens: msg.usage.output_tokens };
+  const c = llm.cost(id, msg.usage); // null = nhà cung cấp không có giá → "không rõ" (tính 0 vào tổng nháp)
+  log(`api ${llm.official ? '' : llm.label + ' · '}${id}: in ${msg.usage.input_tokens} out ${msg.usage.output_tokens} ${c === null ? 'chi phí không rõ' : `≈ $${c.toFixed(4)}`}`);
+  return { ok: true, costUSD: c ?? 0, ...(c === null ? { costUnknown: true } : {}), outTokens: msg.usage.output_tokens };
 }
-/** Chế độ AI cho nháp: giống job (auto → api nếu có khoá → claude). */
+/** Chế độ AI cho nháp: giống job (auto → api nếu có khoá / nhà cung cấp đã cấu hình → claude). */
 export function learnEngine(mode = process.env.LUMREELS_LEARN_MODE || 'auto') {
   if (mode === 'api' || mode === 'claude') return mode;
-  if (config.hasApiKey()) return 'api';
+  if (llmReady()) return 'api';
   if (findClaude()) return 'claude';
   return null;
+}
+/** LUMREELS_LEARN_MODEL: tên model Claude (claude-…, opus/sonnet/haiku) không gửi sang nhà cung cấp khác Anthropic. */
+function learnModelOverride(engine) {
+  const m = String(process.env.LUMREELS_LEARN_MODEL || '').trim();
+  if (!m) return null;
+  if (engine === 'api' && activeProviderId() !== 'anthropic' && /^claude-|^(opus|sonnet|haiku)$/i.test(m)) return null;
+  return m;
 }
 async function callWriter(id, tag, prompt, { images, files, log }) {
   const engine = learnEngine();
   if (!engine) throw new Error('Chưa có AI để viết guidance (cài Claude Code hoặc đặt ANTHROPIC_API_KEY)');
-  const model = process.env.LUMREELS_LEARN_MODEL || (engine === 'api' ? 'claude-sonnet-5-5' : 'sonnet');
+  // nhà cung cấp khác Anthropic: dùng model "soát" (thường là model mạnh hơn) trong cài đặt
+  const model = learnModelOverride(engine) || (engine === 'api' ? (activeProviderId() === 'anthropic' ? 'claude-sonnet-5-5' : providerConfig().models.review) : 'sonnet');
   log(`AI ${tag}: ${engine} · ${model}`);
   const r = engine === 'api'
     ? await apiWriter(workDir(id), prompt, { images, files, model, log }).catch((e) => ({ ok: false, error: e.message, costUSD: 0 }))
@@ -400,17 +407,19 @@ function step(id, name) {
   logLine(id, `bước → ${name}`);
   return (extra = {}) => {
     const d = readDraft(id);
-    d.steps[name] = { ms: Date.now() - t0, costUSD: +(extra.costUSD || 0).toFixed(4), ...(extra.outTokens ? { outTokens: extra.outTokens } : {}), ...(extra.engine ? { engine: extra.engine, model: extra.model } : {}), ...(extra.note ? { note: extra.note } : {}) };
+    d.steps[name] = { ms: Date.now() - t0, costUSD: +(extra.costUSD || 0).toFixed(4), ...(extra.outTokens ? { outTokens: extra.outTokens } : {}), ...(extra.costUnknown ? { costUnknown: true } : {}), ...(extra.engine ? { engine: extra.engine, model: extra.model } : {}), ...(extra.note ? { note: extra.note } : {}) };
     writeDraft(d);
   };
 }
 function totals(d) {
   const s = Object.values(d.steps || {});
-  return { ms: s.reduce((a, x) => a + (x.ms || 0), 0), costUSD: +s.reduce((a, x) => a + (x.costUSD || 0), 0).toFixed(4) };
+  // costUnknown: có bước dùng nhà cung cấp chưa nhập giá → tổng chỉ là phần biết giá, UI ghi "không rõ"
+  return { ms: s.reduce((a, x) => a + (x.ms || 0), 0), costUSD: +s.reduce((a, x) => a + (x.costUSD || 0), 0).toFixed(4), ...(s.some((x) => x.costUnknown) ? { costUnknown: true } : {}) };
 }
 /** Chi phí thật của job dựng thử: Claude Code → total_cost_usd trong claude.stream.jsonl; API → job.usage.costUSD. */
 function jobCost(jobDirPath, job) {
   if (job?.usage?.costUSD) return { costUSD: job.usage.costUSD, outTokens: job.usage.outputTokens };
+  if (job?.usage && job.usage.costUSD === null) return { costUSD: 0, costUnknown: true, outTokens: job.usage.outputTokens };
   const r = resultOf(path.join(jobDirPath, 'claude.stream.jsonl'));
   return { costUSD: Number(r?.total_cost_usd) || 0, outTokens: Number(r?.usage?.output_tokens) || 0 };
 }
@@ -470,7 +479,7 @@ export async function runDraft(id, { log: extLog = () => {}, runTest = defaultRu
     // 2. viết guidance
     done = step(id, 'writing');
     const frames = await copyWorkInputs(id, d);
-    let cost = 0; let outTok = 0; let engine = null; let model = null;
+    let cost = 0; let outTok = 0; let engine = null; let model = null; let costUnknown = false;
     const call = async (tag, prompt) => {
       // chế độ API: file + ảnh gửi kèm đề (không tool); Claude Code tự đọc trong work/
       const review = tag === 'duyet';
@@ -478,7 +487,7 @@ export async function runDraft(id, { log: extLog = () => {}, runTest = defaultRu
       const files = review ? ['SPEC.md', 'compare.json', 'guidance.md']
         : ['SPEC.md', 'MAU-009.md', 'study.json', 'fonts.txt', ...(d.note ? ['note.txt'] : []), ...(tag === 'sua' ? ['guidance.md', 'seen.json'] : [])];
       const r = await callWriter(id, tag, prompt, { images, files, log });
-      cost += r.costUSD || 0; outTok += r.outTokens || 0; engine = r.engine; model = r.model;
+      cost += r.costUSD || 0; outTok += r.outTokens || 0; engine = r.engine; model = r.model; if (r.costUnknown) costUnknown = true;
       if (!r.ok) throw new Error(r.error || 'AI viết guidance lỗi');
     };
     await call('viet', writerPrompt(d, frames));
@@ -497,7 +506,7 @@ export async function runDraft(id, { log: extLog = () => {}, runTest = defaultRu
     const scrubbed = scrubBrand(id, seen, log);
     if (scrubbed) chk = checkGuidance(fs.readFileSync(path.join(w, 'guidance.md'), 'utf8'), seen);
     patchDraft(id, { lint: { errors: chk.errors, warnings: chk.warnings }, seenCount: seen.length });
-    done({ costUSD: cost, outTokens: outTok, engine, model });
+    done({ costUSD: cost, costUnknown, outTokens: outTok, engine, model });
     if (chk.errors.length) throw new Error('guidance nháp không qua bộ kiểm: ' + chk.errors.slice(0, 3).join(' | '));
     fs.copyFileSync(path.join(w, 'guidance.md'), path.join(dir, 'guidance.v1.md'));
     d = readDraft(id);
@@ -509,7 +518,7 @@ export async function runDraft(id, { log: extLog = () => {}, runTest = defaultRu
     await testAndCompare(id, { log, runTest });
     done = step(id, 'revising');
     const before = fs.readFileSync(path.join(w, 'guidance.md'), 'utf8');
-    cost = 0; outTok = 0;
+    cost = 0; outTok = 0; costUnknown = false;
     const cmp = readDraft(id).compare;
     await call('duyet', reviewPrompt(d, cmp));
     seen = mergeSeen(id);
@@ -527,7 +536,7 @@ export async function runDraft(id, { log: extLog = () => {}, runTest = defaultRu
     } else if (after.text.trim() === before.replace(/\r\n/g, '\n').trim()) revised = false;
     const fin = checkGuidance(fs.readFileSync(path.join(w, 'guidance.md'), 'utf8'), seen);
     patchDraft(id, { review, revised, lint: { errors: fin.errors, warnings: fin.warnings } });
-    done({ costUSD: cost, outTokens: outTok, engine, model, note: revised ? 'đã sửa guidance' : 'giữ nguyên guidance' });
+    done({ costUSD: cost, costUnknown, outTokens: outTok, engine, model, note: revised ? 'đã sửa guidance' : 'giữ nguyên guidance' });
     return finish(id, t0, { tested: true });
   } catch (e) {
     log('LỖI: ' + e.message);

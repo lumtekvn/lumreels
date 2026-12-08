@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import Anthropic from '@anthropic-ai/sdk';
-import { config, costOf } from './config.mjs';
-import { markKeyRejected } from './user-key.mjs';
+import { createLLM, llmReady, isAuthError, errText, textOf } from './llm.mjs';
 import { findClaude, spawnClaude } from './claude.mjs';
 import crypto from 'node:crypto';
 import { parseDuration, fmtDuration } from './jobs.mjs';
@@ -91,9 +89,9 @@ function validate(input) {
 /** auto → api (có ANTHROPIC_API_KEY) → claude (có lệnh claude) → null (chưa cấu hình). */
 export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'auto') {
   if (!REWRITE_ENGINES.includes(engine)) throw new Error(`engine không hợp lệ: ${engine} (auto|api|claude)`);
-  if (engine === 'api') return config.hasApiKey() ? 'api' : null;
+  if (engine === 'api') return llmReady() ? 'api' : null;
   if (engine === 'claude') return findClaude() ? 'claude' : null;
-  if (config.hasApiKey()) return 'api';
+  if (llmReady()) return 'api';
   if (findClaude()) return 'claude';
   return null;
 }
@@ -101,20 +99,14 @@ export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'aut
 const NO_AI = 'Chưa cấu hình AI: mở "Kiểm tra máy" để dán khoá Anthropic, hoặc cài Claude Code (lệnh claude / CLAUDE_BIN).';
 
 async function viaApi(prompt) {
-  const model = process.env.REWRITE_MODEL || 'claude-haiku-5-5';
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: REWRITE_TIMEOUT_MS });
-  let msg;
-  try {
-    msg = await client.messages.create({ model, max_tokens: 4000, messages: [{ role: 'user', content: prompt }] });
-  } catch (e) {
-    if (e instanceof Anthropic.APIError && (e.status === 401 || e.status === 403)) markKeyRejected(apiKey, e.status); // Kiểm tra máy báo đúng ngay
-    throw e;
-  }
+  const llm = createLLM({ maxRetries: 1, timeoutMs: REWRITE_TIMEOUT_MS });
+  const model = llm.models.rewrite; // Anthropic: REWRITE_MODEL || claude-haiku-5-5 (như cũ); nhà khác: model "viết lại" trong cài đặt
+  const msg = await llm.message({ model, maxTokens: 4000, content: prompt }); // 401/403: llm.mjs ghi nhận để Kiểm tra máy báo đúng ngay
   if (msg.stop_reason === 'refusal') throw new Error(`${model} từ chối viết lại`);
-  const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+  const text = textOf(msg);
   const u = msg.usage || {};
-  return { text, usage: { model, inputTokens: u.input_tokens || 0, outputTokens: u.output_tokens || 0, costUSD: +costOf(model, u).toFixed(5) } };
+  const c = llm.cost(model, u);
+  return { text, usage: { model, ...(llm.official ? {} : { provider: llm.label }), inputTokens: u.input_tokens || 0, outputTokens: u.output_tokens || 0, costUSD: c === null ? null : +c.toFixed(5) } };
 }
 
 /** Claude Code headless: không tool nào (--tools ""), không MCP, không lưu phiên, prompt qua stdin, chỉ lấy text. */
@@ -173,13 +165,12 @@ export async function rewriteScript(input) {
   try {
     r = engine === 'api' ? await viaApi(prompt) : await viaClaude(prompt);
   } catch (e) {
-    const auth = e instanceof Anthropic.APIError && (e.status === 401 || e.status === 403);
-    if (engine === 'api' && want === 'auto' && auth && findClaude()) {
-      fallbackFrom = `api lỗi ${e.status} (khoá Anthropic không hợp lệ)`;
+    if (engine === 'api' && want === 'auto' && isAuthError(e) && findClaude()) {
+      fallbackFrom = `api lỗi ${e.status} (khoá ${e.provider && e.provider !== 'anthropic' ? 'API' : 'Anthropic'} không hợp lệ)`;
       used = 'claude';
       r = await viaClaude(prompt);
-    } else if (e instanceof Anthropic.APIError) {
-      throw new Error(`API ${e.status ?? ''} ${e.name}: ${String(e.message).slice(0, 300)}`);
+    } else if (engine === 'api') {
+      throw new Error(errText(e));
     } else throw e;
   }
   const { script, notes } = parseRewrite(r.text);

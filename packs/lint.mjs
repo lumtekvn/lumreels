@@ -167,6 +167,8 @@ export function styleSchema() {
   return obj({
     id: { t: 'str', max: 32, re: /^[a-z][a-z0-9-]{1,31}$/ },
     name: text(60), nameEn: text(60), summary: text(140), summaryEn: text(140),
+    // thư viện kiểu edit (UI): "hợp với" + mô tả tiếng Anh (mô tả tiếng Việt lấy từ đoạn đầu phần hướng dẫn)
+    fit: text(80), fitEn: text(80), about: text(400), aboutEn: text(400),
     version: num(1, 99, true), order: num(0, 999, true),
     pause: num(0.15, 3), pauseKeep: num(0.15, 3), cutFillers: bool,
     target: num(5, 180), maxSec: num(5, 180),

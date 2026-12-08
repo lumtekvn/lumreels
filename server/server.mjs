@@ -11,11 +11,13 @@ import {
 import { findClaude } from '../generator/claude.mjs';
 import { rewriteScript, resolveRewriteEngine, REWRITE_MAX_CHARS } from '../generator/rewrite.mjs';
 import { config } from '../generator/config.mjs';
+import { llmReady, activeProviderId, providerConfig } from '../generator/llm.mjs';
 import { reAudio, listVersions, audioBusy, saveAudioSpec } from '../generator/audio-job.mjs';
 import { audioOptions, normalizeAudioPrefs, voiceEngine, sampleTextFor } from '../engine/audio/prefs.mjs';
 import { MUSIC_STYLES, writeMusic } from '../engine/audio/music.mjs';
 import { synthVoice } from '../engine/audio/voice.mjs';
 import { handleEditRoute, initEdits } from '../edit/http.mjs';
+import { handleLongRoute, initLongs } from '../edit/long-http.mjs';
 import { handleVoiceRoute, initVoices } from './voices-http.mjs';
 import { handlePackRoute } from '../packs/http.mjs';
 import { listTemplates, resolveTemplate, parsePackRef, BUILTIN_TEMPLATE_RE } from '../packs/registry.mjs';
@@ -109,11 +111,14 @@ function serveFile(req, res, baseDir, rel) {
   const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
   // khung xem trước đồ hoạ của Studio (studio/gfx-frame.html) được nhúng vào chính trang app (iframe sandbox): frame-ancestors 'self'
   if (type.startsWith('text/html')) headers['Content-Security-Policy'] = path.basename(file) === 'gfx-frame.html' ? FRAME_CSP : PAGE_CSP;
-  if (range) {
-    const start = range[1] ? Number(range[1]) : 0;
-    const end = range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1;
+  if (range && (range[1] || range[2])) {
+    // "bytes=a-b", "bytes=a-" (tới cuối), "bytes=-n" (n byte cuối)
+    let start; let end;
+    if (range[1]) { start = Number(range[1]); end = range[2] ? Math.min(Number(range[2]), st.size - 1) : st.size - 1; }
+    else { const n = Number(range[2]); start = Math.max(0, st.size - n); end = st.size - 1; if (n === 0) start = st.size; }
     if (start >= st.size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+    if (req.method === 'HEAD') return res.end();
     return fs.createReadStream(file, { start, end }).pipe(res);
   }
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
@@ -253,6 +258,8 @@ const server = http.createServer(async (req, res) => {
     if (await handlePackRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Edit video của bạn (edit/http.mjs) ----
     if (await handleEditRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
+    // ---- Cắt clip dài thành reels (edit/long-http.mjs) ----
+    if (await handleLongRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Giọng của tôi (server/voices-http.mjs) ----
     if (await handleVoiceRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Tạo mẫu từ video (packs/drafts-http.mjs): job dựng thử đi qua hàng đợi chung ----
@@ -263,7 +270,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/templates' && req.method === 'GET') return send(res, 200, templateList());
     if (p === '/api/version' && req.method === 'GET') return send(res, 200, { version: PKG_VERSION, update: updateState });
     if (p === '/api/config' && req.method === 'GET') {
-      return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: config.hasApiKey(), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
+      return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: llmReady(), apiProvider: activeProviderId(), apiProviderLabel: ((c) => (c.id === 'custom' && c.origin ? new URL(c.origin).host : c.label))(providerConfig()), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
     }
     if (p === '/api/rewrite' && req.method === 'POST') {
       // Chống bấm liên tục: mỗi lúc 1 lượt, cách nhau ≥ 3 giây.
@@ -379,6 +386,7 @@ const server = http.createServer(async (req, res) => {
 
 markStale();
 initEdits(); // edit đang chạy dở khi server tắt → báo lỗi để bấm lại
+initLongs(); // hồ sơ cắt clip dài đang quét/dựng dở → "bị ngắt", bấm Chạy tiếp
 initVoices(); // giọng nhân bản đang xử lý dở → báo lỗi
 initDrafts(); // nháp "Tạo mẫu từ video" đang chạy dở → báo lỗi
 // Job queued còn sót (server tắt trước khi kịp chạy) → chạy lại.

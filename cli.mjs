@@ -10,6 +10,8 @@
 //   node cli.mjs templates [--json]
 //   node cli.mjs edit <video> --style <id> [--music file] [--content "dặn thêm"] [--names "Lumfin, …"] [--target 45] [--draft] [--llm off] [--json]
 //   node cli.mjs edit-revise <editId> "<lời sửa>" [--file f]   ·   edit-show <editId>   ·   edit-run <editId>   ·   edit-rm <editId>
+//   node cli.mjs long <video|link YouTube> [--lang auto|vi|en] [--count 12] [--min 20] [--max 60] [--style <id>] [--ratio 9:16] [--has-captions] [--auto N]
+//   node cli.mjs long-show <id> [--json]  ·  long-build <id> [--top 8 | --pick c07,c02] [--style <id>]  ·  long-find <id> [--instruction "…"]  ·  long-resume <id>  ·  long-rm <id>  ·  longs
 //   node cli.mjs pack inspect|install|list|rm|export …   (gói mẫu .lumpack, xem: node cli.mjs pack)
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
@@ -76,6 +78,15 @@ function usage() {
   edit-run <editId>               chạy 1 edit đã tạo (MCP/REST dùng)
   edit-rm <editId>                xoá hẳn 1 edit (thư mục edits/<id>)
   edit-styles [--json]            các kiểu edit (edit-styles/<id>.md): id, tên, độ dài mặc định, có ảnh minh hoạ chưa
+  long <video|link YouTube> [--lang auto|vi|en] [--count 12] [--min 20] [--max 60] [--style podcast-trich-doan] [--ratio 9:16]
+       [--has-captions] [--content "dặn thêm"] [--names "tên, …"] [--auto N] [--json]
+                       cắt clip dài (≤ 4 giờ) thành nhiều reels: bản xem trước 540p → chép lời theo khối → quét mặt/cảnh
+                       → AI chọn đoạn hay (điểm + lý do) → dừng ở bước duyệt (long-show), hoặc --auto N: tự dựng N đoạn điểm cao nhất.
+                       Link YouTube: cần yt-dlp (node edit/setup.mjs --ytdlp). Chỉ tải video bạn có quyền dùng.
+  long-show <id> [--json]         bảng ứng viên: hạng, điểm, giờ, độ dài, tiêu đề, cách xử lý, reel đã dựng
+  long-build <id> [--top 8 | --pick c07,c02] [--style <id>]   dựng reel (mỗi reel là 1 edit thường, mở được trong Studio)
+  long-find <id> [--instruction "…"] [--count N]   chọn lại/tìm thêm đoạn, không quét lại
+  long-resume <id>  ·  long-rm <id>  ·  longs [--json]
   voices [--json]                 liệt kê giọng có sẵn + "Giọng của tôi" (giọng nhân bản, id vc-…)
   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"] [--json]
                                   nhân bản giọng từ 1 file (wav/mp3/m4a/ogg/webm, 10 giây – 3 phút, ≤ 30 MB).
@@ -91,6 +102,62 @@ function usage() {
   drafts [--json]      danh sách nháp  ·  draft-show <id> [--json] [--text]  (in guidance nháp với --text)
   draft-save <id> --slug <ten-ma> --name "Tên"   lưu thành mẫu "Của tôi": make --template local.mine/<ten-ma>
   draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)`);
+}
+
+// ---- cắt clip dài (edit/long.mjs) ----
+async function longCmd() {
+  const Lg = await import('./edit/long.mjs');
+  const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
+  const log = opt.json ? () => {} : console.log;
+  const show = (id) => {
+    const v = Lg.longView(id, { withLog: false });
+    if (!v) { console.error('không thấy hồ sơ ' + id); process.exit(1); }
+    if (opt.json) { out(v); return v; }
+    const hms = (s) => { const x = Math.floor(s); return `${Math.floor(x / 3600)}:${String(Math.floor((x % 3600) / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+    console.log(`${v.id} · ${v.status}${v.stage ? ` · ${v.stage} ${v.pct}%` : ''}${v.note ? ' · ' + v.note : ''}${v.error ? ' · LỖI: ' + v.error : ''}`);
+    console.log(`nguồn: ${v.source?.name} · ${v.source?.duration ? (v.source.duration / 60).toFixed(1) + ' phút' : '?'} · ngôn ngữ ${v.lang?.detected || v.lang?.want}`);
+    for (const [k, st] of Object.entries(v.stages || {})) console.log(`  ${k.padEnd(10)} ${st.done ? 'xong' : '…'}${st.seconds != null ? ` ${st.seconds} s` : ''}${st.inputTokens != null ? ` · token vào ${st.inputTokens} / ra ${st.outputTokens}` : ''}`);
+    for (const c of v.candidates) {
+      const tr = c.effective || {};
+      console.log(`${c.picked ? '●' : '○'} ${String(c.rank).padStart(2)} ${c.id} ${String(c.score ?? c.pre ?? '-').padStart(3)}  ${hms(c.start)}–${hms(c.end)} ${String(Math.round(c.seconds)).padStart(3)} s  ${c.title}`);
+      console.log(`        ${tr.reframe}/${tr.captions === 'on' ? 'phụ đề' : 'không phụ đề'}/${tr.cut}${c.treat?.multi ? ' · 2 người (bám mặt to nhất)' : ''}${c.warnings?.length ? ' · ⚠ ' + c.warnings.join(',') : ''}${c.reel?.editId ? ` · reel ${c.reel.status}${c.reel.editId ? ' ' + c.reel.editId : ''}` : ''}`);
+      if (c.why) console.log(`        ${c.why}`);
+    }
+    return v;
+  };
+  if (cmd === 'longs') { const list = Lg.listLongs(); if (opt.json) out(list); else for (const l of list) console.log(`${l.id} ${l.status.padEnd(11)} ${String(l.candidates).padStart(3)} đoạn ${String(l.reels).padStart(3)} reel  ${l.source.name}`); return; }
+  if (!pos[0]) { usage(); process.exit(2); }
+  if (cmd === 'long') {
+    const isUrl = /^https?:\/\//i.test(pos[0]);
+    const L = await Lg.createLong({ ...(isUrl ? { url: pos[0] } : { path: pos[0] }), lang: str('lang'), count: str('count'), minSec: str('min'), maxSec: str('max'), style: str('style'), ratio: str('ratio'),
+      sourceCaptions: opt['has-captions'] ? 'yes' : 'no', content: str('content') ? readContent(str('content')) : '', names: str('names'), auto: str('auto') });
+    log(`hồ sơ ${L.id}: ${L.source.name}`);
+    let last = '';
+    const timer = setInterval(() => { const v = Lg.readLong(L.id); const s = `${v.status} ${v.stage || ''} ${v.pct}% ${v.note || ''}`; if (s !== last) { last = s; log('  ' + s); } }, 2000);
+    await Lg.runLongScan(L.id, { log });
+    clearInterval(timer);
+    const v = show(L.id);
+    process.exit(['error', 'interrupted'].includes(v.status) ? 1 : 0);
+  }
+  if (cmd === 'long-show') { show(pos[0]); return; }
+  if (cmd === 'long-rm') { Lg.deleteLong(pos[0]); console.log('đã xoá hồ sơ ' + pos[0] + ' (reel đã dựng vẫn giữ trong edits/)'); return; }
+  if (cmd === 'long-find') { await Lg.findCandidates(pos[0], { instruction: str('instruction'), count: str('count') }, { log }); show(pos[0]); return; }
+  if (cmd === 'long-resume') {
+    const r = Lg.resumeLong(pos[0], { log });
+    log('chạy tiếp: ' + (r.resumed || 'không còn gì dở'));
+    while (['queued', 'downloading', 'scanning', 'selecting', 'building'].includes(Lg.readLong(pos[0]).status)) await new Promise((x) => setTimeout(x, 2000));
+    show(pos[0]); return;
+  }
+  if (cmd === 'long-build') {
+    const body = { style: str('style') };
+    if (str('pick')) body.ids = str('pick').split(',').map((x) => x.trim()).filter(Boolean);
+    else if (str('top')) body.top = Number(str('top'));
+    const b = Lg.buildReels(pos[0], body, { log });
+    log(`dựng ${b.queue.length} reel: ${b.queue.join(', ')}`);
+    const r = await b.done;
+    show(pos[0]);
+    process.exit(r.failed.length ? 1 : 0);
+  }
 }
 
 async function learnCmd() {
@@ -286,6 +353,8 @@ try {
       for (const w of (r.warnings || []).filter((x) => x.startsWith('còn lẹm chữ'))) console.log(w);
     }
     process.exit(r.ok ? 0 : 1);
+  } else if (['long', 'long-show', 'long-build', 'long-find', 'long-resume', 'long-rm', 'longs'].includes(cmd)) {
+    await longCmd();
   } else if (cmd === 'render') {
     if (!pos[0]) { usage(); process.exit(2); }
     const done = await renderJob(pos[0], { quality: opt.quality || 'looks', audio: opt.audio });

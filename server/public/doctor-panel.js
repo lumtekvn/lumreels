@@ -175,10 +175,16 @@
   const missingSig = () => missingRequired().map((i) => i.id).sort().join(',');
   const srcName = (s) => (s ? t('dr.src.' + s) : '');
 
+  const plabel = (l) => (l === 'Custom' ? t('llm.p.custom') : l); // nhãn nhà cung cấp từ server, 'Custom' thì dịch
   function describe(it) {
     const v = { min: it.min, hint: it.hint || '', src: srcName(it.source), list: it.value || '' };
     switch (it.id) {
-      case 'ai': return it.status === 'ok' ? t('dr.ai.ok.' + it.value) : t('dr.ai.' + (it.reason || 'none'));
+      case 'ai': return it.status === 'ok' ? (it.value === 'api' && it.provider ? t('dr.ai.ok.llm', { label: plabel(it.provider) }) : t('dr.ai.ok.' + it.value)) : t('dr.ai.' + (it.reason || 'none'));
+      case 'llm': {
+        if (it.active === 'anthropic') return t('dr.llm.off');
+        const lv = { label: plabel(it.label), list: (it.missing || []).map((m) => t('llm.miss.' + m)).join(', ') };
+        return !it.ready ? t('dr.llm.missing', lv) : t('dr.llm.' + (it.status === 'bad' ? 'bad' : it.status === 'ok' ? 'ok' : 'warn'), lv);
+      }
       case 'claude': return it.status === 'off' ? t('dr.claude.off') : it.loggedIn === true ? t('dr.claude.ok') : it.loggedIn === false ? t('dr.claude.warn') : t('dr.claude.unknown');
       case 'apikey': return it.fileRestricted === false && it.check?.valid === true ? t('dr.apikey.unsafe', v) : t(`dr.apikey.${it.status}`, v);
       default: return t(`dr.${it.id}.${it.status}`, v);
@@ -186,7 +192,8 @@
   }
   function valueText(it) {
     if (it.id === 'apikey') return it.present ? it.hint : '';
-    if (it.id === 'ai') return it.value === 'api' ? 'Claude API' : it.value === 'claude' ? 'Claude Code' : '';
+    if (it.id === 'llm') return plabel(it.value) || '';
+    if (it.id === 'ai') return it.value === 'api' ? (plabel(it.provider) || 'Claude API') : it.value === 'claude' ? 'Claude Code' : '';
     return it.value || '';
   }
 
@@ -266,6 +273,177 @@
       h('p.dr-key-note', { id: 'drKeyNote' }, t('dr.key.note'), ' ', h('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, t('dr.key.where'))));
   }
 
+  // ---------- nhà cung cấp AI qua API (generator/llm.mjs; chữ ở i18n.js 'llm.*') ----------
+  // llmDrafts giữ giá trị đang gõ của TỪNG nhà cung cấp qua các lần vẽ lại / đổi nhà (trong phiên trang).
+  // Khoá chưa lưu nằm trong bản nháp của đúng nhà đó, chỉ gửi kèm yêu cầu của nhà đó; Lưu xong thì bản nháp (kèm khoá) bị xoá.
+  const llmDrafts = {};
+  let llmCur = null;
+  let llmMsg = null; // { cls, text }
+  const llmProv = (id) => (data?.llm?.providers || []).find((p) => p.id === id);
+  function llmDraftFor(id) {
+    const p = llmProv(id) || {};
+    return {
+      provider: id, kind: p.kind || 'openai-compatible', baseURL: p.baseURL || p.presetBaseURL || '',
+      gen: p.models?.gen || '', review: p.models?.review || '', rewrite: p.models?.rewrite || '',
+      vision: p.vision !== false, pin: p.price ? String(p.price.in) : '', pout: p.price ? String(p.price.out) : '',
+      maxTok: p.maxTokens ? String(p.maxTokens) : '', key: '',
+    };
+  }
+  /** Câu lỗi: tiếng Việt lấy câu server (đủ chi tiết), tiếng Anh lấy bảng chữ theo mã + câu máy chủ báo. */
+  function llmErrText(r) {
+    const k = 'llm.err.' + (r.code || 'unknown');
+    if (I.lang === 'vi' && (r.message || r.error)) return r.message || r.error;
+    const s = t(k, { model: r.model || '?', status: r.status ?? '?' });
+    if (s === k) return I.srv(r.message || r.error || '') || t('llm.err.unknown', { status: r.status ?? '?' });
+    return s + (r.detail ? t('llm.detail', { d: r.detail }) : '');
+  }
+  function llmForm() {
+    const L = data.llm;
+    if (!L) return null;
+    if (!llmCur || !llmProv(llmCur)) llmCur = L.active;
+    const d = (llmDrafts[llmCur] ||= llmDraftFor(llmCur));
+    const p = llmProv(d.provider) || {};
+    const wrap = h('div.llm');
+    const redraw = (focusId) => { const n = llmForm(); wrap.replaceWith(n); if (focusId) document.getElementById(focusId)?.focus(); };
+    const msg = h('p.dr-key-msg', { id: 'llmMsg', role: 'status', 'aria-live': 'polite' });
+    if (llmMsg) { msg.textContent = llmMsg.text; msg.className = 'dr-key-msg ' + llmMsg.cls; }
+    const help = (id, text) => (text ? h('p.llm-help', { id }, text) : null);
+    const field = (id, label, input, helpText, cls = '') => h('div.llm-f' + cls, {}, h('label', { for: id }, label), input, help(id + 'H', helpText));
+    const inp = (id, key, attrs = {}) => {
+      const el = h('input.dr-key-in', { id, autocomplete: 'off', spellcheck: 'false', ...attrs });
+      el.value = d[key] ?? '';
+      el.addEventListener('input', () => { d[key] = el.value; });
+      return el;
+    };
+    const setBusy = (on, b, text) => {
+      wrap.querySelectorAll('button, select, input').forEach((x) => { x.disabled = on; });
+      b?.classList.toggle('busy', on);
+      if (on) { msg.className = 'dr-key-msg'; msg.textContent = text; }
+    };
+    const call = async (method, url, body) => {
+      const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { r, j: await r.json().catch(() => ({})) };
+    };
+
+    // chọn nhà cung cấp
+    const sel = h('select.llm-sel', { id: 'llmProv' }, (L.providers || []).map((x) => h('option', { value: x.id, selected: x.id === d.provider }, t('llm.p.' + x.id) + (x.id === L.active ? ' · ' + t('llm.inUse') : ''))));
+    sel.addEventListener('change', () => { llmCur = sel.value; llmMsg = null; redraw('llmProv'); });
+    wrap.append(field('llmProv', t('llm.provider'), sel));
+    if (L.credCorrupt) wrap.append(h('p.dr-key-msg.warn', { role: 'alert' }, t('llm.credCorrupt', { file: L.credCorrupt.file })));
+
+    const acts = h('div.dr-key-act');
+    if (d.provider === 'anthropic') {
+      wrap.append(h('p.llm-help', {}, t('llm.anthNote')));
+      if (L.active !== 'anthropic') {
+        const use = h('button.dr-pri', { type: 'button' }, t('llm.useAnth'));
+        use.addEventListener('click', async () => {
+          setBusy(true, use, t('llm.saving'));
+          try {
+            const { r, j } = await call('POST', '/api/doctor/llm', { provider: 'anthropic' });
+            llmMsg = r.ok ? { cls: 'ok', text: t('llm.saved', { label: 'Anthropic' }) } : { cls: 'bad', text: llmErrText(j) };
+            if (r.ok) { llmCur = null; window.dispatchEvent(new Event('lumreels:config')); }
+          } catch { llmMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+          await load({ quiet: true });
+        });
+        acts.append(use);
+      }
+      wrap.append(acts, msg);
+      return wrap;
+    }
+
+    const grid = h('div.llm-grid');
+    if (d.provider === 'custom') {
+      const kind = h('select.llm-sel', { id: 'llmKind' }, ['openai-compatible', 'anthropic-compatible'].map((k) => h('option', { value: k, selected: k === d.kind }, t('llm.kind.' + k))));
+      kind.addEventListener('change', () => { d.kind = kind.value; });
+      grid.append(field('llmKind', t('llm.kind'), kind, t('llm.kindHelp'), '.wide'));
+    }
+    grid.append(field('llmBase', t('llm.base'), inp('llmBase', 'baseURL', { type: 'url', inputmode: 'url', placeholder: p.presetBaseURL || 'https://…/v1', 'aria-describedby': 'llmBaseH' }), t('llm.baseHelp'), '.wide'));
+    const keyHelp = p.appKey ? t('llm.keySaved', { hint: p.hint }) : p.keySource === 'env' ? t('llm.keyEnv', { hint: p.hint }) : p.keyOtherHost ? t('llm.keyOther') : p.local ? t('llm.keyLocal') : null;
+    const keyIn = inp('llmKey', 'key', { type: 'password', placeholder: p.hasKey ? (p.hint || '') : t('llm.keyPh'), ...(keyHelp ? { 'aria-describedby': 'llmKeyH' } : {}) });
+    grid.append(field('llmKey', t('llm.key'), keyIn, keyHelp, '.wide'));
+    const mph = p.modelHint ? t('llm.mPh', { hint: p.modelHint }) : t('llm.mPhNone');
+    grid.append(
+      field('llmGen', t('llm.mGen'), inp('llmGen', 'gen', { placeholder: mph, required: true })),
+      field('llmReview', t('llm.mReview'), inp('llmReview', 'review', { placeholder: d.gen || '', 'aria-describedby': 'llmSameH' })),
+      field('llmRewrite', t('llm.mRewrite'), inp('llmRewrite', 'rewrite', { placeholder: d.gen || '', 'aria-describedby': 'llmSameH' })),
+      h('p.llm-help.wide', { id: 'llmSameH' }, t('llm.mSame')));
+    const vis = h('input', { id: 'llmVision', type: 'checkbox' });
+    vis.checked = !!d.vision;
+    vis.addEventListener('change', () => { d.vision = vis.checked; });
+    grid.append(h('label.llm-check.wide', { for: 'llmVision' }, vis, h('span', {}, t('llm.vision'))));
+    wrap.append(grid);
+
+    const adv = h('details.llm-adv', { open: !!(d.pin || d.pout || d.maxTok) },
+      h('summary', {}, t('llm.adv')),
+      h('div.llm-grid', {},
+        field('llmPin', t('llm.priceIn'), inp('llmPin', 'pin', { inputmode: 'decimal', placeholder: '0.00' })),
+        field('llmPout', t('llm.priceOut'), inp('llmPout', 'pout', { inputmode: 'decimal', placeholder: '0.00' })),
+        field('llmMax', t('llm.maxTok'), inp('llmMax', 'maxTok', { inputmode: 'numeric', placeholder: p.defaultMaxTokens ? t('llm.maxTokPh', { n: p.defaultMaxTokens }) : t('llm.maxTokPh0') })),
+        h('p.llm-help.wide', {}, t('llm.priceNote'))));
+    wrap.append(adv);
+
+    const save = h('button.dr-pri', { type: 'button' }, t('llm.save'));
+    save.addEventListener('click', async () => {
+      setBusy(true, save, t('llm.saving'));
+      const key = d.key.trim();
+      try {
+        const { r, j } = await call('POST', '/api/doctor/llm', {
+          provider: d.provider, kind: d.kind, baseURL: d.baseURL.trim(),
+          models: { gen: d.gen.trim(), review: d.review.trim(), rewrite: d.rewrite.trim() },
+          price: { in: d.pin.trim(), out: d.pout.trim() }, vision: !!d.vision, maxTokens: d.maxTok.trim(),
+          ...(key ? { key } : {}),
+        });
+        if (!r.ok) llmMsg = { cls: 'bad', text: llmErrText(j) };
+        else {
+          const np = (j.llm?.providers || []).find((x) => x.id === d.provider) || {};
+          llmMsg = { cls: j.restricted === false || j.keyCleared ? 'warn' : 'ok',
+            text: t('llm.saved', { label: plabel(np.label) || t('llm.p.' + d.provider) }) + (j.keySaved ? t('llm.savedKey', { hint: np.hint || '' }) : '') + (j.keyCleared ? t('llm.keyCleared') : '') + (j.restricted === false && j.keySaved ? t('llm.unsafe') : '') };
+          delete llmDrafts[d.provider]; // xoá bản nháp (kèm khoá) khỏi bộ nhớ trang
+          window.dispatchEvent(new Event('lumreels:config'));
+          // thử luôn cấu hình vừa lưu (1 yêu cầu rất ngắn) để mục này báo Đạt / lỗi ngay; server giãn các lượt bấm 0,8 s
+          if (np.missing?.length === 0) {
+            msg.textContent = llmMsg.text + ' ' + t('llm.testing');
+            await new Promise((ok) => setTimeout(ok, 900));
+            const tr = await call('POST', '/api/doctor/llm/test', { provider: d.provider }).catch(() => null);
+            const res = tr?.j?.result;
+            if (res) llmMsg = { cls: res.ok ? llmMsg.cls : 'bad', text: llmMsg.text + ' ' + (res.ok ? t('llm.testOk', { model: res.model, ms: res.ms }) : llmErrText(res)) };
+          }
+        }
+      } catch { llmMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+      await load({ quiet: true });
+      document.getElementById('llmProv')?.focus();
+    });
+    const test = h('button.mini', { type: 'button' }, t('llm.test'));
+    test.addEventListener('click', async () => {
+      setBusy(true, test, t('llm.testing'));
+      const key = d.key.trim();
+      try {
+        const { r, j } = await call('POST', '/api/doctor/llm/test', { provider: d.provider, kind: d.kind, baseURL: d.baseURL.trim(), model: d.gen.trim(), models: { review: d.review.trim(), rewrite: d.rewrite.trim() }, ...(key ? { key } : {}) });
+        const res = j.result || {};
+        llmMsg = !r.ok ? { cls: 'bad', text: llmErrText(j) } : res.ok ? { cls: 'ok', text: t('llm.testOk', { model: res.model, ms: res.ms }) } : { cls: 'bad', text: llmErrText(res) };
+      } catch { llmMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+      await load({ quiet: true });
+      document.getElementById('llmMsg')?.scrollIntoView({ block: 'nearest' });
+    });
+    acts.append(save, test);
+    if (p.appKey) {
+      const rm = h('button.mini', { type: 'button' }, t('llm.rmKey'));
+      rm.addEventListener('click', async () => {
+        setBusy(true, rm, t('llm.saving'));
+        try {
+          const { r, j } = await call('DELETE', '/api/doctor/llm/key', { provider: d.provider });
+          llmMsg = !r.ok ? { cls: 'bad', text: llmErrText(j) } : { cls: 'ok', text: j.removed ? t('llm.removed', { label: plabel(p.label) || t('llm.p.' + d.provider) }) : t('llm.removedNone') };
+          window.dispatchEvent(new Event('lumreels:config'));
+        } catch { llmMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+        await load({ quiet: true });
+      });
+      acts.append(rm);
+    }
+    wrap.append(acts, msg,
+      h('p.dr-key-note', {}, t('llm.note'), ' ', p.docs ? h('a', { href: p.docs, target: '_blank', rel: 'noopener noreferrer' }, t('llm.docs')) : null));
+    return wrap;
+  }
+
   function row(it) {
     const label = it.level === 'required' && it.status === 'missing' ? t('dr.st.missing') : t('dr.st.' + it.status);
     const li = h('li.dr-row.st-' + it.status, { 'data-id': it.id },
@@ -276,6 +454,7 @@
     const main = li.querySelector('.dr-main');
     const fix = it.fix;
     if (it.id === 'apikey') main.append(keyForm());
+    else if (it.id === 'llm') main.append(llmForm());
     else if (fix && it.status !== 'ok') {
       if (fix.cmd && fix.action !== 'key') main.append(cmdBox(fix.cmd));
       else if (fix.cmd && it.id === 'ai') main.append(cmdBox(fix.cmd));

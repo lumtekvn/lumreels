@@ -3,13 +3,9 @@
 // API: GET /api/edit-options, GET/POST /api/edit-setup, GET/POST /api/edits, GET/DELETE /api/edits/:id (edit/http.mjs).
 // Chữ từ server / gói (tên cách dựng, tên file) chỉ vào DOM qua textContent (luật P2, L9).
 import { $, $$, el, t, I, fmtMB, fmtDur, safeUrl, store as ls } from './util.js';
+import { styleCard, markCards, wireDemoHover, openStyleDetail, styleName, styleSummary } from './style-lib.js';
 
 const S = { opts: null, style: null, video: null, videoDur: null, music: null, musicSel: 'style', names: [], target: null, step: 1, uploading: false, list: null, noServer: false, job: null, timer: null };
-const HEX = /^#[0-9A-Fa-f]{6}$/;
-const SRC = ['builtin', 'local', 'pack'];
-const srcOf = (s) => (SRC.includes(s?.source) ? s.source : 'builtin');
-const styleName = (s) => (I.lang === 'en' && s.nameEn ? s.nameEn : s.name);
-const styleSummary = (s) => (I.lang === 'en' && s.summaryEn ? s.summaryEn : s.summary);
 const styleById = (id) => (S.opts?.styles || []).find((s) => s.id === id);
 const stLabel = (s) => (['queued', 'running', 'done', 'error'].includes(s) ? t('ed.st.' + s) : s);
 
@@ -19,10 +15,14 @@ function show(which) {
   tabs.forEach((x) => x.setAttribute('aria-selected', String(x.dataset.tab === which)));
   $('main.layout').hidden = which !== 'tpl';
   $('#editTab').hidden = which !== 'edit';
+  const lg = $('#longTab'); if (lg) lg.hidden = which !== 'long';
   try { localStorage.setItem('lumreels.tab', which); } catch { /* bỏ qua */ }
   if (which === 'edit' && !S.opts && !S.noServer) init();
   if (which === 'edit' && location.hash !== '#edit' && !/^#\/edit\//.test(location.hash)) history.replaceState(null, '', '#edit');
+  if (which === 'long' && !/^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', '#long');
+  if (which !== 'long' && /^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : location.pathname + location.search);
   if (which === 'tpl' && location.hash === '#edit') history.replaceState(null, '', location.pathname + location.search);
+  window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab mở
 }
 tabs.forEach((x) => x.addEventListener('click', () => show(x.dataset.tab)));
 document.addEventListener('keydown', (e) => {
@@ -30,9 +30,22 @@ document.addEventListener('keydown', (e) => {
   const list = [...tabs]; const i = list.indexOf(document.activeElement);
   const n = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length]; n.focus(); n.click();
 });
-window.addEventListener('hashchange', () => { if (location.hash === '#edit') show('edit'); });
-// đóng Studio → về màn tạo mới, tải lại danh sách (có thể vừa xuất bản mới)
-window.addEventListener('lumreels:studio', (e) => { if (!e.detail.open && !/^#reel\//.test(location.hash)) { show('edit'); if (S.opts) loadList(); } });
+// mở Studio từ tab Cắt clip dài → nút "về" của Studio (#edit) quay lại đúng hồ sơ clip dài
+function backToLong() {
+  let b = null; try { b = sessionStorage.getItem('lumreels.back'); sessionStorage.removeItem('lumreels.back'); } catch { /* bỏ qua */ }
+  const m = /^long:(L\d{12}-[0-9a-f]{4})$/.exec(b || '');
+  return m ? `#long/${m[1]}` : null;
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#edit') { const b = backToLong(); if (b) { history.replaceState(null, '', b); show('long'); window.dispatchEvent(new HashChangeEvent('hashchange')); } else show('edit'); }
+  else if (/^#long(\/|$)/.test(location.hash)) show('long');
+});
+// đóng Studio → về màn tạo mới, tải lại danh sách (có thể vừa xuất bản mới); về từ clip dài → tab Cắt clip dài
+window.addEventListener('lumreels:studio', (e) => {
+  if (e.detail.open || /^#reel\//.test(location.hash)) return;
+  if (/^#long(\/|$)/.test(location.hash)) { show('long'); return; }
+  show('edit'); if (S.opts) loadList();
+});
 
 // ---- nạp ----
 async function init() {
@@ -67,34 +80,54 @@ function setStep(n) {
 $('#crSteps').addEventListener('click', (e) => { const li = e.target.closest('li[data-step]'); if (li && !li.querySelector('button').disabled) setStep(Number(li.dataset.step)); });
 $('#crBack').addEventListener('click', () => setStep(Math.max(1, S.step - 1)));
 
-// ---- lưới cách dựng ----
-function styleCard(s) {
-  const on = s.id === S.style;
-  const b = el('button', 'sty' + (on ? ' on' : ''), null, { type: 'button', role: 'radio', 'aria-checked': String(on), 'data-id': s.id });
-  b.tabIndex = on ? 0 : -1;
-  b.setAttribute('aria-label', t('ed.styleAria', { name: styleName(s), summary: styleSummary(s) }) + ' · ' + t('src.' + srcOf(s)));
-  const pic = el('span', 'pic');
-  const thumb = safeUrl(s.thumb);
-  if (thumb) { const img = el('img', null, null, { alt: '', loading: 'lazy', decoding: 'async', width: '360', height: '640' }); img.src = thumb; pic.append(img); }
-  else { const ph = el('span', 'ph', styleName(s)); ph.style.setProperty('--sty-acc', HEX.test(String(s.accent || '')) ? s.accent : '#FF6B2C'); pic.append(ph); }
-  if (srcOf(s) !== 'builtin') pic.append(el('span', 'src src-' + srcOf(s), t('src.' + srcOf(s))));
-  b.append(pic, el('span', 'n', styleName(s)));
-  return b;
-}
+// ---- kiểu edit: thư viện (bước 1, xem trước khi có clip) + lưới chọn (bước 2) — thẻ dùng chung ở style-lib.js ----
 function renderStyles() {
   const list = S.opts?.styles || [];
-  $('#edStyles').replaceChildren(...list.map(styleCard));
+  $('#edStyles').replaceChildren(...list.map((s) => styleCard(s, { on: s.id === S.style, variant: 'pick' })));
   renderStyleDesc();
+  renderLib();
 }
-function renderStyleDesc() { const s = styleById(S.style); $('#edStyleDesc').textContent = s ? styleSummary(s) : ''; }
-function pickStyle(b, focus) {
-  S.style = b.dataset.id; ls.set('lumreels.cr.style', S.style);
-  $$('#edStyles .sty').forEach((x) => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.classList.toggle('on', on); x.tabIndex = on ? 0 : -1; });
+function renderLib() {
+  const list = S.opts?.styles || [];
+  $('#edLibBox').hidden = !list.length;
+  $('#edLibCount').textContent = list.length ? t('lib.count', { n: list.length, d: list.filter((s) => s.demo).length }) : '';
+  $('#edLib').replaceChildren(...list.map((s) => styleCard(s, { on: s.id === S.style, variant: 'lib' })));
+}
+function renderStyleDesc() {
+  const s = styleById(S.style); const box = $('#edStyleDesc');
+  if (!s) { box.replaceChildren(); return; }
+  const more = el('button', 'cr-link sty-more', t('lib.open'), { type: 'button' });
+  more.addEventListener('click', () => showDetail(s));
+  box.replaceChildren(styleSummary(s) + ' ', more);
+}
+/** Chọn kiểu theo id: lưu như cũ, đánh dấu ở cả thư viện lẫn lưới bước 2. */
+function selectStyle(id) {
+  if (!styleById(id)) return;
+  S.style = id; ls.set('lumreels.cr.style', S.style);
+  markCards($('#edStyles'), id); markCards($('#edLib'), id);
   renderStyleDesc(); refreshFoot();
   const s = styleById(S.style); if (s?.target && S.target == null) renderLen();
+}
+function pickStyle(b, focus) {
+  selectStyle(b.dataset.id);
   if (focus) { b.focus(); b.scrollIntoView({ block: 'nearest' }); }
 }
+/** Hộp chi tiết; CHỈ nút chính mới chọn kiểu: có clip → sang bước 2, chưa có → mở chọn file (vẫn trong cú bấm của người dùng).
+ *  Đóng hộp: focus về thẻ đang chọn ở lưới bước 2 (nếu đang ở bước 2), không thì về thẻ đã mở ở thư viện. */
+function showDetail(s) {
+  openStyleDetail(s, {
+    hasClip: !!S.video,
+    onUse: (x) => { selectStyle(x.id); if (S.video) setStep(2); else $('#edVideo').click(); },
+    returnFocus: () => (S.step === 2 ? $('#edStyles .sty[aria-checked="true"]') : $$('#edLib .sty').find((c) => c.dataset.id === s.id)) || null,
+  });
+}
 $('#edStyles').addEventListener('click', (e) => { const b = e.target.closest('.sty'); if (b) pickStyle(b); });
+// thư viện: bấm thẻ chỉ mở chi tiết (chọn kiểu ở nút chính trong hộp)
+$('#edLib').addEventListener('click', (e) => {
+  const b = e.target.closest('.sty'); if (!b) return;
+  const s = styleById(b.dataset.id); if (s) showDetail(s);
+});
+wireDemoHover($('#edStyles')); wireDemoHover($('#edLib'));
 $('#edStyles').addEventListener('dblclick', (e) => { if (e.target.closest('.sty') && !$('#edGo').disabled) $('#edGo').click(); });
 $('#edStyles').addEventListener('keydown', (e) => {
   const list = $$('#edStyles .sty'); const i = list.indexOf(document.activeElement); if (i < 0) return;
@@ -238,7 +271,7 @@ function refreshFoot() {
   const sum = [];
   const s = styleById(S.style);
   if (S.video) sum.push(el('span', 'pill', S.video.name));
-  if (s && S.step >= 2) sum.push(el('span', 'pill acc', styleName(s)));
+  if (s) sum.push(el('span', 'pill acc', styleName(s)));
   if (S.step >= 2) {
     sum.push(el('span', 'pill', S.musicSel === 'style' ? t('cr.musicStyle') : S.musicSel === 'none' ? t('ed.noMusic') : S.musicSel === 'file' ? (S.music?.name || '') : S.musicSel));
     sum.push(el('span', 'pill', S.target == null ? t('cr.lenAutoV') : t('cr.lenV', { s: S.target })));
@@ -423,4 +456,6 @@ renderClip(); renderNames();
 let saved = 'tpl';
 try { saved = localStorage.getItem('lumreels.tab') || 'tpl'; } catch { /* bỏ qua */ }
 if (location.hash === '#edit' || /^#\/edit\//.test(location.hash)) saved = 'edit';
+else if (/^#long(\/|$)/.test(location.hash)) saved = 'long';
+if (saved === 'long' && !$('#longTab')) saved = 'edit';
 show(saved);

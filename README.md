@@ -35,6 +35,7 @@
 | ⏱️ **3 seconds to 10 minutes** | Type `90` or `1:30`. Long videos are split into scenes, and every frame is a pure function of time, so renders are deterministic. |
 | 🔤 **Typography that holds up** | 25 font families with full Vietnamese diacritics. Missing glyphs, overflowing text and tiny type are flagged before rendering. |
 | ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Vietnamese), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| 🎞️ **Long video to reels** (beta) | Paste a file path or a YouTube link (yt-dlp, only videos you have the rights to) of a podcast or livestream up to 4 hours: LumReels transcribes it in resumable 5-minute blocks, Claude picks moments that stand on their own, scores them 0–100 and says why. Review, nudge the edges, pick a style per clip, then build each one into a 9:16 reel you can keep editing in Studio, or let it auto-build the top N. UI tab, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
 
 ## Style library
 
@@ -98,6 +99,15 @@ If the Anthropic key is wrong or revoked (401/403) and Claude Code is available,
 3. `ANTHROPIC_API_KEY` in the `.env` file in the LumReels folder.
 
 **Remove key from app** falls back to 2 or 3 if present. Changing the key in the app takes effect immediately, no restart.
+
+**Other AI providers (optional).** The `api` engine can also go through a third-party provider: **System check** → *AI provider (API)* → pick **OpenRouter**, **DeepSeek**, **Gemini**, **Ollama** or **LM Studio** (both run on this computer), or **Custom** (any OpenAI-compatible `/chat/completions` or Anthropic-compatible `/v1/messages` endpoint). Fill in the Base URL (pre-filled from each provider's docs), the API key, and the model names for scenes / review / script rewrite (free text; review and rewrite default to the scene model), then **Test connection** (one tiny request; it tells you plainly about 401, a wrong path (404), a wrong model name or a timeout) and **Save and use**.
+
+- Each provider has its own key, stored in the same `~/.lumreels/credentials.json` with the same locked-down permissions, shown only by its last 4 characters. A key is tied to the host it was saved for: point the Base URL at a different host and the old key is dropped instead of being sent there.
+- Base URLs must be `https://`; plain `http://` is only allowed for `localhost` / `127.0.0.1`.
+- Cost: enter $ per 1M input/output tokens if you want it tracked; otherwise the cost shows as "unknown" (no guessing with Anthropic prices). The Opus/Sonnet/Haiku model picker only applies to Anthropic.
+- Untick *Model accepts images* for text-only models (DeepSeek, most local models): the template frames are then left out.
+- Settings in the app win over `.env`: `LLM_PROVIDER`, `LLM_KIND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_GEN_MODEL`, `LLM_REVIEW_MODEL`, `LLM_REWRITE_MODEL`, `LLM_PRICE_IN`, `LLM_PRICE_OUT`, `LLM_VISION`, `LLM_MAX_TOKENS` (see `.env.example`).
+- The **Claude Code** engine is unchanged and always uses your own Claude sign-in. LumReels deliberately does not pass a third-party `ANTHROPIC_BASE_URL` to it, because that would send your Claude login token to that provider.
 
 **System check** (`GET /api/doctor`) lists Node, ffmpeg, Chrome, free disk space, an AI scene writer (required) and the API key, Claude Code, voices, Git, Ollama (optional), each with a fix. It opens by itself on first launch when something required is missing; once everything required is there and you have no videos yet, a **Make your first video** card appears (template 009, vertical 9:16, 10 seconds, sample text included) that builds with one click.
 

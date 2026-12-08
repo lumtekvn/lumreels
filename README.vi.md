@@ -35,6 +35,7 @@
 | ⏱️ **3 giây tới 10 phút** | Gõ `90` hoặc `1:30`. Video dài tự chia cảnh, mỗi khung là hàm thuần theo thời gian nên render ổn định. |
 | 🇻🇳 **Tiếng Việt chuẩn** | 25 họ font có dấu tiếng Việt, tự kiểm font thiếu dấu, chữ tràn khung, chữ quá nhỏ trước khi render. |
 | ✂️ **Edit video bạn tự quay** (thử nghiệm) | Thả clip nói trước máy, chọn kiểu edit: LumReels chép lời (Whisper large-v3 tiếng Việt), Claude cắt chỗ ngập ngừng, nói dở, nói lại, rồi thêm phụ đề theo từng chữ, zoom nhấn, reframe 9:16 theo mặt, nhạc của bạn tự hạ khi nói, tiếng động, chuẩn −14 LUFS. Sửa bằng lời ("bỏ 3 giây đầu", "zoom ít lại") mà không phân tích lại. Cài một lần: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB gồm model giọng). Tab trên giao diện, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| 🎞️ **Cắt clip dài thành reels** (beta) | Dán đường dẫn file hoặc link YouTube (yt-dlp, chỉ video bạn có quyền dùng) của podcast, livestream tới 4 giờ: LumReels chép lời theo khối 5 phút (ngắt giữa chừng chạy tiếp được), Claude chọn các đoạn đứng riêng được, chấm điểm 0–100 và nói lý do. Duyệt, chỉnh mép, chọn kiểu từng đoạn rồi dựng thành reel 9:16 sửa tiếp được trong Studio, hoặc để nó tự dựng N đoạn điểm cao nhất. Tab giao diện, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
 
 ## Thư viện mẫu
 
@@ -98,6 +99,15 @@ Khoá Anthropic sai hoặc bị thu hồi (lỗi 401/403) mà máy có Claude Co
 3. `ANTHROPIC_API_KEY` trong file `.env` ở thư mục LumReels.
 
 Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu có). Đổi khoá trong app có hiệu lực ngay, không cần khởi động lại.
+
+**Nhà cung cấp AI khác (tuỳ chọn).** Engine `api` cũng có thể đi qua nhà cung cấp bên thứ 3: **Kiểm tra máy** → mục *Nhà cung cấp AI (API)* → chọn **OpenRouter**, **DeepSeek**, **Gemini**, **Ollama** hoặc **LM Studio** (hai cái sau chạy trên máy này), hoặc **Tuỳ chỉnh** (API bất kỳ tương thích OpenAI `/chat/completions` hoặc tương thích Anthropic `/v1/messages`). Điền Base URL (đã điền sẵn theo tài liệu từng nhà), khoá API, tên model cho dựng cảnh / soát / viết lại kịch bản (gõ tự do; soát và viết lại để trống thì dùng model dựng cảnh), bấm **Thử kết nối** (gửi 1 yêu cầu rất ngắn, báo rõ lỗi 401, sai đường dẫn 404, sai tên model, quá giờ) rồi **Lưu và dùng**.
+
+- Mỗi nhà cung cấp một khoá, lưu cùng file `~/.lumreels/credentials.json`, cùng cách khoá quyền, chỉ hiện 4 ký tự cuối. Khoá gắn với máy chủ lúc lưu: đổi Base URL sang máy chủ khác thì khoá cũ bị bỏ, không gửi sang máy chủ mới.
+- Base URL phải là `https://`; `http://` chỉ cho `localhost` / `127.0.0.1`.
+- Chi phí: nhập giá $ / 1 triệu token vào/ra nếu muốn theo dõi; không nhập thì chi phí hiện "không rõ" (không lấy giá Anthropic đoán). Ô chọn model Opus/Sonnet/Haiku chỉ áp cho Anthropic.
+- Model chỉ đọc chữ (DeepSeek, phần lớn model local): bỏ tick *Model nhận ảnh*, app sẽ không gửi ảnh mẫu.
+- Cài trong app thắng `.env`: `LLM_PROVIDER`, `LLM_KIND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_GEN_MODEL`, `LLM_REVIEW_MODEL`, `LLM_REWRITE_MODEL`, `LLM_PRICE_IN`, `LLM_PRICE_OUT`, `LLM_VISION`, `LLM_MAX_TOKENS` (xem `.env.example`).
+- Engine **Claude Code** giữ nguyên, luôn dùng tài khoản Claude của bạn. LumReels cố ý không truyền `ANTHROPIC_BASE_URL` của bên thứ 3 cho Claude Code, vì như vậy sẽ gửi token đăng nhập Claude của bạn sang nhà cung cấp đó.
 
 **Kiểm tra máy** (`GET /api/doctor`) liệt kê Node, ffmpeg, Chrome, ổ đĩa trống, AI dựng cảnh (bắt buộc) và khoá API, Claude Code, giọng đọc, Git, Ollama (tuỳ chọn), mỗi mục có cách sửa. Lần đầu mở app mà thiếu mục bắt buộc thì màn này tự hiện; đủ rồi mà chưa có video nào thì app hiện thẻ **Làm video đầu tiên** (mẫu 009, dọc 9:16, 10 giây, nội dung mẫu sẵn), bấm một nút là dựng.
 

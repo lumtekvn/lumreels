@@ -35,7 +35,8 @@
     return el;
   }
   const fmtS = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+  // unknown = có bước dùng nhà cung cấp chưa nhập giá → "không rõ" (kèm phần đã biết giá nếu có)
+  const usd = (n, unknown) => (unknown ? (Number(n) > 0 ? `≥ $${Number(n).toFixed(2)} · ` : '') + t('lp.costUnknown') : `$${(Number(n) || 0).toFixed(2)}`);
   const slugify = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 32).replace(/-+$/, '');
 
@@ -121,7 +122,7 @@
         h('button.lp-row', { type: 'button', on: { click: () => { F.err = ''; openDraft(d.id); } } },
           h('span.lp-row-t', {}, d.name || d.video?.filename || d.id),
           h('span.lp-chip.' + (d.status === 'ready' ? 'ok' : d.status === 'error' ? 'bad' : 'run'), {}, statusLabel(d)),
-          h('span.lp-row-m', {}, `${fmtS(d.totals?.ms || 0)} · ${usd(d.totals?.costUSD)}`))))) : h('p.lp-empty', {}, t('lp.noDrafts')),
+          h('span.lp-row-m', {}, `${fmtS(d.totals?.ms || 0)} · ${usd(d.totals?.costUSD, d.totals?.costUnknown)}`))))) : h('p.lp-empty', {}, t('lp.noDrafts')),
       h('div.lp-actions', {}, h('button.lp-primary', { type: 'button', on: { click: () => { F.err = ''; view = 'form'; render(); } } }, t('lp.new'))),
     ];
   }
@@ -251,7 +252,7 @@
         return h('li.' + state, {},
           h('span.lp-dot', { 'aria-hidden': 'true', html: state === 'done' ? IC.check : '' }),
           h('span.lp-step-t', {}, t('lp.step.' + k)),
-          h('span.lp-step-m', {}, state === 'done' ? `${fmtS(s.ms)}${s.costUSD ? ' · ' + usd(s.costUSD) : ''}` : state === 'now' ? t('lp.stepNow', { e: fmtS(curMs), est: fmtS((d.stepEstS?.[k] || 0) * 1000) }) : t('lp.stepEst', { est: fmtS((d.stepEstS?.[k] || 0) * 1000) })),
+          h('span.lp-step-m', {}, state === 'done' ? `${fmtS(s.ms)}${s.costUSD || s.costUnknown ? ' · ' + usd(s.costUSD, s.costUnknown) : ''}` : state === 'now' ? t('lp.stepNow', { e: fmtS(curMs), est: fmtS((d.stepEstS?.[k] || 0) * 1000) }) : t('lp.stepEst', { est: fmtS((d.stepEstS?.[k] || 0) * 1000) })),
           state === 'done' && s.note ? h('span.lp-step-n', {}, srv(s.note)) : null);
       })),
       runningNow ? h('p.lp-hint', {}, t('lp.canClose')) : null);
@@ -276,7 +277,7 @@
     const out = [head(d.savedName || d.name || t('lp.draftH'), () => { view = 'list'; loadList().then(render); })];
     out.push(h('div.lp-meta', {},
       h('span.lp-chip.' + (d.status === 'ready' || d.status === 'saved' ? 'ok' : d.status === 'error' ? 'bad' : 'run'), {}, statusLabel(d)),
-      h('span.lp-dim', {}, t('lp.totals', { t: fmtS(d.totals?.ms || 0), c: usd(d.totals?.costUSD) })),
+      h('span.lp-dim', {}, t('lp.totals', { t: fmtS(d.totals?.ms || 0), c: usd(d.totals?.costUSD, d.totals?.costUnknown) })),
       d.video ? h('span.lp-dim', {}, t('lp.fromFile', { f: d.video.filename, a: d.segment.from, b: +(d.segment.from + d.segment.dur).toFixed(1) })) : null));
     if (d.status === 'saved') {
       out.push(h('div.lp-done', {},
