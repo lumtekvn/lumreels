@@ -16,6 +16,8 @@
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
 //   node cli.mjs voices [--json]   ·   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"]   ·   voice-rename <id> "Tên"   ·   voice-rm <id>
+//   node cli.mjs publish <jobId|edit/<id>> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent] [--wait] [--json]
+//   node cli.mjs publish-accounts [--json]  ·  publish-status <postId> [--json]  ·  publish-retry <postId>   (đăng qua Zernio, publish/)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createJob, createJobs, parseTemplateIds, MAX_BATCH, runJob, renderJob, runDue, listJobs, readJob, readLog, jobPaths, loadCatalog, hasGuidance, exportOutput } from './generator/jobs.mjs';
@@ -106,7 +108,17 @@ function usage() {
                        Nháp ở ~/.lumreels/drafts/<id>/ (đổi bằng LUMREELS_HOME); video tham khảo không bao giờ vào gói.
   drafts [--json]      danh sách nháp  ·  draft-show <id> [--json] [--text]  (in guidance nháp với --text)
   draft-save <id> --slug <ten-ma> --name "Tên"   lưu thành mẫu "Của tôi": make --template local.mine/<ten-ma>
-  draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)`);
+  draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)
+  publish <jobId | edit/<editId>> --platforms tiktok,instagram,youtube | --accounts <id,id…>
+          [--caption "…" | --caption-file f] [--hashtags "tien, meo"] [--title "…"] [--at 2026-12-20T19:00] [--consent] [--ai-label] [--wait] [--json]
+                       đăng video đã dựng lên mạng xã hội qua Zernio (khoá: nhập trong app, tab Đăng, hoặc biến ZERNIO_API_KEY).
+                       --platforms: mọi tài khoản đã kết nối của nền tảng đó · --accounts: đúng id (xem publish-accounts).
+                       Không có --caption: lấy từ kịch bản của video. --at: hẹn giờ (giờ máy, hoặc ISO có múi giờ); không có = đăng ngay.
+                       --consent: BẮT BUỘC khi đăng TikTok (bạn đã xem lại video và đồng ý đăng). --wait: chờ tới khi có kết quả (≤ 5 phút).
+                       Giới hạn Zernio: 25 bài/giờ mỗi tài khoản, TikTok 15 video/ngày.
+  publish-accounts [--json]       tài khoản mạng xã hội đã kết nối trên Zernio (id, nền tảng, tên)
+  publish-status <postId> [--json]   trạng thái từng nền tảng (đang đăng / đã đăng + link / lỗi + cách sửa)
+  publish-retry <postId>          đăng lại các nền tảng bị lỗi`);
 }
 
 // ---- cắt clip dài (edit/long.mjs) ----
@@ -274,6 +286,62 @@ async function packCmd() {
     return;
   }
   usage(); process.exit(2);
+}
+
+// ---- đăng qua Zernio (publish/) ----
+async function publishCmd() {
+  const Z = await import('./publish/zernio.mjs');
+  const P = await import('./publish/publish.mjs');
+  const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
+  const printPost = (r) => {
+    if (opt.json) { out(r); return; }
+    console.log(`bài ${r.postId} · ${r.status}${r.scheduledFor ? ' · hẹn ' + new Date(r.scheduledFor).toLocaleString('vi-VN') : ''}`);
+    for (const l of r.legs || []) {
+      console.log(`  ${(l.platformName || l.platform).padEnd(10)} ${l.account ? '@' + l.account : ''}  ${l.state}${l.url ? '  ' + l.url : ''}`);
+      if (l.state === 'failed') console.log(`      lỗi: ${l.error}\n      cách sửa: ${l.fix}`);
+    }
+    for (const w of r.warnings || []) console.log('  lưu ý: ' + w);
+  };
+  try {
+    if (cmd === 'publish-accounts') {
+      const list = await Z.listAccounts();
+      if (opt.json) out(list);
+      else if (!list.length) console.log('Chưa kết nối tài khoản nào. Vào https://zernio.com kết nối TikTok / Instagram / YouTube.');
+      else for (const a of list) console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : '  (cần kết nối lại trên zernio.com)'}`);
+      return;
+    }
+    if (cmd === 'publish-status') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.refreshPost(pos[0])); return; }
+    if (cmd === 'publish-retry') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.retry(pos[0])); return; }
+    if (!pos[0] || (!str('accounts') && !str('platforms'))) { usage(); process.exit(2); }
+    let accountIds = (str('accounts') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (str('platforms')) {
+      const want = str('platforms').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const list = await Z.listAccounts();
+      const got = list.filter((a) => want.includes(a.platform) && a.ok);
+      const missing = want.filter((w) => !got.some((a) => a.platform === w));
+      if (missing.length) { console.error(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio (xem: node cli.mjs publish-accounts).`); process.exitCode = 1; return; }
+      accountIds = [...new Set([...accountIds, ...got.map((a) => a.id)])];
+    }
+    // --at: ISO có múi giờ, hoặc giờ máy "2026-12-20T19:00"
+    let at = str('at');
+    if (at && !/(Z|[+-]\d{2}:\d{2})$/.test(at)) { const ms = Date.parse(at); at = Number.isFinite(ms) ? new Date(ms).toISOString() : at; }
+    const caption = str('caption-file') ? fs.readFileSync(str('caption-file'), 'utf8') : str('caption');
+    let r = await P.publishVideo({
+      video: pos[0], accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
+      tiktokConsent: !!opt.consent, aiLabel: !!opt['ai-label'], source: 'cli',
+    }, { log: opt.json ? () => {} : console.log });
+    if (opt.wait && !at) {
+      const t0 = Date.now();
+      while (!Z.postSettled(r) && Date.now() - t0 < 5 * 60_000) { await new Promise((x) => setTimeout(x, 5000)); r = await P.refreshPost(r.postId); }
+    }
+    printPost(r);
+    if ((r.legs || []).some((l) => l.state === 'failed')) process.exitCode = 1;
+  } catch (e) {
+    // exitCode thay vì process.exit: fetch còn giữ socket, thoát gấp trên Windows làm Node báo lỗi libuv
+    process.exitCode = 1;
+    if (opt.json) { out(e.toJSON ? e.toJSON() : { error: e.message }); return; }
+    console.error('Lỗi: ' + (e.code === 'tiktok_consent' ? 'TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.' : e.message));
+  }
 }
 
 const readContent = (c) => (fs.existsSync(c) && fs.statSync(c).isFile() ? fs.readFileSync(c, 'utf8') : c);
@@ -493,6 +561,8 @@ ${res.warnings.length} cảnh báo âm thanh (xem trên)` : ''}`);
     const list = editStyles();
     if (opt.json) out(list);
     else for (const s of list) console.log(`${String(s.order).padStart(2)} ${s.id.padEnd(20)} ${(s.source === 'builtin' ? 'gốc' : s.source === 'local' ? 'tự tạo' : 'cộng đồng').padEnd(9)} ${s.thumb ? '▣' : '·'} ${s.target ? `${s.target} s` : '   -'}  ${s.name} · ${s.summary}`);
+  } else if (['publish', 'publish-accounts', 'publish-status', 'publish-retry'].includes(cmd)) {
+    await publishCmd();
   } else if (cmd === 'templates') {
     const { listTemplates } = await import('./packs/registry.mjs');
     const list = listTemplates().map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, technique: t.technique, difficulty: t.difficulty, guidance: t.hasGuidance, source: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));

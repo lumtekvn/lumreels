@@ -137,6 +137,23 @@ node cli.mjs make --template 009 --content nd.txt --ratio 16:9   # 9:16 (mặc �
 
 Hướng dẫn có hình từng bước: **[docs/HUONG-DAN-KET-NOI-AGENT.md](docs/HUONG-DAN-KET-NOI-AGENT.md)**.
 
+## Đăng qua Zernio
+
+Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.com) (đối tác; 2 tài khoản kết nối đầu tiên miễn phí).
+
+1. Tạo tài khoản Zernio, kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
+2. Trong app mở tab **Đăng**, dán khoá, bấm *Lưu và kiểm khoá*. Khoá nằm ở `~/.lumreels/credentials.json` (hoặc đặt biến `ZERNIO_API_KEY`).
+3. Chọn video, tick tài khoản, sửa chú thích (điền sẵn từ kịch bản), đăng ngay hoặc hẹn giờ, bấm **Đăng**. Mỗi nền tảng hiện: đang đăng / đã đăng + link / lỗi + cách sửa. Thẻ video đã dựng cũng có nút **Đăng**.
+
+```bash
+node cli.mjs publish-accounts
+node cli.mjs publish <jobId> --platforms tiktok,youtube --hashtags "tien, meo" --consent --wait
+node cli.mjs publish <jobId> --accounts <id> --at 2026-12-20T19:00     # hẹn giờ (giờ máy)
+node cli.mjs publish-status <postId>
+```
+
+Tool MCP: `list_publish_accounts`, `publish_video`, `get_publish_status`. REST: `GET /api/publish/accounts`, `POST /api/publish`, `GET /api/publish/posts/:id`. Đăng TikTok cần `--consent` (bạn đã xem lại video và đồng ý đăng). Giới hạn Zernio: 25 bài/giờ mỗi tài khoản, TikTok 15 video/ngày. Thử tab khi chưa có khoá: `LUMREELS_ZERNIO_MOCK=1 npm start` (Zernio giả, không đăng thật).
+
 ## Cách hoạt động
 
 ```
