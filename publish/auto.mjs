@@ -3,23 +3,35 @@
 //   { enabled, accountIds[], when: 'now'|'at', time: 'HH:MM' (giờ cố định trên máy, lần tới), aiLabel }
 // Luật TikTok: chế độ tự động KHÔNG chọn hộ quyền riêng tư → TikTok luôn gửi vào hộp nháp (Creator Inbox, platformOptions.draft),
 //   người dùng tự chọn ai xem + bấm đăng trong app TikTok. Các mạng khác đăng thẳng.
-// Chống đăng trùng: mỗi video chỉ tự đăng 1 lần (done[ref]); chú thích AI lưu lại (captions[ref]) để lần thử lại dùng đúng chữ cũ
-//   → cùng Idempotency-Key (publishVideo). Lỗi ghi vào lịch sử (recordAutoError) để hiện ở mục "Đã gửi".
+// Chống đăng trùng: mỗi video chỉ tự đăng 1 lần (done[ref]); lần thử đầu lưu chú thích + giờ hẹn + keyAt (captions[ref]),
+//   lần thử lại dùng ĐÚNG các giá trị đó → cùng Idempotency-Key (publishVideo keyAt), kể cả khi giờ hẹn đã qua (khi đó đăng ngay).
+//   Lỗi ghi vào lịch sử (recordAutoError) để hiện ở mục "Đã gửi"; Đăng lại (force) CHỈ cho video đang có dòng lỗi đó.
+// Server tắt giữa chừng: pending[ref] còn lại → lúc khởi động recoverAuto() đổi thành dòng lỗi (Đăng lại dùng khoá cũ).
+// File hỏng (JSON sai): đổi tên .bak-<giờ>, ghi cảnh báo, coi như Tự động TẮT.
 // Gắn vào server: generator/jobs.mjs onJobDone → autoOnJobDone (chỉ khi server đang chạy; lệnh CLI không tự đăng).
 import fs from 'node:fs';
 import path from 'node:path';
 import { userHome } from '../generator/user-key.mjs';
-import { ZernioError } from './zernio.mjs';
-import { publishVideo, recordAutoError, clearAutoError, parseRef } from './publish.mjs';
+import { ZernioError, listAccounts } from './zernio.mjs';
+import { publishVideo, recordAutoError, clearAutoError, parseRef, readHistory } from './publish.mjs';
 import { writeCaption } from './caption-ai.mjs';
 
 export const autoFile = () => path.join(userHome(), 'publish-auto.json');
 const ID_RE = /^[\w-]{1,80}$/;
-const KEEP = 200; // số video nhớ đã tự đăng / chú thích đã viết
+const KEEP = 5000; // số video nhớ đã tự đăng / chú thích đã viết (vài trăm KB)
 export const AUTO_DEFAULT = Object.freeze({ enabled: false, accountIds: [], when: 'now', time: '19:00', aiLabel: false });
 
 function readRaw() {
-  try { const j = JSON.parse(fs.readFileSync(autoFile(), 'utf8')); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch { return {}; }
+  let txt;
+  try { txt = fs.readFileSync(autoFile(), 'utf8'); } catch { return {}; } // chưa có file
+  try {
+    const j = JSON.parse(txt);
+    if (j && typeof j === 'object' && !Array.isArray(j)) return j;
+  } catch { /* hỏng: xử lý dưới */ }
+  const bak = `${autoFile()}.bak-${Date.now()}`;
+  try { fs.renameSync(autoFile(), bak); } catch { /* không đổi tên được: vẫn coi là tắt */ }
+  console.warn(`[publish/auto] ${autoFile()} hỏng, đã đổi tên thành ${path.basename(bak)}. Tự động đăng TẮT cho tới khi bật lại.`);
+  return {};
 }
 function writeRaw(j) {
   fs.mkdirSync(userHome(), { recursive: true });
@@ -40,14 +52,30 @@ export const readAuto = () => normAuto(readRaw());
 export function saveAuto(input = {}) {
   const raw = readRaw();
   const next = normAuto({ ...normAuto(raw), ...input });
-  writeRaw({ ...raw, ...next, done: trim(raw.done), captions: trim(raw.captions) });
+  writeRaw({ ...raw, ...next, done: trim(raw.done), captions: trim(raw.captions), pending: raw.pending || {} });
   return next;
 }
 function patchState(fn) {
   const raw = readRaw();
-  const st = { done: { ...(raw.done || {}) }, captions: { ...(raw.captions || {}) } };
+  const st = { done: { ...(raw.done || {}) }, captions: { ...(raw.captions || {}) }, pending: { ...(raw.pending || {}) } };
   fn(st);
-  writeRaw({ ...raw, done: trim(st.done), captions: trim(st.captions) });
+  writeRaw({ ...raw, done: trim(st.done), captions: trim(st.captions), pending: st.pending });
+}
+/** Video này đang có dòng lỗi Tự động đăng trong lịch sử? (điều kiện để bấm Đăng lại) */
+export const hasAutoError = (ref) => readHistory().some((r) => r.autoError && r.ref === ref);
+
+/** Lúc server khởi động: lần tự đăng nào còn dở (server tắt giữa chừng) → dòng lỗi "Đã gửi" + nút Đăng lại (cùng khoá). */
+export function recoverAuto({ log = console.log } = {}) {
+  const raw = readRaw();
+  const refs = Object.keys(raw.pending || {});
+  if (!refs.length) return [];
+  for (const ref of refs) {
+    recordAutoError({ ref, title: raw.captions?.[ref]?.caption?.split('\n')[0] || ref, code: 'interrupted',
+      error: 'Lumreels tắt khi đang tự đăng video này. Không rõ đã gửi chưa: kiểm trên Zernio, hoặc bấm Đăng lại (không tạo bài trùng).' });
+    log(`[publish/auto] ${ref}: lần tự đăng trước bị ngắt, ghi lỗi để Đăng lại`);
+  }
+  patchState((s) => { s.pending = {}; });
+  return refs;
 }
 
 /** Lần tới của giờ cố định HH:MM (giờ máy), cách bây giờ ít nhất 2 phút. Trả ISO UTC. */
@@ -63,7 +91,7 @@ let chain = Promise.resolve();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Tự đăng 1 video. opts: { force (bỏ qua công tắc + "đã đăng", dùng cho nút Đăng lại), log, now, busyWaitMs,
+ * Tự đăng 1 video. opts: { force (nút Đăng lại: CHỈ được khi video đang có dòng lỗi Tự động đăng; bỏ qua công tắc), log, now, busyWaitMs,
  *   ai / brief / video: chỉ kiểm thử (hàm AI giả, thông tin video, file video thay cho job thật) }.
  * Trả { skipped } | { record } | { error }. Không ném lỗi: lỗi ghi vào lịch sử.
  * Chạy lần lượt (1 video 1 lúc) vì publishVideo chỉ cho 1 lần đăng cùng lúc.
@@ -79,8 +107,14 @@ async function autoPostNow(ref, { force = false, ai, brief, video, log = () => {
   ref = `${r.kind}/${r.id}`;
   const cfg = readAuto();
   const raw = readRaw();
+  if (force && !hasAutoError(ref)) return { skipped: 'not_failed' };
   if (!cfg.enabled && !force) return { skipped: 'off' };
-  if (raw.done?.[ref] && !force) return { skipped: 'done' };
+  if (raw.done?.[ref]) return { skipped: 'done' };
+  patchState((s) => { s.pending[ref] = new Date(now).toISOString(); });
+  try { return await autoPostSteps(ref, { cfg, raw, ai, brief, video, log, now, busyWaitMs }); }
+  finally { patchState((s) => { delete s.pending[ref]; }); }
+}
+async function autoPostSteps(ref, { cfg, raw, ai, brief, video, log, now, busyWaitMs }) {
   const fail = (e, title = ref) => {
     const code = e?.code || 'error';
     log(`[publish/auto] ${ref}: không tự đăng được (${code}) ${e?.message || ''}`);
@@ -88,20 +122,24 @@ async function autoPostNow(ref, { force = false, ai, brief, video, log = () => {
   };
   if (!cfg.accountIds.length) return fail(new ZernioError('no_account'));
 
-  // 1) chú thích + hashtag: dùng lại bản đã viết cho video này (thử lại → cùng chữ → cùng khoá chống trùng)
+  // 1) chú thích + hashtag + giờ hẹn: lần đầu viết + lưu; thử lại dùng đúng bản đã lưu (cùng chữ, cùng keyAt → cùng khoá chống trùng)
   let cap = raw.captions?.[ref];
-  if (!cap?.caption) {
+  if (!cap?.caption || !cap.keyAt) {
     try {
+      let platforms = [];
+      try { const by = Object.fromEntries((await listAccounts()).map((a) => [a.id, a.platform])); platforms = cfg.accountIds.map((id) => by[id]).filter(Boolean); } catch { /* lỗi khoá/mạng: publishVideo báo sau */ }
       log(`[publish/auto] ${ref}: AI viết chú thích`);
-      const w = await writeCaption(ref, { ai, brief });
-      cap = { caption: w.caption, tags: w.tags };
+      const w = cap?.caption ? cap : await writeCaption(ref, { ai, brief, platforms });
+      const at = cfg.when === 'at' ? nextAt(cfg.time, now) : null;
+      cap = { caption: w.caption, tags: w.tags, scheduledFor: at, keyAt: at || `now:${new Date(now).toISOString()}` };
       patchState((s) => { s.captions[ref] = cap; });
     } catch (e) { return fail(e); }
   }
-  // 2) đăng: TikTok vào hộp nháp; đang có lần đăng khác thì chờ (tối đa ~5 phút)
+  // 2) đăng: TikTok vào hộp nháp; giờ hẹn đã qua (thử lại muộn) → đăng ngay, vẫn khoá cũ; đang có lần đăng khác thì chờ (tối đa ~5 phút)
   const input = {
-    video: video || ref, accountIds: cfg.accountIds, caption: cap.caption, hashtags: cap.tags,
-    scheduledFor: cfg.when === 'at' ? nextAt(cfg.time, now) : undefined, tiktokDraft: true, aiLabel: cfg.aiLabel, source: 'auto',
+    video: video || ref, accountIds: cfg.accountIds, caption: cap.caption, hashtags: cap.tags, keyAt: cap.keyAt,
+    scheduledFor: cap.scheduledFor && Date.parse(cap.scheduledFor) > now + 90_000 ? cap.scheduledFor : undefined,
+    tiktokDraft: true, aiLabel: cfg.aiLabel, source: 'auto',
   };
   for (let i = 0; ; i++) {
     try {

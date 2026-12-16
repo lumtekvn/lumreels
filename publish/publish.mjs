@@ -196,10 +196,13 @@ export function publishKey({ ref, file, accountIds, caption, title, at, tiktok, 
 const definitive = (e) => e instanceof ZernioError && Number.isFinite(e.status) && e.status >= 400 && e.status < 500 && ![408, 409, 425, 429].includes(e.status);
 
 let busy = false;
+const inflight = new Set(); // khoá (base) đang gửi trong tiến trình này
+export const STALE_MS = 5 * 60_000; // bản ghi 'sending' quá 5 phút mà không còn đang gửi → "Không rõ, kiểm trên Zernio"
 /**
  * Đăng 1 video. input: { video: ref | file (chỉ dùng nội bộ/kiểm thử: { file, title }), accountIds[], caption?, hashtags?, title?,
  *   scheduledFor?: ISO, tiktokConsent?: bool, tiktok?: { [accountId]: { privacyLevel, allowComment, allowDuet, allowStitch } },
- *   tiktokPrivacy?, tiktokAllowComment?, tiktokAllowDuet?, tiktokAllowStitch?, aiLabel?: bool, source?: 'web'|'cli'|'mcp' }
+ *   tiktokPrivacy?, tiktokAllowComment?, tiktokAllowDuet?, tiktokAllowStitch?, aiLabel?: bool, source?: 'web'|'cli'|'mcp'|'auto',
+ *   tiktokDraft?: bool (TikTok vào hộp nháp), keyAt?: string (thay giờ hẹn khi tính khoá chống trùng: lần thử lại dùng đúng khoá cũ dù giờ đăng đổi) }
  * Trả bản ghi lịch sử: { postId, ref, title, caption, createdAt, scheduledFor, status, legs[], warnings, again? }.
  *   again: true = bài y hệt đã gửi trước đó, trả lại bài cũ (không đăng lần 2).
  */
@@ -227,7 +230,9 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     const aiLabel = input.aiLabel === true;
 
     // Khoá chống trùng: tính từ nội dung, GHI vào lịch sử trước khi gửi (bấm 2 lần / mất mạng giữa chừng → cùng khoá)
-    const base = publishKey({ ref: v.ref, file: v.file, accountIds: ids, caption, title, at: when.at, tiktok: tt.options, aiLabel });
+    const keyAt = typeof input.keyAt === 'string' && input.keyAt ? input.keyAt.slice(0, 40) : when.at;
+    const base = publishKey({ ref: v.ref, file: v.file, accountIds: ids, caption, title, at: keyAt, tiktok: tt.options, aiLabel });
+    if (inflight.has(base)) throw new ZernioError('publish_busy');
     let prev = readHistory().find((r) => r.base === base);
     if (prev?.postId && Date.now() - Date.parse(prev.createdAt) > 86400_000) {
       // Bài y hệt đã đăng hơn 24 giờ trước (hết hạn khoá của Zernio): cho đăng lại, bản ghi cũ đổi tên để không bị ghi đè
@@ -245,8 +250,15 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     const common = {
       base, idem, attempts, ref: v.ref || null, title, caption: caption.slice(0, 300), source: input.source || 'web',
       createdAt: prev?.createdAt || new Date().toISOString(), scheduledFor: when.at || null, ...(ttDraft && picked.some((a) => a.platform === 'tiktok') ? { tiktokDraft: true } : {}),
-      accounts: picked.map((a) => ({ id: a.id, platform: a.platform, username: a.username })),
+      accounts: picked.map((a) => ({ id: a.id, platform: a.platform, username: a.username })), sentAt: new Date().toISOString(),
+      // đủ để bấm "Đăng lại" đúng khoá cũ khi bản ghi kẹt 'sending' (server tắt giữa chừng): resendPost(base)
+      ...(v.ref ? { resend: {
+        video: v.ref, accountIds: ids, caption: input.caption ?? v.caption ?? '', hashtags: input.hashtags, title: input.title, scheduledFor: when.at || undefined, keyAt: keyAt || 'now',
+        tiktok: input.tiktok, tiktokPrivacy: input.tiktokPrivacy, tiktokAllowComment: input.tiktokAllowComment, tiktokAllowDuet: input.tiktokAllowDuet, tiktokAllowStitch: input.tiktokAllowStitch,
+        tiktokConsent: input.tiktokConsent === true, tiktokDraft: ttDraft, aiLabel,
+      } } : {}),
     };
+    inflight.add(base);
     upsertHistory({ ...common, postId: null, status: 'sending', legs: [], warnings: [] });
 
     let s;
@@ -265,11 +277,33 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     return upsertHistory({
       ...common, postId: s.postId, status: s.status, legs: s.legs, warnings: [...tt.warnings, ...limitWarn, ...s.warnings].slice(0, 10),
     });
-  } finally { busy = false; }
+  } finally { busy = false; inflight.clear(); }
 }
 
-/** Bài đã gửi (bỏ bản ghi đang gửi chưa có mã bài) + lỗi của chế độ Tự động đăng (autoError). */
-export const listPosts = (limit = 30) => readHistory().filter((r) => r.postId || r.autoError).slice(0, limit);
+/** Bản ghi 'sending' không có mã bài, không còn đang gửi, quá STALE_MS: không rõ Zernio đã nhận chưa. */
+export const isStale = (r, nowMs = Date.now()) => !r.postId && !r.autoError && r.status === 'sending' && !inflight.has(r.base)
+  && nowMs - Date.parse(r.sentAt || r.createdAt || 0) > STALE_MS;
+
+/**
+ * Bài đã gửi + lỗi của Tự động đăng (autoError) + bản ghi kẹt 'sending' (stale: true, hiện "Không rõ, kiểm trên Zernio" + Đăng lại).
+ * Bản ghi kẹt của Tự động đăng không hiện riêng: lúc khởi động đã thành dòng autoError (auto.mjs recoverAuto), Đăng lại dùng đúng khoá cũ.
+ */
+export const listPosts = (limit = 30, nowMs = Date.now()) => readHistory()
+  .filter((r) => r.postId || r.autoError || (r.resend && r.source !== 'auto' && isStale(r, nowMs)))
+  .map((r) => (!r.postId && !r.autoError ? { ...r, stale: true, status: r.retryNew ? 'failed' : 'unknown' } : r))
+  .slice(0, limit);
+
+/**
+ * Đăng lại 1 bản ghi kẹt 'sending' với ĐÚNG khoá cũ (Zernio đã nhận → trả bài cũ, chưa nhận → tạo bài).
+ * Giờ hẹn đã qua → đăng ngay, khoá vẫn giữ (keyAt).
+ */
+export async function resendPost(base, { log = () => {}, nowMs = Date.now() } = {}) {
+  const rec = readHistory().find((r) => r.base === base && !r.postId && r.resend);
+  if (!rec) throw new ZernioError('not_found');
+  const sf = rec.resend.scheduledFor;
+  const scheduledFor = sf && Date.parse(sf) > nowMs + 90_000 ? sf : undefined;
+  return publishVideo({ ...rec.resend, scheduledFor, source: rec.source || 'web' }, { log });
+}
 
 /**
  * Ghi 1 lần Tự động đăng không thành (AI lỗi, Zernio từ chối…) vào lịch sử để hiện ở mục "Đã gửi".

@@ -26,6 +26,12 @@ export const ZERNIO_DASH_URL = 'https://zernio.com/dashboard';
 export const LIMITS = Object.freeze({ perAccountHour: 25, tiktokPerDay: 15 });
 export const CAPTION_MAX = 2200; // TikTok + Instagram: 2200 ký tự
 export const TITLE_MAX = 100; // YouTube
+/** Số ký tự tối đa của phần chữ bài đăng theo nền tảng (chữ + hashtag). Không có trong bảng → CAPTION_MAX. */
+export const TEXT_MAX = Object.freeze({
+  twitter: 280, bluesky: 300, snapchat: 160, threads: 500, pinterest: 500, tiktok: 2200, instagram: 2200, facebook: 2200, linkedin: 3000, youtube: 5000,
+});
+/** Giới hạn nhỏ nhất trong các nền tảng (bỏ tên lạ). Rỗng → CAPTION_MAX. */
+export const textLimit = (platforms = []) => Math.min(CAPTION_MAX, ...[].concat(platforms).filter((p) => Object.hasOwn(TEXT_MAX, p)).map((p) => TEXT_MAX[p]));
 
 /** Nền tảng đăng được video dọc, theo thứ tự hiện. Tên hiển thị không dịch. */
 export const PLATFORMS = Object.freeze({
