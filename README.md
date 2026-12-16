@@ -172,9 +172,9 @@ node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (def
 
 ## Publish with Zernio
 
-Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.com) (our partner; the first 2 connected accounts are free).
+Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our partner and sponsor; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
 
-1. Create a Zernio account, connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
+1. [Create a Zernio account](https://zernio.link/nam-nguyen), connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
 2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
 3. Pick a video, tick accounts, for TikTok choose who can watch (no preset, as TikTok requires) and whether to allow comments, Duet and Stitch, edit the caption (prefilled from the script), post now or schedule, press **Publish**. The form clears after sending, and pressing Publish twice with the same content returns the first post instead of posting again. Each platform shows publishing / published + link / failed + how to fix. Every finished video card also has a **Publish** button.
 4. **Write with AI**: next to the caption, one click writes a short caption in the language of the video plus 3 to 6 hashtags, using the same AI LumReels already uses (the provider set in *System check*, or Claude Code). Picking a video with an empty hashtag box fills the hashtags on its own and never overwrites a caption you edited. No AI set up: the tab says so and links to *System check*.

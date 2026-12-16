@@ -340,7 +340,7 @@ const A = `http://127.0.0.1:${app.address().port}`;
 const all = [];
 const call = async (method, p, body, headers = {}) => { const r = await fetch(A + p, { method, headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); all.push(t); let j = {}; try { j = JSON.parse(t); } catch { /* */ } return { status: r.status, j }; };
 let r = await call('GET', '/api/publish/state');
-ok(r.status === 200 && r.j.key.usable && r.j.mock === true && r.j.refUrl === 'https://zernio.com' && r.j.limits.perAccountHour === 25 && r.j.apiHost === new URL(mock.url).host, 'GET /api/publish/state', JSON.stringify(r.j));
+ok(r.status === 200 && r.j.key.usable && r.j.mock === true && r.j.refUrl === 'https://zernio.link/nam-nguyen' && r.j.limits.perAccountHour === 25 && r.j.apiHost === new URL(mock.url).host, 'GET /api/publish/state', JSON.stringify(r.j));
 r = await call('GET', '/api/publish/accounts', null, { origin: 'https://evil.example' });
 ok(r.status === 403, 'origin lạ → 403');
 r = await call('GET', '/api/publish/accounts', null, { 'sec-fetch-site': 'cross-site' });

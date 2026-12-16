@@ -168,9 +168,9 @@ Hướng dẫn có hình từng bước: **[docs/HUONG-DAN-KET-NOI-AGENT.md](doc
 
 ## Đăng qua Zernio
 
-Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.com) (đối tác; 2 tài khoản kết nối đầu tiên miễn phí).
+Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (đối tác và nhà tài trợ; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
 
-1. Tạo tài khoản Zernio, kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
+1. [Tạo tài khoản Zernio](https://zernio.link/nam-nguyen), kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
 2. Trong app mở tab **Đăng**, dán khoá (`sk_…` hoặc khoá giới hạn quyền `zrk_…`), bấm *Lưu và kiểm khoá*. Khoá được kiểm trước, dùng được mới lưu: dán nhầm khoá hỏng không đè khoá đang chạy. Khoá nằm ở `~/.lumreels/credentials.json` (hoặc đặt biến `ZERNIO_API_KEY`).
 3. Chọn video, tick tài khoản, với TikTok tự chọn ai được xem (không có sẵn, theo luật TikTok) và có cho bình luận, Duet, Stitch không, sửa chú thích (điền sẵn từ kịch bản), đăng ngay hoặc hẹn giờ, bấm **Đăng**. Gửi xong form tự xoá; bấm Đăng 2 lần cùng nội dung thì trả lại bài cũ, không đăng lần 2. Mỗi nền tảng hiện: đang đăng / đã đăng + link / lỗi + cách sửa. Thẻ video đã dựng cũng có nút **Đăng**.
 4. **Viết bằng AI**: cạnh ô chú thích, 1 lần bấm là AI viết chú thích ngắn cùng ngôn ngữ với video + 3 đến 6 hashtag, dùng đúng AI LumReels đang dùng (nhà cung cấp chọn ở *Kiểm tra máy*, hoặc Claude Code). Chọn video mà ô hashtag trống thì tự điền hashtag, không ghi đè chú thích bạn đã sửa. Chưa cấu hình AI: tab báo rõ và có nút mở *Kiểm tra máy*.
