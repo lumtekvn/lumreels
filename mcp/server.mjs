@@ -71,7 +71,7 @@ const server = new McpServer({ name: 'lumreels', version: '0.2.0' });
 
 server.registerTool('list_templates', {
   title: 'Danh sách mẫu video',
-  description: 'Liệt kê mẫu video dọc 9:16 (id = mã tham chiếu, tên, nhóm, mô tả ngắn, độ khó 1–5, kỹ thuật, nguồn). Mẫu gốc id 3 chữ số ("009"); mẫu trong gói đã cài id dạng "tac-gia.ten-goi/slug", source "pack" (cộng đồng) hoặc "local" (tự tạo), luôn chạy chế độ khoá. Lọc theo nhóm, nguồn hoặc từ khoá.',
+  description: 'Liệt kê mẫu video dọc 9:16 (id = mã tham chiếu, tên, nhóm, mô tả ngắn, độ khó 1–5, kỹ thuật, nguồn). Mẫu gốc id 3 chữ số ("009"); mẫu trong gói đã cài id dạng "tac-gia.ten-goi/slug", source "pack" (cộng đồng) hoặc "local" (tự tạo), luôn chạy chế độ khoá. Lọc theo nhóm, nguồn hoặc từ khoá. Mẫu gốc có thêm nameEn/descEn/genreEn (tên, mô tả, thể loại tiếng Anh; English name/description/genre) khi đã dịch.',
   inputSchema: {
     category: z.enum(['faceless', 'ads', 'multi-style', 'viet-nam']).optional(), query: z.string().max(100).optional(),
     source: z.enum(['builtin', 'local', 'pack']).optional().describe('builtin = mẫu gốc, local = tự tạo, pack = gói cộng đồng'),
@@ -79,8 +79,9 @@ server.registerTool('list_templates', {
 }, async ({ category, query, source }) => {
   const q = (query || '').toLowerCase();
   const list = listTemplates()
-    .filter((t) => (!category || t.category === category) && (!source || t.source === source) && (!q || `${t.ref} ${t.name} ${t.genre} ${t.blurb || ''}`.toLowerCase().includes(q)))
+    .filter((t) => (!category || t.category === category) && (!source || t.source === source) && (!q || `${t.ref} ${t.name} ${t.genre} ${t.blurb || ''} ${t.name_en || ''} ${t.genre_en || ''} ${t.blurb_en || ''}`.toLowerCase().includes(q)))
     .map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, desc: t.blurb || '', ready: t.hasGuidance, hasEn: !!t.hasEn,
+      ...(t.name_en ? { nameEn: t.name_en } : {}), ...(t.blurb_en ? { descEn: t.blurb_en } : {}), ...(t.genre_en ? { genreEn: t.genre_en } : {}),
       difficulty: t.difficulty, technique: t.technique, narration: t.narration, source: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));
   return { content: [json({ count: list.length, templates: list })] };
 });

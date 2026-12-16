@@ -108,6 +108,7 @@ class Studio {
       setGfxTime: (u, f, x) => this.setGfxTime(u, f, x),
       addBroll: () => this.addBroll(),
       findBroll: () => this.findBroll(),
+      aiBroll: () => this.aiBroll(),
       changeBroll: (u, tab) => this.changeBroll(u, tab),
       openBrollLib: () => openLibrary(),
       uploadMusic: (f) => this.uploadMusic(f),
@@ -402,7 +403,23 @@ class Studio {
     if (end - tt < 0.5) { this.toast(t('st.brollNoRoom'), 'bad'); return; }
     const word = this.wordsAt(tt, end);
     this.player.pause();
-    openPicker({ editId: this.id, ratio: this.ratioNow(), word, query: word, tab: 'mine', titleKey: 'br.addTitle', onPick: (item) => this.insertBroll({ start: tt, end, word }, item) });
+    openPicker({ editId: this.id, ratio: this.ratioNow(), word, query: word, tab: 'mine', titleKey: 'br.addTitle', onPick: (item) => this.insertBroll({ start: tt, end, word }, item), ai: this.aiCtx() });
+  }
+  /** Ngữ cảnh "AI chọn đoạn": câu thoại + b-roll hiện có trong Studio (giây bản ra, cả phần chưa xuất bản), chèn như "Thêm b-roll ở đây". */
+  aiCtx() {
+    return {
+      lines: () => (this.store.doc?.lines || []).map((l) => ({ start: Math.round(l.start * 100) / 100, end: Math.round(l.end * 100) / 100, text: plain(l.text).slice(0, 380) })),
+      current: () => (this.store.doc?.broll || []).map((b) => ({ start: Math.round(b.start * 100) / 100, end: Math.round(b.end * 100) / 100, source: b.source, file: b.file, word: (b.word || '').slice(0, 80) })),
+      onInsert: (sp, item) => this.insertBroll(sp, item),
+    };
+  }
+  /** AI chọn đoạn: mở hộp chọn cảnh ở tab YouTube, tích clip rồi để AI đề xuất đoạn + chỗ chèn. */
+  aiBroll() {
+    if (!this.store.doc || this.store.view?.readOnly) return;
+    this.player.pause();
+    const tt = r2(this.player.time); const end = Math.min(tt + 2.5, this.store.view.duration);
+    // "Dùng" 1 cảnh trong hộp này vẫn chèn ở đầu phát như "Thêm b-roll ở đây"
+    openPicker({ editId: this.id, ratio: this.ratioNow(), tab: 'yt', titleKey: 'br.aiTitle', ai: this.aiCtx(), onPick: (item) => this.insertBroll({ start: tt, end, word: this.wordsAt(tt, end) }, item) });
   }
   /**
    * Chữ phụ đề quanh mốc a (gắn vào cảnh mới để rê chuột thấy): lấy từ chữ đang nói lúc a tới dấu câu kế tiếp, tối đa 4 chữ,

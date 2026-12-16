@@ -453,11 +453,13 @@ export class Inspector {
     const bFind = el('button', 'btn pri sm', null, { type: 'button' }); bFind.append(icon('mag'), tx('span', null, 'st.findBroll'));
     const bLib = el('button', 'btn ghost sm', null, { type: 'button' }); bLib.append(icon('film'), tx('span', null, 'st.myLib'));
     const bAdd = el('button', 'btn ghost sm', null, { type: 'button' }); bAdd.append(icon('plus'), tx('span', null, 'st.addBroll'));
-    bFind.disabled = ro; bAdd.disabled = ro;
+    const bAi = el('button', 'btn ghost sm', null, { type: 'button' }); bAi.append(icon('ai'), tx('span', null, 'st.aiBroll'));
+    bFind.disabled = ro; bAdd.disabled = ro; bAi.disabled = ro;
+    bAi.addEventListener('click', () => this.ctx.aiBroll());
     bFind.addEventListener('click', () => this.ctx.findBroll());
     bLib.addEventListener('click', () => this.ctx.openBrollLib());
     bAdd.addEventListener('click', () => this.ctx.addBroll());
-    top.append(bFind, bLib, bAdd);
+    top.append(bFind, bAi, bLib, bAdd);
     kids.push(top, tx('p', 'st-hint', 'st.brollWhat'));
     const b = sel?.kind === 'broll' && (st.doc.broll || []).find((x) => x.u === sel.u);
     if (b) {

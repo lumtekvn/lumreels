@@ -11,7 +11,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Hypothetical black hole",
+  "blurb_en": "Cosmic shader for a \"what if\" question. A single number ticks up on a gauge card.",
+  "genre_en": "space science / \"what if\""
  },
  {
   "id": "002",
@@ -25,7 +28,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Sunbeams under the ocean",
+  "blurb_en": "Turquoise water, sunbeams cutting down, a huge creature swimming slowly and sending out thin sonar rings.",
+  "genre_en": "nature storytelling / ocean"
  },
  {
   "id": "003",
@@ -38,7 +44,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Bold-outline flat animation, time slipping by",
+  "blurb_en": "Bold-outline vector cartoon: one room, a clock jumping ahead, light drifting from night to morning.",
+  "genre_en": "situational comedy / everyday meme"
  },
  {
   "id": "004",
@@ -52,7 +61,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Mystery file, stormy night",
+  "blurb_en": "Slanting rain on a stormy night, a shadowy shape in the waves, typewriter text, circled clues, red stamps.",
+  "genre_en": "mystery / unsolved case"
  },
  {
   "id": "005",
@@ -66,7 +78,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Cosmic scale zoom",
+  "blurb_en": "The camera keeps pulling back, from a hilltop all the way out to the galaxy.",
+  "genre_en": "popular science / cosmic scale"
  },
  {
   "id": "006",
@@ -80,7 +95,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Parchment map, chibi showdown",
+  "blurb_en": "Old parchment map, a red wax seal pressed down, two toy chibi figures and marching routes.",
+  "genre_en": "history / ancient warfare"
  },
  {
   "id": "007",
@@ -93,7 +111,10 @@
    "svg"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Text-message story",
+  "blurb_en": "A family story told on a chat screen, one message at a time.",
+  "genre_en": "text-message story / family emotions"
  },
  {
   "id": "008",
@@ -106,7 +127,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Kawaii pastel magnifier peek",
+  "blurb_en": "Pastel kawaii art with thick brown outlines: an animal in the room, a magnifier showing what is inside.",
+  "genre_en": "kids' science"
  },
  {
   "id": "009",
@@ -119,7 +143,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Green terminal board, compound interest",
+  "blurb_en": "Black-and-green dashboard: a big number counting up, a curve drawing itself, comparison bars to close.",
+  "genre_en": "personal finance"
  },
  {
   "id": "010",
@@ -132,7 +159,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Pixel 8-bit CRT platformer",
+  "blurb_en": "Sunset pixel platformer inside a CRT frame, coin-score HUD, title dropping letter by letter.",
+  "genre_en": "games / countdown list"
  },
  {
   "id": "011",
@@ -145,7 +175,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Paper cutout explainer",
+  "blurb_en": "Notebook paper, tape and cutout characters explaining one psychology idea.",
+  "genre_en": "psychology explainer / self-development"
  },
  {
   "id": "012",
@@ -159,7 +192,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Ink-wash quote",
+  "blurb_en": "Brush strokes paint mountains and a traveler to illustrate one quote.",
+  "genre_en": "inspiration / philosophical quotes"
  },
  {
   "id": "014",
@@ -173,7 +209,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Low-poly 3D night-city drone",
+  "blurb_en": "Camera flies over a low-poly 3D city at night, drops onto an orange pin, an orange route draws itself.",
+  "genre_en": "real estate advertising"
  },
  {
   "id": "015",
@@ -186,7 +225,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D construction time-lapse diorama",
+  "blurb_en": "Isometric block of land above a sea of clouds, cranes build in stages, the sky turns from day to night.",
+  "genre_en": "construction contractor advertising"
  },
  {
   "id": "016",
@@ -199,7 +241,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Glossy 3D color-swap toy",
+  "blurb_en": "A soft glossy 3D product drops onto a round stand, swaps through 3 colors with the background, the new price slams in.",
+  "genre_en": "e-commerce / retail"
  },
  {
   "id": "017",
@@ -212,7 +257,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Comic-book superhero",
+  "blurb_en": "A service ad told as a battle, with rapid-fire comic sound effects.",
+  "genre_en": "healthcare / dental"
  },
  {
   "id": "018",
@@ -225,7 +273,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Pink liquid marble with gold veins",
+  "blurb_en": "Pink-ivory liquid marble with gold veins swirling, rippling droplets, thin serif type.",
+  "genre_en": "spa / aesthetics"
  },
  {
   "id": "019",
@@ -239,7 +290,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Neon gym on a brick wall",
+  "blurb_en": "Neon signs on a dark brick wall, a neon-line figure doing reps, an LED counter ticking up.",
+  "genre_en": "fitness / gym"
  },
  {
   "id": "020",
@@ -253,7 +307,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Top-down wooden table with milk-foam art",
+  "blurb_en": "Straight down onto a wooden table: milk foam draws itself in the cup, side dishes slide in.",
+  "genre_en": "food & drink / cafe, bakery"
  },
  {
   "id": "021",
@@ -266,7 +323,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Seeds become a home",
+  "blurb_en": "Warm flat illustration: a seed sprouts and the tree grows into a house.",
+  "genre_en": "finance / home loans"
  },
  {
   "id": "022",
@@ -280,7 +340,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Midnight VHS tape",
+  "blurb_en": "Static, tracking errors, white subtitles. Analog horror.",
+  "genre_en": "analog horror"
  },
  {
   "id": "023",
@@ -294,7 +357,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Storytelling clay vase",
+  "blurb_en": "A 3D clay vase turns under a spotlight while the paintings on it come alive.",
+  "genre_en": "mythology / ancient history"
  },
  {
   "id": "024",
@@ -308,7 +374,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Cave wall by torchlight",
+  "blurb_en": "Torchlight on rough rock, old ochre drawings moving in the firelight, the camera gliding along the wall.",
+  "genre_en": "history / prehistory"
  },
  {
   "id": "025",
@@ -322,7 +391,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Folk woodblock print",
+  "blurb_en": "Indigo waves curling into foam, a folk tale told in flat blocks of color.",
+  "genre_en": "folk tales / East Asian mythology"
  },
  {
   "id": "026",
@@ -336,7 +408,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Felt bedtime story",
+  "blurb_en": "A hand-stitched felt world, slow pace, warm lamplight.",
+  "genre_en": "children's stories / bedtime"
  },
  {
   "id": "027",
@@ -349,7 +424,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": true
+  "narration": true,
+  "name_en": "3D mechanical teardown",
+  "blurb_en": "A metal object splits layer by layer under studio lights, with callout labels.",
+  "genre_en": "technical / science explainer"
  },
  {
   "id": "028",
@@ -362,7 +440,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Medieval manuscript",
+  "blurb_en": "An old book page with gilded letters and margin drawings that come to life.",
+  "genre_en": "fun history"
  },
  {
   "id": "029",
@@ -376,7 +457,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Silent horror film",
+  "blurb_en": "Black and white, a crooked staircase, a shadow peeling itself off the wall.",
+  "genre_en": "short horror story"
  },
  {
   "id": "030",
@@ -390,7 +474,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D kinetic sand cutting",
+  "blurb_en": "A knife slices a block of layered colored sand. Oddly satisfying.",
+  "genre_en": "oddly satisfying video"
  },
  {
   "id": "031",
@@ -404,7 +491,10 @@
    "svg"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Flipping azulejo tile painting",
+  "blurb_en": "A wall of blue tiles flips column by column to change the scene.",
+  "genre_en": "language and culture"
  },
  {
   "id": "032",
@@ -418,7 +508,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Perforated paper shadow puppets",
+  "blurb_en": "Perforated paper shadow puppets behind an amber screen, a silhouetted audience below.",
+  "genre_en": "children's fable"
  },
  {
   "id": "033",
@@ -432,7 +525,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Vintage travel poster",
+  "blurb_en": "A fanned sun, snowy peaks, a train rushing through the clouds.",
+  "genre_en": "travel"
  },
  {
   "id": "034",
@@ -446,7 +542,10 @@
    "canvas2d"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D clay meme",
+  "blurb_en": "Clay characters with faces, short meme beats and a twist ending.",
+  "genre_en": "meme comedy"
  },
  {
   "id": "035",
@@ -460,7 +559,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D little shop on a rainy night",
+  "blurb_en": "A small shop glowing yellow on a rainy night street, wet road reflections, the camera pushing slowly to the counter.",
+  "genre_en": "everyday storytelling"
  },
  {
   "id": "036",
@@ -474,7 +576,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D busy night street",
+  "blurb_en": "Picture-book 3D night street: a lit shop, a queue around the corner, the camera rising then zooming in.",
+  "genre_en": "everyday storytelling"
  },
  {
   "id": "037",
@@ -489,7 +594,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Ten materials, one composition",
+  "blurb_en": "One scene redrawn through ten materials in a row: oil paint, LED, dither, oscilloscope, plastic beads…",
+  "genre_en": "style showcase / design"
  },
  {
   "id": "038",
@@ -503,7 +611,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Eight materials, one leap",
+  "blurb_en": "The same motion redrawn through eight shader materials.",
+  "genre_en": "style showcase / AI image generation"
  },
  {
   "id": "039",
@@ -518,7 +629,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": true
+  "narration": true,
+  "name_en": "Parody action trailer",
+  "blurb_en": "A small-shop ad cut like a movie trailer: fire, slow motion, huge type.",
+  "genre_en": "local service advertising (laundromat)"
  },
  {
   "id": "040",
@@ -532,7 +646,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Three-color linocut print",
+  "blurb_en": "Black, red and cream linocut, a figure punching to the beat, stamped slab type, poster rays.",
+  "genre_en": "gym / sports advertising"
  },
  {
   "id": "041",
@@ -546,7 +663,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Tilt-shift miniature model",
+  "blurb_en": "A 3D night street corner like a toy model, tilt-shift blur top and bottom, the camera diving into the oven.",
+  "genre_en": "restaurant advertising"
  },
  {
   "id": "042",
@@ -559,7 +679,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Bauhaus myth-busting poster",
+  "blurb_en": "A giant number gets slashed apart and the true statement appears.",
+  "genre_en": "home-loan brokerage"
  },
  {
   "id": "043",
@@ -572,7 +695,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Ironbow thermal-camera HUD",
+  "blurb_en": "Purple-red-yellow thermal image with a measuring HUD, the body cooling as the readings drop.",
+  "genre_en": "dentistry"
  },
  {
   "id": "044",
@@ -586,7 +712,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D paper-cut pop-up book",
+  "blurb_en": "A pop-up book on a wooden table: the old page folds down and a new paper scene springs up.",
+  "genre_en": "kitchen remodeling / interiors"
  },
  {
   "id": "045",
@@ -600,7 +729,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Black-and-white halftone manga page",
+  "blurb_en": "Black-and-white halftone manga panels, big sound-effect type slamming in, a red banner at the end.",
+  "genre_en": "climbing gym / sports"
  },
  {
   "id": "046",
@@ -614,7 +746,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Watercolor sketch",
+  "blurb_en": "Ink lines sketch themselves, then watercolor washes bleed in.",
+  "genre_en": "luxury real estate"
  },
  {
   "id": "047",
@@ -628,7 +763,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Origami that folds itself under a desk lamp",
+  "blurb_en": "Paper sheets fold themselves into 3D origami on a warm wooden desk, a paper crane flying across.",
+  "genre_en": "real estate brokerage"
  },
  {
   "id": "048",
@@ -642,7 +780,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Cut-and-paste photocopy zine",
+  "blurb_en": "Black-and-white halftone zine pages with red-orange accents: ransom-note letters, scissors cutting stickers, tape.",
+  "genre_en": "streetwear / fashion retail"
  },
  {
   "id": "049",
@@ -655,7 +796,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Floating isometric voxel island",
+  "blurb_en": "An isometric island of cubes bursts into hundreds of blocks, then rebuilds itself.",
+  "genre_en": "garden / landscape design"
  },
  {
   "id": "050",
@@ -668,7 +812,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D twisted balloon animal",
+  "blurb_en": "Balloon-animal characters in a pastel room, funny and cute.",
+  "genre_en": "home loan brokerage"
  },
  {
   "id": "051",
@@ -681,7 +828,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Gold Art Deco poster",
+  "blurb_en": "Symmetrical black-and-gold Art Deco frame, gold line art turning into metallic sunrays.",
+  "genre_en": "beauty (lash extensions, brow shaping)"
  },
  {
   "id": "052",
@@ -695,7 +845,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Old-film rubber-hose cartoon",
+  "blurb_en": "Sepia 1930s-style black-and-white cartoon: rubber-hose characters, film grain, iris close.",
+  "genre_en": "home insurance"
  },
  {
   "id": "053",
@@ -709,7 +862,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Sparkling anime food",
+  "blurb_en": "Close-up of glossy, sparkling anime-style food, steam rising, then pulling back to a night eatery.",
+  "genre_en": "restaurant / eatery"
  },
  {
   "id": "054",
@@ -723,7 +879,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Antique botanical engraving",
+  "blurb_en": "Antique botanical plate on aged paper: ink lines draw themselves, watercolor spreads, italic Latin names.",
+  "genre_en": "spa / skin care"
  },
  {
   "id": "055",
@@ -737,7 +896,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Fluffy 3D candy world",
+  "blurb_en": "Pink-purple pastel 3D world: a matted furry subject goes into a machine and comes out white and fluffy.",
+  "genre_en": "mobile pet grooming service"
  },
  {
   "id": "056",
@@ -751,7 +913,10 @@
    "svg"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "90s pixel computer screen",
+  "blurb_en": "90s pixel-art desktop: a cursor opens a file, an install dialog, windows popping in hard.",
+  "genre_en": "online shop / handmade products"
  },
  {
   "id": "057",
@@ -765,7 +930,10 @@
    "webgl-shader"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Children's crayon drawing",
+  "blurb_en": "Shaky child's crayon drawing with paper showing through, the scene scrolling from a bedroom to outer space.",
+  "genre_en": "pediatric dentistry / services for kids"
  },
  {
   "id": "058",
@@ -779,7 +947,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D glass object slicing",
+  "blurb_en": "A knife slices clear glass fruit on a dark wooden table, colored caustics rippling over the wood.",
+  "genre_en": "glass fruit slicing ASMR"
  },
  {
   "id": "059",
@@ -794,7 +965,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Windswept anime backdrop",
+  "blurb_en": "Hand-painted anime backdrop: windswept grassy hills, giant clouds, the camera tilting up after something flying toward the sun.",
+  "genre_en": "anime story / inspirational"
  },
  {
   "id": "060",
@@ -808,7 +982,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": true
+  "narration": true,
+  "name_en": "3D bedroom light shift",
+  "blurb_en": "A 3D kid's bedroom at night: a small light chases away the dark, the room shifting from warm shadow to soft blue.",
+  "genre_en": "bedtime story for kids"
  },
  {
   "id": "061",
@@ -823,7 +1000,10 @@
    "webgl-shader"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Y2K glossy blue sky",
+  "blurb_en": "Blue sky, green hills, glass bubbles and shiny chrome rings, clear Y2K style.",
+  "genre_en": "drinks / sparkling water"
  },
  {
   "id": "062",
@@ -838,7 +1018,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "3-color risograph poster",
+  "blurb_en": "Orange-blue-yellow risograph poster with misregistration, halftone dots, a vinyl record spinning to the beat.",
+  "genre_en": "record shop / music event"
  },
  {
   "id": "063",
@@ -853,7 +1036,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "60s color horror movie poster",
+  "blurb_en": "A flat, saturated 1960s comedy-horror scene, film grain, an orb shifting from purple to green.",
+  "genre_en": "comedy horror / Halloween"
  },
  {
   "id": "064",
@@ -867,7 +1053,10 @@
    "canvas2d"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Flat striped circus poster with rays",
+  "blurb_en": "Flat vector circus stage, radiating red-and-cream stripes, an animal leaping through a ring of fire.",
+  "genre_en": "play center / birthday party planning"
  },
  {
   "id": "065",
@@ -881,7 +1070,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Stop-motion knitted fabric",
+  "blurb_en": "The whole frame is V-stitch knitting: yarn hills, a crochet rug, raised knitted objects wobbling in stop-motion.",
+  "genre_en": "yarn shop / handmade goods"
  },
  {
   "id": "066",
@@ -895,7 +1087,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Melting frosted glass revealing warm light",
+  "blurb_en": "Feathery frost covers a night-blue window, then a melting hole reveals a warm, blurry yellow-lit cafe.",
+  "genre_en": "coffee shop / hot drinks in cold season"
  },
  {
   "id": "067",
@@ -909,7 +1104,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Bouncy wobbling translucent 3D jelly",
+  "blurb_en": "Translucent 3D jelly blocks and gummy bears bouncing and wobbling on a pink-purple mirror floor.",
+  "genre_en": "candy shop / snacks"
  },
  {
   "id": "068",
@@ -922,7 +1120,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "3D plastic toy mascot assembling a dish",
+  "blurb_en": "A glossy 3D mascot like a plastic toy tosses a dish into a pink-purple sky as ingredients fly in to assemble it.",
+  "genre_en": "restaurant ad (pizza) in the \"Italian brainrot\" trend"
  },
  {
   "id": "069",
@@ -936,7 +1137,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Mother-of-pearl desert with serif captions",
+  "blurb_en": "A 3D pearly pastel desert, glowing objects drifting in the sky, serif subtitles appearing phrase by phrase.",
+  "genre_en": "sci-fi short story (micro-fiction)"
  },
  {
   "id": "070",
@@ -950,7 +1154,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Low-poly tilt-shift street model",
+  "blurb_en": "A candy-colored low-poly 3D neighborhood like a scale model, a sharp middle band, cars zooming around a roundabout.",
+  "genre_en": "city tourism promotion"
  },
  {
   "id": "071",
@@ -964,7 +1171,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Gold velvet-curtain opera stage",
+  "blurb_en": "A gilded stage frame, red velvet curtains part, a signature object appears in the spotlight.",
+  "genre_en": "wine bar/restaurant event teaser"
  },
  {
   "id": "072",
@@ -978,7 +1188,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": true
+  "narration": true,
+  "name_en": "3D macro clay with blurred foreground",
+  "blurb_en": "3D clay characters with fingerprints, 12 fps stop-motion, a blurred macro grass foreground.",
+  "genre_en": "stationery / gift shop ad"
  },
  {
   "id": "073",
@@ -992,7 +1205,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Focus-pulled beaded-scale macro",
+  "blurb_en": "Macro close-up of beaded blue-purple scales, razor-thin depth of field, one round pattern pulling into focus.",
+  "genre_en": "nature / fun facts (macro)"
  },
  {
   "id": "074",
@@ -1006,7 +1222,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Copper Art Deco corridor",
+  "blurb_en": "A symmetrical 3D corridor of red stone, brass and chrome, the camera flying through to a glowing arch.",
+  "genre_en": "cocktail bar / lounge ad"
  },
  {
   "id": "075",
@@ -1021,7 +1240,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "70s TV ad spirograph flower",
+  "blurb_en": "A checkered table in afternoon sun from above, a gear drawing flowers, an old rounded TV film layer, warm grain.",
+  "genre_en": "art supplies / creative toy store ad"
  },
  {
   "id": "076",
@@ -1035,7 +1257,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Pencil sketch slides away to reveal the real dish",
+  "blurb_en": "A pencil draws the dish on lined paper, then the sheet slides away to reveal the real food in the same spot.",
+  "genre_en": "restaurant ad (ramen)"
  },
  {
   "id": "077",
@@ -1049,7 +1274,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Boiling ballpoint doodle",
+  "blurb_en": "Constantly wobbling ballpoint cartoon on ivory paper, smudged marker fill, one room, one situation.",
+  "genre_en": "everyday comedy (cartoon meme)"
  },
  {
   "id": "078",
@@ -1063,7 +1291,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Indigo-dyed cloth with spreading color change",
+  "blurb_en": "Rough woven cloth lifts out of a dye vat, green slowly turning indigo as the white pattern shows.",
+  "genre_en": "home decor / handwoven textile ad"
  },
  {
   "id": "079",
@@ -1077,7 +1308,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Mirror-lacquer 3D puppet stage",
+  "blurb_en": "A red-roofed water pavilion with lanterns at night, glossy lacquered 3D puppets performing on the reflecting pond.",
+  "genre_en": "tourism promotion / traditional culture"
  },
  {
   "id": "080",
@@ -1091,7 +1325,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Animated minhwa folk scroll painting",
+  "blurb_en": "Blue silk scroll on ivory paper, dry-brush animals moving like paper cutouts, a red seal to finish.",
+  "genre_en": "restaurant ad (Korean BBQ) / grand opening"
  },
  {
   "id": "081",
@@ -1105,7 +1342,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Shattered ceramic reassembling with 3D kintsugi gold",
+  "blurb_en": "3D pottery shards fly back into a bowl in slanting sunlight as liquid gold runs along the cracks.",
+  "genre_en": "pottery class / handicraft"
  },
  {
   "id": "082",
@@ -1119,7 +1359,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Self-painting Madhubani folk art",
+  "blurb_en": "Double-outlined flat folk art paints itself on handmade paper, symmetrical around the center line.",
+  "genre_en": "sweets shop / wedding gifts"
  },
  {
   "id": "083",
@@ -1132,7 +1375,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Ebru needle-pulled paint on water",
+  "blurb_en": "From above, a tray of water dotted with paint: a needle pulls the color into flowers, then paper lifts the print.",
+  "genre_en": "coffee shop / drinks"
  },
  {
   "id": "084",
@@ -1146,7 +1392,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Egyptian wall painting by torchlight",
+  "blurb_en": "An old cracked, stained wall painting under flickering torches, cutout figures working in rows.",
+  "genre_en": "bakery / food"
  },
  {
   "id": "085",
@@ -1160,7 +1409,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Loom weaving fabric stitch by stitch",
+  "blurb_en": "A loom weaves row by row, patterned strips join into cloth, then a scarf on a mannequin.",
+  "genre_en": "tailor shop / festive fashion"
  },
  {
   "id": "086",
@@ -1173,7 +1425,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": true
+  "narration": true,
+  "name_en": "Bold-outline vector art under the moon",
+  "blurb_en": "Flat vector with thick black outlines, a wooden creature turning from dull to vivid by a moonlit windowsill.",
+  "genre_en": "children's story / lullaby"
  },
  {
   "id": "087",
@@ -1186,7 +1441,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Hand-painted fileteado sign",
+  "blurb_en": "A glossy black hand-painted sign, gold scrolling vines growing, lettered ribbons and product badges.",
+  "genre_en": "bakery / restaurant"
  },
  {
   "id": "088",
@@ -1200,7 +1458,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Diagonal crayon Futurist poster",
+  "blurb_en": "Flat crayon blocks in Futurist style, speed-repeat shadows, sound-effect words and diagonal sunrays.",
+  "genre_en": "espresso coffee shop"
  },
  {
   "id": "089",
@@ -1214,7 +1475,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Living brushstroke impressionist painting",
+  "blurb_en": "A riverside cafe terrace painted entirely in constantly moving impressionist strokes, purple shadows, sparkling water.",
+  "genre_en": "riverside cafe / relaxing space"
  },
  {
   "id": "090",
@@ -1228,7 +1492,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Rainbow neon chicha poster",
+  "blurb_en": "Black poster with fluorescent block letters in rainbow bands slamming onto a brick wall, bouncing to the beat and glitching.",
+  "genre_en": "music club / night event"
  },
  {
   "id": "091",
@@ -1242,7 +1509,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Tattoo flash sheet popping into stickers",
+  "blurb_en": "A classic tattoo flash sheet under a hanging lamp, each design peeling off as a white-edged sticker and landing back.",
+  "genre_en": "tattoo shop / lifestyle service"
  },
  {
   "id": "092",
@@ -1256,7 +1526,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "Cyanotype print with brushed edges",
+  "blurb_en": "Single-tone Prussian blue print on brush-edged watercolor paper, whales under sunbeams, text appearing like a developing photo.",
+  "genre_en": "nature / science facts"
  },
  {
   "id": "093",
@@ -1270,7 +1543,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D stop-motion plastic bricks",
+  "blurb_en": "Glossy 3D plastic bricks snap together in macro stop-motion, studded lettering, colorful bokeh.",
+  "genre_en": "toy store / kids event"
  },
  {
   "id": "094",
@@ -1284,7 +1560,10 @@
    "canvas2d"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "PS1 low-poly 3D gameplay",
+  "blurb_en": "A jittery low-poly 3D game screen with a score HUD, a boxy character, an item unlock on a neon pedestal.",
+  "genre_en": "sporting goods retail / skateboards"
  },
  {
   "id": "095",
@@ -1298,7 +1577,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Pulp halftone magazine cover",
+  "blurb_en": "An old horror magazine cover in off-register halftone, a cartoon monster, a red stamp slamming down.",
+  "genre_en": "pest control / home services"
  },
  {
   "id": "096",
@@ -1312,7 +1594,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "3D molten metal macro",
+  "blurb_en": "Warm 3D close-up: glowing molten metal pours into a mold, a white flash, the mirror-polished piece turning on black.",
+  "genre_en": "jewelry / goldsmith shop"
  },
  {
   "id": "097",
@@ -1326,7 +1611,10 @@
    "canvas2d"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Anime cel sunset showdown",
+  "blurb_en": "2D anime cel fight: strikes lunge at the camera, speed lines, shockwaves, a sunset.",
+  "genre_en": "martial arts school / sports class"
  },
  {
   "id": "098",
@@ -1340,7 +1628,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Red velvet card table, antique print",
+  "blurb_en": "Three old lithograph cards on red velvet beside a candle, the middle card flips and zooms, a cream card to close.",
+  "genre_en": "horoscope / daily tarot"
  },
  {
   "id": "099",
@@ -1354,7 +1645,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Glowing 3D circuit board macro",
+  "blurb_en": "3D circuit-board close-up, sparks and orange light racing along the traces, the case closes and the screen turns on.",
+  "genre_en": "phone repair / technical services"
  },
  {
   "id": "100",
@@ -1368,7 +1662,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": true
+  "narration": true,
+  "name_en": "LiDAR scan point cloud",
+  "blurb_en": "A point cloud from above: a scan line sweeps, the cover dissolves into rays, revealing a structure in blue-yellow dots.",
+  "genre_en": "history / archaeology / science"
  },
  {
   "id": "101",
@@ -1382,7 +1679,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Art Nouveau lithograph poster",
+  "blurb_en": "Art Nouveau lithograph poster: a figure in an arched frame with an ornate halo, flowers bursting out and folding back.",
+  "genre_en": "flower shop / handmade gifts"
  },
  {
   "id": "102",
@@ -1396,7 +1696,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Melting psychedelic poster",
+  "blurb_en": "Loud 1960s psychedelic poster: wavy warped type, the whole frame melting into a swirl and a paisley background.",
+  "genre_en": "drinks / smoothie shop"
  },
  {
   "id": "103",
@@ -1409,7 +1712,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Long-exposure light trails",
+  "blurb_en": "Dark room, a blurry figure, LEDs on hands and feet painting long-exposure neon trails that write glowing words.",
+  "genre_en": "dance studio / evening movement class"
  },
  {
   "id": "104",
@@ -1422,7 +1728,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Transit map glyph drawing",
+  "blurb_en": "Flat metro map: a vehicle icon draws colored lines through stations that join into one giant glyph.",
+  "genre_en": "delivery / urban logistics"
  },
  {
   "id": "105",
@@ -1435,7 +1744,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Corner-street 3D illusion LED billboard",
+  "blurb_en": "An anamorphic 3D LED billboard wrapping a building corner on a rainy night: product and mascot seem to burst out of the screen.",
+  "genre_en": "ice cream / snacks / F&B"
  },
  {
   "id": "106",
@@ -1449,7 +1761,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Fishing-line vector field",
+  "blurb_en": "",
+  "genre_en": "explainer / music / motion data"
  },
  {
   "id": "107",
@@ -1463,7 +1778,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Hang Trong folk-print weather",
+  "blurb_en": "",
+  "genre_en": "bulletin / seasonal tips / forecast"
  },
  {
   "id": "108",
@@ -1476,7 +1794,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Postage stamp unboxing",
+  "blurb_en": "",
+  "genre_en": "unboxing / price reveal / shopping comparison"
  },
  {
   "id": "109",
@@ -1490,7 +1811,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Manga chart",
+  "blurb_en": "",
+  "genre_en": "finance / rising-falling figures / breaking news"
  },
  {
   "id": "110",
@@ -1504,7 +1828,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Clay water puppets",
+  "blurb_en": "",
+  "genre_en": "explainer / culture / life tips"
  },
  {
   "id": "111",
@@ -1518,7 +1845,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Kaleidoscope of likes",
+  "blurb_en": "",
+  "genre_en": "social media / milestone / big number"
  },
  {
   "id": "112",
@@ -1532,7 +1862,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Glitch lacquer",
+  "blurb_en": "",
+  "genre_en": "explainer / value / craft"
  },
  {
   "id": "113",
@@ -1546,7 +1879,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Logistics stamp",
+  "blurb_en": "",
+  "genre_en": "process / checklist / progress"
  },
  {
   "id": "114",
@@ -1560,7 +1896,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Bamboo zoetrope scanner",
+  "blurb_en": "",
+  "genre_en": "process / craft / education"
  },
  {
   "id": "115",
@@ -1574,7 +1913,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Sonar pin screen",
+  "blurb_en": "",
+  "genre_en": "discovery / quiz / number reveal"
  },
  {
   "id": "116",
@@ -1587,7 +1929,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Bark-paper ECG",
+  "blurb_en": "",
+  "genre_en": "general health / life rhythm / personal finance"
  },
  {
   "id": "117",
@@ -1601,7 +1946,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Bamboo kite aerodynamic comic strip",
+  "blurb_en": "",
+  "genre_en": "kids' science / study tips / journey"
  },
  {
   "id": "118",
@@ -1614,7 +1962,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Spreadsheet aquarium",
+  "blurb_en": "",
+  "genre_en": "personal finance / number comparison"
  },
  {
   "id": "119",
@@ -1628,7 +1979,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Clay tablet messages",
+  "blurb_en": "",
+  "genre_en": "workplace communication / etiquette tips / personal finance"
  },
  {
   "id": "120",
@@ -1641,7 +1995,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Living grid notebook",
+  "blurb_en": "",
+  "genre_en": "study tips / money tips / education"
  },
  {
   "id": "121",
@@ -1655,7 +2012,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Cloisonne forecast",
+  "blurb_en": "",
+  "genre_en": "forecast / event calendar / personal finance"
  },
  {
   "id": "122",
@@ -1669,7 +2029,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Denim patch",
+  "blurb_en": "",
+  "genre_en": "upcycling / fashion / personal finance / reveal"
  },
  {
   "id": "123",
@@ -1683,7 +2046,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Mooncake mold stamping words",
+  "blurb_en": "",
+  "genre_en": "holiday season / gifts / short message / personal finance"
  },
  {
   "id": "124",
@@ -1697,7 +2063,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Ink scoreboard",
+  "blurb_en": "",
+  "genre_en": "head-to-head / sports / personal finance"
  },
  {
   "id": "125",
@@ -1711,7 +2080,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Liquid Bat Trang blue ceramic",
+  "blurb_en": "",
+  "genre_en": "craft / culture / gentle message / personal finance"
  },
  {
   "id": "126",
@@ -1724,7 +2096,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Bronze drum bullet hell",
+  "blurb_en": "",
+  "genre_en": "challenge / countdown / quick warning"
  },
  {
   "id": "127",
@@ -1738,7 +2113,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Dong Ho prints with a health bar",
+  "blurb_en": "",
+  "genre_en": "saving tips / quest-style challenge"
  },
  {
   "id": "128",
@@ -1751,7 +2129,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Poetry stock ticker board",
+  "blurb_en": "",
+  "genre_en": "quotes / financial verse"
  },
  {
   "id": "129",
@@ -1764,7 +2145,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Spinning shadow lantern",
+  "blurb_en": "",
+  "genre_en": "spending story told in time loops"
  },
  {
   "id": "130",
@@ -1778,7 +2162,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Rear-projection chase",
+  "blurb_en": "",
+  "genre_en": "delivery / journey / quick switch"
  },
  {
   "id": "131",
@@ -1791,7 +2178,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Gold mosaic emoji",
+  "blurb_en": "",
+  "genre_en": "social media psychology / habits"
  },
  {
   "id": "132",
@@ -1805,7 +2195,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D sidewalk chalk",
+  "blurb_en": "",
+  "genre_en": "explainer video / growth figures"
  },
  {
   "id": "133",
@@ -1818,7 +2211,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Assembly-line smear frames",
+  "blurb_en": "",
+  "genre_en": "speed / process / productivity"
  },
  {
   "id": "134",
@@ -1832,7 +2228,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "3D to he dough figurine",
+  "blurb_en": "",
+  "genre_en": "quick tip / making a result"
  },
  {
   "id": "135",
@@ -1846,7 +2245,10 @@
    "dom"
   ],
   "difficulty": 5,
-  "narration": false
+  "narration": false,
+  "name_en": "Ferrofluid maze ink",
+  "blurb_en": "",
+  "genre_en": "discovery / route choice / security"
  },
  {
   "id": "136",
@@ -1859,7 +2261,10 @@
    "svg"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Sticker-bomb breaking news",
+  "blurb_en": "",
+  "genre_en": "quick news / tips / everyday money matters"
  },
  {
   "id": "137",
@@ -1872,7 +2277,10 @@
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Paper doll outfit change",
+  "blurb_en": "",
+  "genre_en": "lifestyle / smart shopping / choice lists"
  },
  {
   "id": "138",
@@ -1886,7 +2294,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Spectrogram speech balloons",
+  "blurb_en": "",
+  "genre_en": "short question / quote / podcast / explainer"
  },
  {
   "id": "139",
@@ -1900,7 +2311,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Molecular bubble wrap",
+  "blurb_en": "",
+  "genre_en": "chain reaction / achievement / fun science"
  },
  {
   "id": "140",
@@ -1913,7 +2327,10 @@
    "canvas2d"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Saigon sign painter",
+  "blurb_en": "",
+  "genre_en": "everyday stories / small business / tips"
  },
  {
   "id": "141",
@@ -1927,7 +2344,10 @@
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Stained-glass cross-section",
+  "blurb_en": "",
+  "genre_en": "\"what's inside\" explainer / structure / cost breakdown"
  },
  {
   "id": "142",
@@ -1940,7 +2360,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Pixel cross-stitch",
+  "blurb_en": "",
+  "genre_en": "saving tips / gradual accumulation / small habits"
  },
  {
   "id": "143",
@@ -1954,7 +2377,10 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Four seismic panels",
+  "blurb_en": "",
+  "genre_en": "short comedy / cause chain / four steps"
  },
  {
   "id": "144",
@@ -1967,264 +2393,339 @@
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Data lanterns",
+  "blurb_en": "",
+  "genre_en": "growth numbers / saving / milestone comparison"
  },
  {
   "id": "145",
   "name": "Thị trấn khối kỳ lạ",
   "blurb": "Thị trấn khối kiểu map game sandbox nắng đẹp, luật phi lý \"Ở thị trấn này…\", từ khoá hoá khối vàng 3D rơi xuống phố.",
   "category": "multi-style",
-  "genre": "thế giới khối sandbox × ngụ ngôn \"Ở thị trấn này…\" × phụ đề karaoke tô đỏ",
+  "genre": "ngụ ngôn \"Ở thị trấn này…\" / luật phi lý / mẹo tiền bạc kể như truyện",
   "technique": [
    "three",
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Weird block town",
+  "blurb_en": "A sunny sandbox-style block town, absurd \"In this town…\" rules, keywords turning into 3D gold blocks dropping onto the street.",
+  "genre_en": "\"In this town…\" fable / absurd rules / money tips told as a story"
  },
  {
   "id": "146",
   "name": "Obby nhảy ải",
   "blurb": "Nhân vật khối chạy nhảy qua bục kẹo trên dung nham, mỗi bục là một mục; rơi, hồi sinh rồi cả đường lật 90°.",
   "category": "multi-style",
-  "genre": "đường chạy nhảy bục × top-N × checkpoint/hồi sinh (+ lật trọng lực)",
+  "genre": "top-N / thử thách / \"đừng mắc lỗi này\"",
   "technique": [
    "three",
    "webgl-shader",
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Obby jump course",
+  "blurb_en": "A blocky character runs and jumps across candy platforms over lava, one item per platform; it falls, respawns, then the whole course flips 90°.",
+  "genre_en": "top-N / challenge / \"don't make this mistake\""
  },
  {
   "id": "147",
   "name": "Đám đông qua cổng nhân",
   "blurb": "Đám người tí hon chạy qua cổng +10, ×2, −5 như quảng cáo game; cổng ×3 cuối làm đám đông phình gấp ba.",
   "category": "multi-style",
-  "genre": "ad game \"đám đông qua cổng ×2/+10\" × lãi kép",
+  "genre": "lãi kép / thói quen cộng dồn / chọn đúng-sai",
   "technique": [
    "three",
    "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Crowd through multiplier gates",
+  "blurb_en": "A tiny crowd runs through +10, ×2, −5 gates like a mobile game ad; a final ×3 gate triples the crowd.",
+  "genre_en": "compound interest / stacking habits / right-or-wrong choice"
  },
  {
   "id": "148",
   "name": "Rút chốt vàng",
   "blurb": "Giải đố rút chốt như quảng cáo game: rút sai thì dung nham đổ và tua lại, rút đúng thì vàng chảy đầy hũ.",
   "category": "multi-style",
-  "genre": "ad game \"rút chốt\" × dòng tiền",
+  "genre": "thứ tự ưu tiên tài chính / quyết định đúng-sai",
   "technique": [
    "canvas2d",
    "svg"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Pull the pin for gold",
+  "blurb_en": "A pin-pull puzzle like a game ad: a wrong pin pours lava and rewinds, the right one fills the jar with gold.",
+  "genre_en": "money priorities / right-or-wrong decision"
  },
  {
   "id": "149",
   "name": "Máy gắp thú",
   "blurb": "Tủ máy gắp đèn LED hồng xanh: lần một càng gắp trượt, lần hai trúng viên nang và bung chữ kết quả.",
   "category": "multi-style",
-  "genre": "máy gắp khu vui chơi × thẻ kết quả",
+  "genre": "may rủi / chọn đúng / khuyến mãi",
   "technique": [
    "three"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Claw machine",
+  "blurb_en": "A pink-blue LED claw machine: the first grab slips, the second catches a capsule that pops open into the result text.",
+  "genre_en": "luck / picking right / promotions"
  },
  {
   "id": "150",
   "name": "Mở gói thẻ ánh kim",
   "blurb": "Xé gói giấy bạc, ba thẻ trượt ra, thẻ cuối SIÊU HIẾM bật sáng holo cầu vồng và xoay 3D khoe chỉ số.",
   "category": "multi-style",
-  "genre": "mở gói thẻ sưu tầm × độ hiếm × chỉ số",
+  "genre": "giới thiệu \"chỉ số\" / mẹo hiếm / sản phẩm",
   "technique": [
    "three",
    "webgl-shader"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Holo card pack opening",
+  "blurb_en": "Tear a foil pack, three cards slide out, the last ULTRA RARE one lights up in rainbow holo and spins in 3D to show its stats.",
+  "genre_en": "\"stats\" reveal / rare tips / product"
  },
  {
   "id": "151",
   "name": "Slime đua kính hiển vi",
   "blurb": "Giọt slime hồng kim tuyến đua trong trường kính hiển vi, qua cổng boost kéo giãn, rồi giãn thành con số chốt.",
   "category": "multi-style",
-  "genre": "slime ASMR × kính hiển vi × HUD đua tốc độ",
+  "genre": "số liệu vui / thử thách tốc độ / khoa học vui",
   "technique": [
    "webgl-shader",
    "svg"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Microscope slime race",
+  "blurb_en": "A pink glitter slime drop races across a microscope field, stretches through a boost gate, then spreads into the final number.",
+  "genre_en": "fun facts / speed challenge / fun science"
  },
  {
   "id": "152",
   "name": "Hạt nước hợp cấp",
   "blurb": "Hạt hydrogel rơi vào khay, hai hạt cùng cấp nhập thành hạt to hơn; hạt lớn nhất hút sạch badge đỏ.",
   "category": "multi-style",
-  "genre": "hạt hydrogel × game hợp nhất cấp × hộp thư UI",
+  "genre": "dọn việc / gộp khoản / tăng cấp thoả mãn",
   "technique": [
    "three",
    "svg"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Merging water beads",
+  "blurb_en": "Hydrogel beads drop into a tray, two of the same size merge into a bigger one; the biggest bead swallows every red badge.",
+  "genre_en": "clearing tasks / merging items / satisfying level-ups"
  },
  {
   "id": "153",
   "name": "Bách khoa vô lý",
   "blurb": "Sinh vật ghép đồ vật lao vào thẻ tiêu bản, tiến hoá thành trùm rồi bị con dấu PHÂN LOẠI ép thành sticker.",
   "category": "multi-style",
-  "genre": "meme sinh vật ghép × thẻ tiêu bản × thanh trùm",
+  "genre": "phân loại vui / meme sinh vật ghép",
   "technique": [
+   "svg",
    "canvas2d",
-   "svg"
+   "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Absurd field guide",
+  "blurb_en": "Creatures fused with objects charge into specimen cards, evolve into a boss, then a CLASSIFIED stamp squashes them into stickers.",
+  "genre_en": "fun classification / hybrid-creature meme"
  },
  {
   "id": "154",
   "name": "Chữ phồng vượt chướng ngại",
   "blurb": "Một từ bằng chữ bơm hơi cam chạy trên đường đua tím, bị búa xốp đập bẹp, chui cổng hẹp rồi bung thành tiêu đề.",
   "category": "multi-style",
-  "genre": "chữ bơm hơi × đường chướng ngại × mũi tên đổi làn",
+  "genre": "thử thách / khẩu hiệu vui",
   "technique": [
    "three",
+   "canvas2d",
    "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Inflatable letters obstacle run",
+  "blurb_en": "A word in orange inflatable letters races down a purple track, gets flattened by a foam hammer, squeezes through a narrow gate, then pops into the title.",
+  "genre_en": "challenge / fun slogan"
  },
  {
   "id": "155",
   "name": "Ngũ quả xếp khối",
   "blurb": "Mãng cầu, dừa, đu đủ, xoài 3D rơi xếp khít lên mâm bồng đồng như game xếp khối; đủ hàng \"cầu vừa đủ xài\" thì loé vàng.",
   "category": "viet-nam",
-  "genre": "mâm ngũ quả × trò xếp khối rơi",
+  "genre": "Tết / cân đối ngân sách",
   "technique": [
-   "three"
+   "three",
+   "canvas2d",
+   "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Five-fruit Tet tray stacking",
+  "blurb_en": "3D custard apple, coconut, papaya and mango drop and stack onto a bronze tray like a falling-block game; a full row flashes gold.",
+  "genre_en": "Tet / balancing a budget"
  },
  {
   "id": "156",
   "name": "Lân nhịp combo",
   "blurb": "Đầu lân giấy bồi nhún theo game nhịp mặt trống; combo ×10 thì lân phóng lên cột ngậm bao lì xì, pháo giấy đỏ bung.",
   "category": "viet-nam",
-  "genre": "múa lân × game âm nhạc làn nốt",
+  "genre": "thử thách theo bước / khai trương, Trung thu",
   "technique": [
    "three",
-   "canvas2d"
+   "canvas2d",
+   "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Lion dance rhythm combo",
+  "blurb_en": "A papier-mâché lion head bobs to a rhythm game on the drum face; at a ×10 combo it leaps up a pole to grab a red envelope as red confetti bursts.",
+  "genre_en": "step-by-step challenge / grand opening, Mid-Autumn"
  },
  {
   "id": "157",
   "name": "Xe máy chở núi đồ",
   "blurb": "Xe số chạy giữa phố nắng, đồ đạc rơi chồng lên baga thành tháp đung đưa, thước đo vượt ngân sách, máy lùi lộ cả núi.",
   "category": "viet-nam",
-  "genre": "xe máy chở hàng cồng kềnh × xếp chồng cân bằng",
+  "genre": "chi phí ẩn / chuyện đời thường",
   "technique": [
-   "three"
+   "three",
+   "canvas2d",
+   "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Motorbike hauling a mountain of stuff",
+  "blurb_en": "A motorbike rides down a sunny street, things pile onto the rack into a swaying tower, a gauge blows past budget, the camera pulls back to show the whole heap.",
+  "genre_en": "hidden costs / everyday stories"
  },
  {
   "id": "158",
   "name": "Karaoke VCD hoàng hôn",
   "blurb": "Nền biển hoàng hôn mờ nhoè như đĩa karaoke đầu 2000, bốn chấm đếm nhịp, chữ viền dày tô màu theo lời NAM / NỮ.",
   "category": "viet-nam",
-  "genre": "đĩa karaoke VCD đầu 2000 × câu chốt",
+  "genre": "câu chốt hài / hoài niệm 8x 9x",
   "technique": [
    "webgl-shader",
    "dom"
   ],
   "difficulty": 2,
-  "narration": false
+  "narration": false,
+  "name_en": "Sunset karaoke VCD",
+  "blurb_en": "A hazy sunset beach like an early-2000s karaoke disc, four count-in dots, thick-outlined lyrics filling in color for MALE / FEMALE parts.",
+  "genre_en": "funny punchline / 80s-90s nostalgia"
  },
  {
   "id": "159",
   "name": "Bài chòi gameshow",
   "blurb": "Ba chòi tre mái tranh miền Trung thành gameshow: thẻ bài bật khỏi ống, lật 3D, cờ \"TRÚNG\" giơ cao.",
   "category": "viet-nam",
-  "genre": "bài chòi × gameshow/bảng nhiệm vụ lật thẻ",
+  "genre": "đố vui / mẹo theo thẻ / trúng thưởng",
   "technique": [
-   "three",
    "svg",
-   "dom"
+   "dom",
+   "three"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Bài chòi game show",
+  "blurb_en": "Three thatched bamboo huts from Central Vietnam turned into a game show: cards pop out of a tube, flip in 3D, a WINNER flag goes up.",
+  "genre_en": "quiz / tips on cards / prize win"
  },
  {
   "id": "160",
   "name": "Xe bánh mì pit-stop",
   "blurb": "Xe bánh mì vỉa hè thành đội pit-stop: găng tay màu lắp từng lớp có nhãn giá, đồng hồ đỏ chớp, ổ bánh về đích.",
   "category": "viet-nam",
-  "genre": "xe bánh mì × pit-stop speedrun × lớp nguyên liệu có giá",
+  "genre": "bóc tách chi phí / quy trình nhanh",
   "technique": [
+   "svg",
    "canvas2d",
-   "svg"
+   "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Bánh mì cart pit stop",
+  "blurb_en": "A street bánh mì cart becomes a pit-stop crew: colored gloves add each priced layer, a red timer flashes, the sandwich crosses the finish line.",
+  "genre_en": "cost breakdown / quick process"
  },
  {
   "id": "161",
   "name": "Lá dong đua gói",
   "blurb": "Gói bánh chưng thành màn đua tốc độ: lá dong gấp từng nếp, lạt buộc, rồi dùng lạt cắt bánh chia 4 phần.",
   "category": "viet-nam",
-  "genre": "gói bánh chưng × speedrun × mặt cắt chia phần",
+  "genre": "quy trình 4 bước / chia phần ngân sách",
   "technique": [
+   "svg",
    "canvas2d",
-   "svg"
+   "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Bánh chưng wrapping race",
+  "blurb_en": "Wrapping a Tet rice cake as a speedrun: leaves folded crease by crease, tied with strings, then the string cuts the cake into 4 portions.",
+  "genre_en": "4-step process / splitting a budget"
  },
  {
   "id": "162",
   "name": "Mái ngói domino sóng",
   "blurb": "Mái ngói âm dương phố cổ lật như domino, sóng sáng lan chéo; hai chuỗi gặp nhau, cả mái lộ chữ khổng lồ.",
   "category": "viet-nam",
-  "genre": "ngói âm dương × domino × giao thoa sóng",
+  "genre": "phản ứng dây chuyền / thói quen nhỏ thành kết quả lớn",
   "technique": [
-   "three"
+   "three",
+   "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Domino wave of roof tiles",
+  "blurb_en": "Yin-yang roof tiles in the old quarter flip like dominoes, a light wave running diagonally; when two chains meet, the roof reveals giant letters.",
+  "genre_en": "chain reaction / small habits, big results"
  },
  {
   "id": "163",
   "name": "Thư pháp chém chữ",
   "blurb": "Giấy đỏ Tết, khối chữ và quả bay lên bị nét cọ chém mực tung; ba nhát chém ghép thành chữ thư pháp Quốc ngữ.",
   "category": "viet-nam",
-  "genre": "thư pháp Quốc ngữ × game chém trái cây",
+  "genre": "câu chúc / động lực / mẹo dứt khoát",
   "technique": [
    "canvas2d",
-   "svg"
+   "svg",
+   "dom"
   ],
   "difficulty": 3,
-  "narration": false
+  "narration": false,
+  "name_en": "Calligraphy slash",
+  "blurb_en": "Red Tet paper, letter blocks and fruit fly up and get slashed by ink-spraying brush strokes; three slashes form a calligraphy word.",
+  "genre_en": "greetings / motivation / decisive tips"
  },
  {
   "id": "164",
   "name": "Áo dài nhiễu xạ",
   "blurb": "Hai tà áo dài tím Huế uốn chữ S ánh cầu vồng như cách tử, thẻ swatch lao vào, tà quét tách ánh sáng thành tiêu đề.",
   "category": "viet-nam",
-  "genre": "áo dài Huế × cách tử nhiễu xạ × bảng swatch thời trang",
+  "genre": "thời trang / mua sắm / ra mắt",
   "technique": [
    "webgl-shader",
-   "svg"
+   "svg",
+   "dom"
   ],
   "difficulty": 4,
-  "narration": false
+  "narration": false,
+  "name_en": "Diffraction áo dài",
+  "blurb_en": "Two purple Huế áo dài panels curve into an S with grating-like rainbow sheen, swatch cards fly in, a sweep of fabric splits the light into the title.",
+  "genre_en": "fashion / shopping / launch"
  }
 ]

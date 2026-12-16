@@ -187,6 +187,7 @@ function templateList() {
       id: t.id, ref: t.id, name: t.name, blurb: t.blurb || '', category: t.category, genre: t.genre, technique: t.technique,
       difficulty: t.difficulty, narration: t.narration, source: 'builtin', restricted: t.restricted,
       hasGuidance: t.hasGuidance, hasEn: !!t.hasEn,
+      name_en: t.name_en || '', blurb_en: t.blurb_en || '', genre_en: t.genre_en || '',
       thumb: demoPoster ? `/demo/${t.id}.webp` : keyThumb ? `/thumbs/${t.id}.webp` : refThumb ? `/ref/${t.id}/frames/${refThumb}` : `/poster/${t.id}.svg`,
       video: demo ? `/demo/${t.id}.mp4` : refVideo ? `/ref/${t.id}/video.mp4` : null,
       videoKind: demo ? 'demo' : refVideo ? 'ref' : null,

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>LumReels</b> biến một đoạn chữ thành video dọc 1080×1920 theo một trong hơn 160 mẫu phong cách (mỗi tuần thêm mẫu mới).<br>
+  <b>LumReels</b> biến một đoạn chữ thành video dọc 1080×1920 theo một trong hơn 160 mẫu phong cách.<br>
   Không cắt ghép footage, không kho template kéo thả: AI đọc bản mô tả phong cách rồi <b>viết một cảnh HTML/SVG/WebGL mới</b>, máy render ra MP4 có nhạc, tiếng động và giọng đọc tiếng Việt hoặc tiếng Anh.
 </p>
 
@@ -21,6 +21,8 @@
   <img src="docs/img/readme/demo.webp" alt="6 video dựng bằng LumReels: hố đen, mười chất liệu, poster risograph, sa mạc xà cừ, game PS1, vệt sáng phơi sáng" width="100%">
   <br><sub>Hố đen giả định · Mười chất liệu · Poster risograph · Sa mạc xà cừ · Game 3D PS1 · Vệt sáng phơi sáng</sub>
 </p>
+
+<p align="center"><b>Bắt đầu nhanh (Windows):</b> 1. Tải <a href="https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip"><code>LumReels-Setup.zip</code></a> · 2. Giải nén, bấm đúp <code>LumReels-Setup.cmd</code> · 3. Mở LumReels, dán key Anthropic hoặc dùng Claude Code hay model chạy trên máy, rồi làm video đầu tiên.</p>
 
 ---
 
@@ -37,7 +39,7 @@
 | 🇻🇳 **Tiếng Việt chuẩn** | 25 họ font có dấu tiếng Việt, tự kiểm font thiếu dấu, chữ tràn khung, chữ quá nhỏ trước khi render. |
 | ✂️ **Edit video bạn tự quay** (thử nghiệm) | Thả clip nói trước máy, chọn kiểu edit: LumReels chép lời (Whisper large-v3 tiếng Việt), Claude cắt chỗ ngập ngừng, nói dở, nói lại, rồi thêm phụ đề theo từng chữ, zoom nhấn, reframe 9:16 theo mặt, nhạc của bạn tự hạ khi nói, tiếng động, chuẩn −14 LUFS. Sửa bằng lời ("bỏ 3 giây đầu", "zoom ít lại") mà không phân tích lại. Cài một lần: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB gồm model giọng). Tab trên giao diện, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
 | 🎞️ **Cắt clip dài thành reels** (beta) | Dán đường dẫn file hoặc link YouTube (yt-dlp, chỉ video bạn có quyền dùng) của podcast, livestream tới 4 giờ: LumReels chép lời theo khối 5 phút (ngắt giữa chừng chạy tiếp được), Claude chọn các đoạn đứng riêng được, chấm điểm 0–100 và nói lý do. Duyệt, chỉnh mép, chọn kiểu từng đoạn rồi dựng thành reel 9:16 sửa tiếp được trong Studio, hoặc để nó tự dựng N đoạn điểm cao nhất. Tab giao diện, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
-| 🎥 **B-roll** (beta) | Trong Edit, LumReels đọc lời bạn nói rồi gợi ý cảnh chèn hợp ý: cảnh miễn phí từ Pexels, Pixabay (khoá miễn phí của bạn), clip tự quay trong **Kho cảnh của tôi** (đặt nhãn, nói đúng nhãn là app chèn), hoặc một đoạn YouTube chọn ngay trong app (tìm theo từ khoá, mặc định chỉ video CC, xem rồi đặt điểm đầu/cuối, tối đa 60 giây). Studio có hàng B-roll riêng trên timeline. CLI `broll-lib`, MCP `add_broll`. |
+| 🎥 **B-roll** (beta) | Trong Edit, LumReels đọc lời bạn nói rồi gợi ý cảnh chèn hợp ý: cảnh miễn phí từ Pexels, Pixabay (khoá miễn phí của bạn), clip tự quay trong **Kho cảnh của tôi** (đặt nhãn, nói đúng nhãn là app chèn), hoặc một đoạn YouTube chọn ngay trong app (tìm theo từ khoá, mặc định chỉ video CC, xem rồi đặt điểm đầu/cuối, tối đa 60 giây). Hoặc tích tối đa 5 clip ở **Cho AI xem** rồi bấm **AI chọn đoạn**: AI xem clip và đề xuất đoạn 2–6 giây nào hợp chỗ nào trong lời bạn nói, kèm lý do; nhận từng đoạn hoặc tất cả. Studio có hàng B-roll riêng trên timeline. CLI `broll-lib`, MCP `add_broll`. |
 
 ## Thư viện mẫu
 
@@ -84,7 +86,7 @@ npm start        # mở http://127.0.0.1:4400
 
 `npm start` kiểm bản mới trên GitHub trước và hỏi có cập nhật không (`git pull`, tự `npm install` nếu thư viện đổi). Giao diện cũng hiện thông báo khi có bản mới. Bỏ qua: `LUMREELS_SKIP_UPDATE=1`; tự đồng ý: `LUMREELS_AUTO_UPDATE=1`.
 
-Chọn mẫu → gõ nội dung → chọn thời lượng, nhạc, giọng → **Tạo video**.
+Chọn mẫu → gõ nội dung → chọn thời lượng, nhạc, giọng → **Tạo video**. Giao diện có tiếng Việt và tiếng Anh: tự theo ngôn ngữ trình duyệt, đổi bằng nút **VI / EN** ở góc trên bên phải.
 
 <p align="center"><img src="docs/img/ui-luoi-mau.png" alt="Giao diện LumReels: lưới mẫu bên trái, nội dung, thời lượng và âm thanh bên phải" width="88%"></p>
 
@@ -117,7 +119,34 @@ Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu 
 
 **Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Nhạc và tiếng động không cần cài gì thêm.
 
-## Nối với AI agent
+## Thử với agent của bạn
+
+LumReels có sẵn MCP server (stdio) ở `mcp/server.mjs`. Cài bằng bộ cài Windows thì file nằm ở `%LOCALAPPDATA%\LumReels\app\mcp\server.mjs`; cài tay thì nằm trong thư mục bạn đã clone.
+
+**Claude Code**
+
+```bash
+claude mcp add --scope user lumreels -- node /đường/dẫn/lumreels/mcp/server.mjs
+claude mcp list    # thấy lumreels Connected là xong
+```
+
+**Codex CLI**
+
+```bash
+codex mcp add lumreels -- node /đường/dẫn/lumreels/mcp/server.mjs
+```
+
+hoặc tự thêm vào `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.lumreels]
+command = "node"
+args = ["/đường/dẫn/lumreels/mcp/server.mjs"]
+startup_timeout_sec = 30
+tool_timeout_sec = 180
+```
+
+**Claude Desktop hoặc MCP client khác**
 
 ```jsonc
 // claude_desktop_config.json, .mcp.json, hay cấu hình MCP của agent bất kỳ

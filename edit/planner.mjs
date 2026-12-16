@@ -168,6 +168,35 @@ export function callClaude(prompt, { model = process.env.EDIT_MODEL || MODEL_IDS
   });
 }
 
+/**
+ * Như callClaude nhưng gửi khối nội dung (chữ + ảnh base64) qua --input-format stream-json (1 tin nhắn user, không tool).
+ * Trả {text, costUSD, usage}.
+ */
+export function callClaudeContent(blocks, { model = process.env.EDIT_MODEL || MODEL_IDS.sonnet, log = console.log, timeoutMs = LLM_TIMEOUT_MS } = {}) {
+  if (!findClaude()) return Promise.reject(new Error('Không tìm thấy lệnh claude (cài Claude Code hoặc đặt CLAUDE_BIN)'));
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'default', '--tools', '',
+    '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence', '--max-turns', '2', '--model', model];
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'lumreels-edit-'));
+  log(`LLM (ảnh): ${model}`);
+  return new Promise((resolve, reject) => {
+    const p = spawnClaude(args, { cwd, windowsHide: true, env: (({ ANTHROPIC_API_KEY, ...e }) => e)(process.env) });
+    let out = ''; let err = '';
+    const timer = setTimeout(() => { p.kill(); reject(new Error(`Claude quá ${Math.round(timeoutMs / 1000)}s`)); }, timeoutMs);
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { err += d; });
+    p.on('error', (e) => { clearTimeout(timer); reject(new Error('spawn claude lỗi: ' + e.message)); });
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      fs.rm(cwd, { recursive: true, force: true }, () => {});
+      let r = null;
+      for (const line of out.split(/\r?\n/)) { try { const ev = JSON.parse(line); if (ev.type === 'result') r = ev; } catch { /* dòng khác */ } }
+      if (code !== 0 || !r || r.is_error) return reject(new Error(`claude thoát mã ${code}: ${(r?.result || err || out).toString().trim().slice(-500)}`));
+      resolve({ text: String(r.result || ''), costUSD: r.total_cost_usd ?? null, usage: r.usage || {} });
+    });
+    p.stdin.end(JSON.stringify({ type: 'user', message: { role: 'user', content: blocks } }) + '\n');
+  });
+}
+
 export function parseProposal(text) {
   const m = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
   const raw = (m ? m[1] : text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).trim();

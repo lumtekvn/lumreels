@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { llmReady, createLLM, textOf, providerConfig } from '../generator/llm.mjs';
 import { findClaude } from '../generator/claude.mjs';
 import { MODEL_IDS } from '../generator/config.mjs';
-import { callClaude } from './planner.mjs';
+import { callClaude, callClaudeContent } from './planner.mjs';
 
 export function textEngine(want = process.env.LONG_LLM || 'auto') {
   if (want === 'api') return llmReady() ? 'api' : null;
@@ -63,4 +63,47 @@ async function callTextWith(engine, prompt, { log = () => {}, maxTokens = 6000, 
   const c = llm.cost(model, u);
   return { text: textOf(msg), engine, model, costUSD: c === null ? null : +c.toFixed(5),
     usage: { inputTokens: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), outputTokens: u.output_tokens || 0 } };
+}
+
+/**
+ * Gọi AI có ẢNH (khối kiểu Anthropic: text + image base64), cùng cấu hình với callText: API khi nhà cung cấp đang chọn đọc
+ * được ảnh (vision), không thì Claude Code CLI (stream-json). Không đường nào đọc được ảnh → throw lời thường.
+ * Trả {text, engine, model, usage, costUSD}.
+ */
+export function visionEngine(want = process.env.LONG_LLM || 'auto') {
+  const e = textEngine(want);
+  if (e !== 'api') return e;
+  let vision = true; try { vision = providerConfig().vision !== false; } catch { /* mặc định có */ }
+  if (vision) return 'api';
+  return want === 'auto' && findClaude() ? 'cli' : null;
+}
+export async function callVision(blocks, { log = () => {}, maxTokens = 2500, timeoutMs = 4 * 60 * 1000 } = {}) {
+  const want = process.env.LONG_LLM || 'auto';
+  let engine = want === 'auto' && apiBrokenNow() && findClaude() ? 'cli' : visionEngine(want);
+  if (!engine) {
+    if (textEngine(want) === 'api') throw new Error('Nhà cung cấp AI đang chọn không đọc được ảnh: chọn nhà có vision trong "Kiểm tra máy" hoặc cài Claude Code');
+    throw new Error('Chưa cấu hình AI: mở "Kiểm tra máy" để dán khoá, hoặc cài Claude Code (lệnh claude)');
+  }
+  const viaCli = async () => {
+    const model = process.env.LONG_MODEL || process.env.EDIT_MODEL || MODEL_IDS.sonnet;
+    const r = await callClaudeContent(blocks, { model, log, timeoutMs });
+    const u = r.usage || {};
+    return { text: r.text, engine: 'cli', model, costUSD: r.costUSD ?? null,
+      usage: { inputTokens: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), outputTokens: u.output_tokens || 0 } };
+  };
+  if (engine === 'cli') return viaCli();
+  try {
+    const llm = createLLM({ maxRetries: 1, timeoutMs });
+    const model = process.env.LONG_MODEL || (llm.official ? MODEL_IDS.sonnet : llm.models.gen);
+    log(`LLM ảnh (API ${llm.label}): ${model}`);
+    const msg = await llm.message({ model, maxTokens, content: blocks });
+    if (msg.stop_reason === 'refusal') throw new Error(`${model} từ chối trả lời`);
+    const u = msg.usage || {}; const c = llm.cost(model, u);
+    return { text: textOf(msg), engine: 'api', model, costUSD: c === null ? null : +c.toFixed(5),
+      usage: { inputTokens: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), outputTokens: u.output_tokens || 0 } };
+  } catch (e) {
+    if (want !== 'auto' || !authErr(e) || !findClaude()) throw e;
+    markApiBroken();
+    return { ...(await viaCli()), fallback: true };
+  }
 }

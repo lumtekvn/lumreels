@@ -243,7 +243,8 @@ export async function fetchStock(editDir, provider, id, { orientation = 'portrai
   if (!it) throw httpErr(404, 'không có kết quả này (tìm lại cảnh rồi bấm Dùng)');
   const dir = path.join(editDir, 'broll'); fs.mkdirSync(dir, { recursive: true });
   // đã tải cảnh này cho bản edit này → dùng lại
-  const had = fs.readdirSync(dir).find((f) => f.startsWith(`${provider}-${it.id}-`) && STOCK_NAME_RE.test(f));
+  // (bỏ qua đoạn đã cắt cho "AI chọn đoạn": .json có "cut")
+  const had = fs.readdirSync(dir).find((f) => f.startsWith(`${provider}-${it.id}-`) && STOCK_NAME_RE.test(f) && !readJson(path.join(dir, f.replace(/\.mp4$/, '.json')), {})?.cut);
   if (had) {
     const file = path.join(dir, had); const j = readJson(file.replace(/\.mp4$/, '.json'), {});
     return { file, name: had, source: provider, credit: creditFrom(it), duration: j.duration ?? null };

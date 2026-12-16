@@ -8,6 +8,10 @@
   const RUNNING = ['queued', 'generating', 'previewing', 'rendering'];
   const CATS = ['faceless', 'ads', 'multi-style', 'viet-nam'];
   const catName = (c) => (CATS.includes(c) ? t('cat.' + c) : c);
+  // Tên / mô tả / thể loại mẫu theo ngôn ngữ giao diện: EN dùng name_en, blurb_en, genre_en (catalog.json), thiếu thì bản Việt.
+  const loc = (x, k) => (I.lang === 'en' && x?.[k + '_en']) || x?.[k] || '';
+  const tplName = (x) => loc(x, 'name');
+  const tplBlurb = (x) => loc(x, 'blurb');
   // Nhãn nguồn của mẫu (L13): gốc / của tôi (tự tạo) / cộng đồng (gói nhập). Chữ của gói chỉ vào textContent (L9).
   const SOURCES = ['builtin', 'local', 'pack'];
   const srcOf = (x) => (SOURCES.includes(x?.source) ? x.source : 'builtin');
@@ -183,7 +187,7 @@
     const card = h('div', {
       class: `tpl${x.hasGuidance ? '' : ' off'}${k >= 0 ? ' sel' : ''}`, data: { id: x.id },
       attrs: { role: 'button', tabindex: 0, 'aria-disabled': String(!x.hasGuidance), 'aria-pressed': String(k >= 0),
-        'aria-label': t('tpl.aria', { id: x.id, name: x.name, ready: x.hasGuidance, order: multi && k >= 0 ? k + 1 : 0 }) + ' · ' + srcLabel(x) },
+        'aria-label': t('tpl.aria', { id: x.id, name: tplName(x), ready: x.hasGuidance, order: multi && k >= 0 ? k + 1 : 0 }) + ' · ' + srcLabel(x) },
     });
     if (multi && k >= 0) card.append(h('span', { class: 'order', text: k + 1, attrs: { 'aria-hidden': 'true' } }));
     // x.thumb do server ghép từ id/slug đã kiểm (/thumbs/045.webp, /pack-thumbs/<gói>/template-<slug>.webp, /poster/…)
@@ -198,7 +202,7 @@
     card.append(h('div', { class: 'meta' },
       h('div', { class: 'id' }, srcBadge(x), h('span', { text: `${shortId(x)} · ${catName(x.category)}` }),
         x.hasEn ? h('span', { class: 'en-tag', text: 'EN', attrs: { title: t('glang.cardEn'), 'aria-label': t('glang.cardEn') } }) : false),
-      h('div', { class: 't', text: x.name })));
+      h('div', { class: 't', text: tplName(x) })));
     if (srcOf(x) !== 'builtin') card.title = x.id;
     return card;
   }
@@ -211,7 +215,7 @@
     const q = $('#q').value.trim().toLowerCase();
     const readyOnly = $('#readyOnly').checked;
     const list = templates.filter((x) => (!cat || x.category === cat) && (!srcFilter || srcOf(x) === srcFilter) && (!readyOnly || x.hasGuidance) &&
-      (!q || `${x.name} ${x.genre} ${x.blurb}`.toLowerCase().includes(q) || String(x.id).includes(q)));
+      (!q || `${x.name} ${x.genre} ${x.blurb} ${x.name_en || ''} ${x.genre_en || ''} ${x.blurb_en || ''}`.toLowerCase().includes(q) || String(x.id).includes(q)));
     const ready = templates.filter((x) => x.hasGuidance).length;
     $('#tplCount').textContent = t('pick.count', { ready, total: templates.length });
     if (!list.length) {
@@ -276,16 +280,16 @@
     if (!multi) {
       const x = picks[0];
       box.className = 'picked';
-      const info = h('div', {}, h('div', { class: 't' }, srcBadge(x), ` ${shortId(x)} · ${x.name}`), h('div', { class: 'd', text: x.blurb || x.genre || '' }));
+      const info = h('div', {}, h('div', { class: 't' }, srcBadge(x), ` ${shortId(x)} · ${tplName(x)}`), h('div', { class: 'd', text: tplBlurb(x) || loc(x, 'genre') }));
       if (srcOf(x) !== 'builtin') info.append(h('div', { class: 'd lock', text: t('pack.lockedNote') }));
       box.replaceChildren(...(x.thumb ? [h('img', { attrs: { src: x.thumb, alt: '' } })] : []), info);
       return;
     }
     box.className = 'picked multi';
-    const strip = h('ul', { class: 'strip', attrs: { 'aria-label': t('picked.strip') } }, picks.map((x, i) => h('li', { class: 'pk', attrs: { title: `${x.id} · ${x.name}` } },
+    const strip = h('ul', { class: 'strip', attrs: { 'aria-label': t('picked.strip') } }, picks.map((x, i) => h('li', { class: 'pk', attrs: { title: `${x.id} · ${tplName(x)}` } },
       x.thumb ? h('img', { attrs: { src: x.thumb, alt: '' } }) : h('span', { class: 'ph' }),
       h('span', { class: 'n', text: i + 1, attrs: { 'aria-hidden': 'true' } }),
-      h('button', { class: 'rm', text: '×', data: { unpick: x.id }, attrs: { type: 'button', 'aria-label': t('picked.remove', { id: x.id, name: x.name }) } }))));
+      h('button', { class: 'rm', text: '×', data: { unpick: x.id }, attrs: { type: 'button', 'aria-label': t('picked.remove', { id: x.id, name: tplName(x) }) } }))));
     box.replaceChildren(
       h('div', { class: 'pm-head' }, h('span', { class: 't', text: t('picked.count', { n: picks.length }) }),
         h('button', { class: 'mini', text: t('picked.clear'), data: { clear: 1 }, attrs: { type: 'button' } })),
@@ -294,13 +298,13 @@
 
   let viewing = null;
   function viewerDesc(x) {
-    return (x.videoKind === 'demo' ? t('viewer.demo') : x.videoKind === 'ref' ? t('viewer.ref') : '') + (x.blurb || '');
+    return (x.videoKind === 'demo' ? t('viewer.demo') : x.videoKind === 'ref' ? t('viewer.ref') : '') + tplBlurb(x);
   }
   function openViewer(id) {
     const x = templates.find((y) => y.id === id);
     if (!x) return;
     viewing = x;
-    $('#vTitle').textContent = `${x.id} · ${x.name}`;
+    $('#vTitle').textContent = `${x.id} · ${tplName(x)}`;
     $('#vDesc').textContent = viewerDesc(x);
     const v = $('#vVideo');
     v.hidden = !x.video;
@@ -442,6 +446,11 @@
     else if (jobs.some((j) => j.status === 'scheduled')) pollTimer = setTimeout(loadJobs, 10000);
   }
 
+  // Job lưu tên mẫu lúc tạo (tiếng Việt); giao diện EN thì lấy tên Anh của mẫu gốc nếu có.
+  function jobTplName(j) {
+    const x = I.lang === 'en' && (!j.templateSource || j.templateSource === 'builtin') ? templates.find((y) => y.id === j.templateId) : null;
+    return (x && x.name_en) || j.templateTitle || '';
+  }
   function renderJobs(jobs) {
     const box = $('#jobs');
     if (!jobs.length) {
@@ -451,7 +460,7 @@
     // giữ video đang phát, không vẽ lại job không đổi (chữ ký có ngôn ngữ: đổi VI/EN thì vẽ lại chữ)
     const prev = new Map([...box.querySelectorAll('.job')].map((el) => [el.id, el.dataset.sig]));
     const rows = jobs.map((j) => {
-      const sig = `${j.status}|${j.updatedAt}|${I.lang}`;
+      const sig = `${j.status}|${j.updatedAt}|${I.lang}|${templates.length}`;
       if (prev.get('job-' + j.id) === sig && j.status === 'done') return null;
       return { id: j.id, sig, html: jobHtml(j) };
     });
@@ -462,7 +471,7 @@
       else {
         const d = document.createElement('div'); d.innerHTML = h.html.trim(); const el = d.firstChild; el.dataset.sig = h.sig;
         // tên mẫu có thể là chữ của gói (L9): chỉ textContent
-        const tt = el.querySelector('.tt'); if (tt) tt.textContent = t('job.tpl', { id: j.templateId, name: j.templateTitle || '' }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
+        const tt = el.querySelector('.tt'); if (tt) tt.textContent = t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
         frag.push(el);
       }
     });
@@ -653,7 +662,7 @@
     paintRatio();
     paintGlang();
     if (rwView) rwView();
-    if (viewing) $('#vDesc').textContent = viewerDesc(viewing);
+    if (viewing) { $('#vTitle').textContent = `${viewing.id} · ${tplName(viewing)}`; $('#vDesc').textContent = viewerDesc(viewing); }
     note(''); // báo nhẹ tự ẩn: bỏ luôn cho khỏi lẫn ngôn ngữ
     loadJobs();
   });

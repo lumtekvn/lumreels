@@ -162,12 +162,14 @@ export function readGuidanceLang(ref, lang = 'vi') {
   }
   return { md: fs.readFileSync(t.file, 'utf8'), lang: 'vi' };
 }
-/** Gốc + gói: [{ref, id, name, blurb, category, genre, technique, difficulty, narration, source, packId?, restricted, hasGuidance, hasEn?}] (hasEn: có bản Anh guidance-en) */
+/** Gốc + gói: [{ref, id, name, blurb, category, genre, technique, difficulty, narration, source, packId?, restricted, hasGuidance, hasEn?, name_en?, blurb_en?, genre_en?}]
+ *  (hasEn: có bản Anh guidance-en; *_en: chữ cho giao diện tiếng Anh, chỉ mẫu gốc có — thiếu thì giao diện dùng bản Việt) */
 export function listTemplates() {
   const out = loadCatalog().map((t) => ({
     ref: t.id, id: t.id, name: t.name, blurb: t.blurb || '', category: t.category, genre: t.genre, technique: t.technique, difficulty: t.difficulty,
     narration: t.narration, source: 'builtin', restricted: isRestrictedSource('builtin'), hasGuidance: fs.existsSync(path.join(GUIDANCE_DIR, `${t.id}.md`)),
     hasEn: fs.existsSync(path.join(GUIDANCE_EN_DIR, `${t.id}.md`)),
+    ...(t.name_en ? { name_en: t.name_en } : {}), ...(t.blurb_en ? { blurb_en: t.blurb_en } : {}), ...(t.genre_en ? { genre_en: t.genre_en } : {}),
   }));
   for (const man of listPacks()) {
     for (const it of man.items || []) {
