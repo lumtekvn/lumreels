@@ -39,7 +39,7 @@ npm start        # opens http://127.0.0.1:4400
 1. On first launch a *System check* screen may open and ask for an AI key. Close it, it is not needed here. Switch the UI to English with **EN** at the top right.
 2. Open the **Publish** tab.
 3. Paste your **Zernio API key** (Dashboard > API keys on zernio.com, `sk_…` or a restricted `zrk_…` key with write access) and press **Save and check key**. The key is verified before it is saved and stays on this computer only (`~/.lumreels/credentials.json`). Connect your social accounts on zernio.com first, then press **Reload** next to *Post to*.
-4. Get a sample video: download `<SAMPLE_VIDEO_URL>` (vertical mp4), or use any `.mp4` / `.mov` you have, up to 1 GB.
+4. Get a sample video: download https://reels.lumtek.net/media/017.mp4 (vertical mp4), or use any `.mp4` / `.mov` you have, up to 1 GB.
 5. Press **Choose a video file on this computer** (shown when no video exists yet; later the button is called **Use a video file**) and pick the file. It uploads to the local app, is checked (extension, file signature, ffprobe) and appears in the video strip, already selected.
 6. Tick one or more accounts under **Post to**. For TikTok, pick who can watch (there is no default, as TikTok requires) and tick the consent box.
 7. Type a caption and hashtags, or press **Write with AI** if an AI provider is set up.
