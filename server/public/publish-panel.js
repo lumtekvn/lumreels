@@ -7,6 +7,7 @@
 // - Công tắc "Tự động đăng" (mặc định tắt): video dựng xong → AI viết chú thích → đăng lên tài khoản đã chọn; TikTok vào hộp nháp.
 // - Kết quả: mỗi nền tảng một dòng (đang đăng / đã đăng + link / lỗi + cách sửa + Đăng lại).
 // Mở từ thẻ video: nút [data-publish="job/<id>"] → #publish/job/<id> (chọn sẵn video đó).
+// "Dùng file video": chọn 1 file .mp4/.mov trên máy → POST /api/publish/upload → hiện trong dải video như video đã dựng (ref file/<id>).
 // API: /api/publish/* (publish/http.mjs). Chữ từ server chỉ vào DOM qua textContent.
 (() => {
   const I = window.I18N;
@@ -52,6 +53,23 @@
     'pub.v.none': 'Chưa có video dựng xong. Dựng 1 video ở tab Dựng từ mẫu rồi quay lại.',
     'pub.v.more': 'Xem thêm',
     'pub.v.pick': 'Chọn video: {name}',
+    'pub.f.btn': 'Dùng file video',
+    'pub.f.big': 'Chọn 1 file video trên máy',
+    'pub.f.hint': 'MP4 hoặc MOV, tối đa {gb} GB. Không cần AI.',
+    'pub.f.none': 'Chưa có video dựng xong. Dùng 1 file video có sẵn trên máy, hoặc dựng video ở tab Dựng từ mẫu.',
+    'pub.f.up': 'Đang tải lên {pct}%',
+    'pub.f.check': 'Đang kiểm file…',
+    'pub.f.done': 'Đã thêm {name}. Chọn tài khoản rồi bấm Đăng.',
+    'pub.f.again': 'File này đã có, đã chọn lại {name}.',
+    'pub.f.tag': 'File',
+    'pub.err.file_type': 'Chỉ nhận file video .mp4 hoặc .mov.',
+    'pub.err.file_big': 'File quá lớn (tối đa {gb} GB).',
+    'pub.err.file_empty': 'File rỗng.',
+    'pub.err.file_bad': 'File này không phải video đọc được (hỏng hoặc đổi đuôi).',
+    'pub.err.file_short': 'Tải lên bị ngắt giữa chừng. Chọn lại file.',
+    'pub.err.upload_busy': 'Đang nhận 1 file khác. Chờ xong rồi chọn tiếp.',
+    'pub.err.disk_full': 'Ổ đĩa không đủ chỗ trống để lưu video này.',
+    'pub.err.upload_error': 'Không lưu được file. Thử lại.',
     'pub.a.h': 'Đăng lên',
     'pub.a.none': 'Chưa kết nối tài khoản nào. Vào zernio.com kết nối TikTok, Instagram hoặc YouTube rồi bấm Tải lại.',
     'pub.a.reload': 'Tải lại',
@@ -194,6 +212,23 @@
     'pub.v.none': 'No finished video yet. Make one in From a template, then come back.',
     'pub.v.more': 'Show more',
     'pub.v.pick': 'Pick video: {name}',
+    'pub.f.btn': 'Use a video file',
+    'pub.f.big': 'Choose a video file on this computer',
+    'pub.f.hint': 'MP4 or MOV, up to {gb} GB. No AI needed.',
+    'pub.f.none': 'No finished video yet. Use a video file you already have, or make one in From a template.',
+    'pub.f.up': 'Uploading {pct}%',
+    'pub.f.check': 'Checking the file…',
+    'pub.f.done': 'Added {name}. Pick an account, then press Publish.',
+    'pub.f.again': 'This file was already added. Selected {name} again.',
+    'pub.f.tag': 'File',
+    'pub.err.file_type': 'Only .mp4 or .mov video files.',
+    'pub.err.file_big': 'File too large (max {gb} GB).',
+    'pub.err.file_empty': 'The file is empty.',
+    'pub.err.file_bad': 'This file is not a readable video (damaged or renamed).',
+    'pub.err.file_short': 'The upload stopped halfway. Choose the file again.',
+    'pub.err.upload_busy': 'Another file is uploading. Wait for it, then try again.',
+    'pub.err.disk_full': 'Not enough free disk space to save this video.',
+    'pub.err.upload_error': 'Could not save the file. Try again.',
     'pub.a.h': 'Post to',
     'pub.a.none': 'No connected accounts yet. Connect TikTok, Instagram or YouTube on zernio.com, then press Reload.',
     'pub.a.reload': 'Reload',
@@ -306,7 +341,7 @@
   const S = {
     state: null, videos: null, accounts: null, accErr: null, posts: [], ...blankForm(), limits: {}, busy: false, err: '', note: '', postErr: {},
     keyEdit: false, keyBusy: false, keyMsg: null, showAll: false, showAllPosts: false, loaded: false, timer: null, vidGrid: null,
-    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false,
+    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false, up: null, upMsg: null,
   };
 
   // ---- dựng DOM nhỏ gọn ----
@@ -373,7 +408,7 @@
   }
   /** #publish/job/<id> → chọn sẵn video đó. */
   function applyHashPick() {
-    const m = /^#publish\/((?:job|edit)\/[\w-]{1,80})$/.exec(location.hash);
+    const m = /^#publish\/((?:job|edit|file)\/[\w-]{1,80})$/.exec(location.hash);
     if (m && S.videos?.some((v) => v.ref === m[1])) { pickVideo(m[1]); history.replaceState(null, '', '#publish'); }
   }
   function pickVideo(ref) {
@@ -381,8 +416,9 @@
     const v = S.videos?.find((x) => x.ref === ref);
     if (v && S.captionFor !== ref) { S.caption = v.caption || v.title || ''; S.captionFor = ref; S.capEdited = false; }
     if (S.videos && S.videos.findIndex((x) => x.ref === ref) >= VID_SHOW) S.showAll = true;
-    // ô hashtag trống → AI tự điền (1 lần cho mỗi video; không ghi đè chú thích người dùng đã sửa)
-    if (!S.tags.trim() && S.state && !needKey()) writeAi(ref, { auto: true });
+    // ô hashtag trống → AI tự điền (1 lần cho mỗi video; không ghi đè chú thích người dùng đã sửa).
+    // File tự tải lên: không tự gọi AI (chỉ có tên file; người dùng tự viết hoặc bấm "Viết bằng AI").
+    if (!S.tags.trim() && S.state && !needKey() && v?.kind !== 'file') writeAi(ref, { auto: true });
   }
   /**
    * Tự hỏi lại trạng thái bài (chỉ khi tab đang mở): đang đăng → 5 giây/lần (trong 2 giờ đầu);
@@ -594,12 +630,78 @@
   function videoSec() {
     const box = el('div');
     if (!S.videos) { box.append(el('p', 'pb-note', t('pub.loading'))); return section(t('pub.v.h'), box); }
-    if (!S.videos.length) { box.append(el('p', 'pb-note', t('pub.v.none'))); return section(t('pub.v.h'), box); }
+    if (!S.videos.length) {
+      // máy chưa dựng video nào: lối chính là dùng 1 file có sẵn
+      const empty = el('div', 'pb-fempty');
+      empty.append(el('p', 'pb-fe-t', t('pub.f.none')), fileButton(true), upStatus() || micro(t('pub.f.hint', { gb: maxGb() })));
+      box.append(empty);
+      return section(t('pub.v.h'), box, 'pb-vsec');
+    }
     const key = [I.lang, S.showAll, ...S.videos.map((v) => v.ref)].join('|');
     if (S.vidGrid?.key !== key) S.vidGrid = { key, node: buildVideoGrid() };
     syncVideoSel(S.vidGrid.node);
     box.append(S.vidGrid.node);
-    return section(t('pub.v.h'), box, 'pb-vsec');
+    const st = upStatus();
+    if (st) box.append(st);
+    return section(t('pub.v.h'), box, 'pb-vsec', fileButton(false));
+  }
+
+  // ---- Dùng file video có sẵn (publish/uploads.mjs): tải lên server trên máy này, rồi đăng như video đã dựng ----
+  const maxGb = () => Math.round(((S.state?.maxFileBytes || 1024 ** 3) / 1024 ** 3) * 10) / 10;
+  function upLabel() { return S.up ? (S.up.pct >= 100 ? t('pub.f.check') : t('pub.f.up', { pct: S.up.pct })) : null; }
+  function fileButton(big) {
+    const wrap = el('span', 'pb-file');
+    const input = el('input', null, null, { type: 'file', accept: '.mp4,.mov,video/mp4,video/quicktime', hidden: true, 'data-f': 'fileIn', tabindex: '-1', 'aria-hidden': 'true' });
+    const b = el('button', big ? 'pb-pri pb-fbig' : 'pb-sec-btn', upLabel() || t(big ? 'pub.f.big' : 'pub.f.btn'),
+      { type: 'button', 'data-f': big ? 'fileBig' : 'fileBtn', disabled: !!S.up, 'aria-busy': S.up ? 'true' : null, title: t('pub.f.hint', { gb: maxGb() }) });
+    b.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) sendFile(f); });
+    wrap.append(b, input);
+    return wrap;
+  }
+  function upStatus() {
+    if (!S.upMsg) return null;
+    // dịch lúc vẽ (đổi VI/EN vẫn đúng ngôn ngữ)
+    const m = S.upMsg;
+    const text = m.k ? t(m.k, { gb: maxGb(), ...(m.v || {}) }) : I.srv(m.raw || t('pub.err.upload_error'));
+    return el('p', 'pb-micro pb-upmsg' + (m.bad ? ' pb-bad' : ''), text, { role: m.bad ? 'alert' : 'status' });
+  }
+  /** Cập nhật chữ trên nút trong lúc tải (không vẽ lại cả màn). */
+  function syncUpBtn() {
+    for (const b of root.querySelectorAll('[data-f="fileBtn"], [data-f="fileBig"]')) b.textContent = upLabel() || t(b.dataset.f === 'fileBig' ? 'pub.f.big' : 'pub.f.btn');
+  }
+  /** Lỗi tải lên → { k | raw, bad } (S.upMsg). */
+  function upErr(code, message) {
+    return code && hasKey('pub.err.' + code) ? { k: 'pub.err.' + code, bad: true } : { raw: message, bad: true };
+  }
+  function sendFile(f) {
+    if (S.up) return;
+    S.upMsg = null;
+    if (!/\.(mp4|mov)$/i.test(f.name)) { S.upMsg = upErr('file_type'); render(); return; }
+    if (f.size > (S.state?.maxFileBytes || 1024 ** 3)) { S.upMsg = upErr('file_big'); render(); return; }
+    if (!f.size) { S.upMsg = upErr('file_empty'); render(); return; }
+    S.up = { pct: 0 };
+    render();
+    // XHR (không phải fetch) để có % tải lên
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/publish/upload');
+    x.setRequestHeader('X-File-Name', encodeURIComponent(f.name));
+    x.setRequestHeader('Content-Type', f.type || 'application/octet-stream');
+    x.upload.onprogress = (e) => { if (e.lengthComputable && S.up) { S.up.pct = Math.min(100, Math.floor((e.loaded / e.total) * 100)); syncUpBtn(); } };
+    const done = async (ok, j) => {
+      S.up = null;
+      if (!ok) { S.upMsg = upErr(j?.code, j?.error); render(); return; }
+      const v = j.video;
+      try { S.videos = (await api('GET', '/api/publish/videos')).videos; } catch { if (!S.videos?.some((x) => x.ref === v.ref)) S.videos = [v, ...(S.videos || [])]; }
+      S.vidGrid = null;
+      S.upMsg = { k: j.again ? 'pub.f.again' : 'pub.f.done', v: { name: v.title }, bad: false };
+      pickVideo(v.ref);
+      render();
+    };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* bỏ qua */ } done(x.status >= 200 && x.status < 300 && !!j.video, j); };
+    x.onerror = () => done(false, { code: 'file_short' });
+    x.onabort = () => done(false, { code: 'file_short' });
+    x.send(f);
   }
   function buildVideoGrid() {
     const grid = el('div', 'pb-vids', null, { role: 'radiogroup', 'aria-label': t('pub.v.m') });
@@ -617,6 +719,7 @@
         media.append(vid);
       }
       media.append(el('span', 'pb-tick', '✓', { 'aria-hidden': 'true', hidden: true }));
+      if (v.kind === 'file') media.append(el('span', 'pb-ftag', t('pub.f.tag'), { 'aria-hidden': 'true' }));
       b.title = `${v.title}\n${v.durationS ? Math.round(v.durationS) + 's · ' : ''}${fmtTime(v.createdAt)}`;
       b.append(media, el('b', 'pb-vt', v.title));
       b.addEventListener('click', () => onPickVideo(v.ref));
@@ -871,6 +974,7 @@
       S.posts.unshift(rec);
       // gửi xong: xoá form để bấm lại không đăng trùng; dải video giữ nguyên (chỉ bỏ chọn)
       Object.assign(S, blankForm());
+      S.upMsg = null; // dòng "Đã thêm file…" hết tác dụng sau khi đăng
       S.note = rec.again ? 'pub.go.again' : 'pub.go.done';
     } catch (e) { S.err = errText(e); }
     S.busy = false; render(); poll();

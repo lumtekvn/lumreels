@@ -5,8 +5,11 @@
 //   DELETE /api/publish/key              xoá khoá đã lưu trong app
 //   GET    /api/publish/accounts         tài khoản mạng xã hội đã kết nối trên Zernio
 //   GET    /api/publish/accounts/:id/limits  TikTok: chế độ hiển thị được chọn + bình luận/duet/stitch creator cho bật
-//   GET    /api/publish/videos           video đã dựng xong (job + edit)
-//   POST   /api/publish   { video: "job/<id>"|"edit/<id>", accountIds[], caption, hashtags, title?, scheduledFor?, tiktokConsent,
+//   GET    /api/publish/videos           video đã dựng xong (job + edit) + file tự tải lên
+//   POST   /api/publish/upload           thân = byte của 1 file .mp4/.mov (≤ 1 GB), header X-File-Name (encodeURIComponent tên gốc)
+//                                        → 201 { video, again } (again: cùng nội dung đã có, trả lại video cũ). publish/uploads.mjs
+//   GET    /api/publish/uploads/:id/video.mp4|mov   phát video đã tải lên (Range)
+//   POST   /api/publish   { video: "job/<id>"|"edit/<id>"|"file/<id>", accountIds[], caption, hashtags, title?, scheduledFor?, tiktokConsent,
 //                           tiktok: { <accountId>: { privacyLevel, allowComment, allowDuet, allowStitch } }, aiLabel }
 //   GET    /api/publish/posts            lịch sử đăng trên máy này
 //   GET    /api/publish/posts/:id        hỏi lại trạng thái từng nền tảng
@@ -21,6 +24,7 @@ import { ZernioError, verifyKey, listAccounts, keyInfo, zernioBase, getPublishin
 import { listVideos, publishVideo, listPosts, refreshPost, retry } from './publish.mjs';
 import { writeCaption } from './caption-ai.mjs';
 import { readAuto, saveAuto, autoPost } from './auto.mjs';
+import { saveUpload, uploadView, uploadsDir, MAX_FILE_BYTES } from './uploads.mjs';
 
 let lastCheck = null; // { hint, result }
 let lastKeyOp = 0;
@@ -48,13 +52,36 @@ const errStatus = (e) => {
   return 400;
 };
 
+/** Trả lỗi rồi đóng kết nối (không đọc nốt thân upload còn lại). */
+function sendClose(req, res, send, code, body) {
+  if (res.headersSent) return;
+  if (!req.complete) { res.setHeader('Connection', 'close'); res.on('finish', () => req.destroy()); }
+  send(res, code, body);
+}
+/** POST /api/publish/upload: thân là byte file (không multipart). */
+async function handleUpload(req, res, send) {
+  const len = Number(req.headers['content-length']);
+  let name = '';
+  try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')).slice(0, 300); } catch { name = ''; }
+  if (!Number.isFinite(len) || len <= 0) { sendClose(req, res, send, 411, { error: 'Cần Content-Length (trình duyệt tự gửi).', code: 'file_empty' }); return; }
+  try {
+    const r = await saveUpload(req, { name, size: len });
+    console.log(`[publish] nhận file ${r.upload.id} (${(r.upload.size / 1048576).toFixed(1)} MB${r.again ? ', đã có, dùng lại' : ''})`);
+    send(res, r.again ? 200 : 201, { video: uploadView(r.upload), again: r.again });
+  } catch (e) {
+    const status = Number.isInteger(e?.status) ? e.status : 500;
+    if (status === 500) console.error('[publish] nhận file lỗi:', e?.message);
+    sendClose(req, res, send, status, { error: status === 500 ? 'Không lưu được file.' : e.message, code: e?.code && status !== 500 ? e.code : 'upload_error' });
+  }
+}
+
 function state() {
   const key = keyInfo();
   const base = zernioBase();
   return {
     key, check: lastCheck && lastCheck.hint === key.hint ? lastCheck.result : null,
     refUrl: ZERNIO_REF_URL, keysUrl: ZERNIO_KEYS_URL, dashUrl: ZERNIO_DASH_URL,
-    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX, auto: readAuto(),
+    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX, auto: readAuto(), maxFileBytes: MAX_FILE_BYTES,
   };
 }
 /** { <accountId>: { privacyLevel, allowComment, allowDuet, allowStitch } } từ trình duyệt: chỉ giữ đúng dạng. */
@@ -72,10 +99,20 @@ function tiktokInput(t) {
 }
 
 /** Router. Trả true nếu đã xử lý. */
-export async function handlePublishRoute(req, res, p, { send, readBody, originOk }) {
+export async function handlePublishRoute(req, res, p, { send, readBody, originOk, serveFile }) {
   if (p !== '/api/publish' && !p.startsWith('/api/publish/')) return false;
-  if (originOk && !sameApp(req, originOk)) { send(res, 403, { error: 'origin không hợp lệ' }); return true; }
+  if (originOk && !sameApp(req, originOk)) { sendClose(req, res, send, 403, { error: 'origin không hợp lệ' }); return true; }
   try {
+    if (p === '/api/publish/upload') {
+      if (req.method !== 'POST') { send(res, 405, { error: 'method' }); return true; }
+      await handleUpload(req, res, send);
+      return true;
+    }
+    const up = /^\/api\/publish\/uploads\/(up-[\w-]{1,70})\/(video\.(?:mp4|mov))$/.exec(p);
+    if (up && (req.method === 'GET' || req.method === 'HEAD')) {
+      if (serveFile) serveFile(req, res, uploadsDir(), `${up[1]}/${up[2]}`); else send(res, 404, { error: 'không thấy file' });
+      return true;
+    }
     if (p === '/api/publish/state' && req.method === 'GET') { send(res, 200, state()); return true; }
     if (p === '/api/publish/key' || p === '/api/publish/key/test') {
       if (!['POST', 'DELETE'].includes(req.method) || (p.endsWith('/test') && req.method !== 'POST')) { send(res, 405, { error: 'method' }); return true; }

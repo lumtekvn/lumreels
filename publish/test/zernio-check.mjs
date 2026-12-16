@@ -6,11 +6,13 @@
 //   - chống đăng trùng: Idempotency-Key cố định theo nội dung, ghi trước khi gửi; 409 duplicate_content; khoá zrk_; kiểm khoá trước khi lưu
 //   - REST /api/publish/* (router thật, server http tối giản): chặn origin lạ, không response nào chứa khoá
 //   - AI viết chú thích + hashtag (AI giả), TikTok hộp nháp (draft), Tự động đăng sau khi render xong (bật/tắt, chống trùng, lỗi, giờ cố định)
+//   - "Dùng file video": tải .mp4/.mov lên (đuôi, magic bytes, ffprobe, ../, trùng nội dung), đăng qua Zernio giả, CLI/MCP --file
 //   node publish/test/zernio-check.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
 
 let fail = 0; let pass = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('PASS', name); } else { fail++; console.log('FAIL', name, extra); } };
@@ -329,7 +331,9 @@ const readBody = (req) => new Promise((resolve, reject) => { const c = []; req.o
 const app = http.createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
   const originOk = (r) => !r.headers.origin || r.headers.origin === 'http://127.0.0.1:4400';
-  if (!(await handlePublishRoute(req, res, p, { send, readBody, originOk }))) send(res, 404, { error: 'x' });
+  // serveFile tối giản (server thật: server/server.mjs, có Range)
+  const serveFile = (rq, rs, base, rel) => { const f = path.resolve(base, rel); if (!f.startsWith(path.resolve(base) + path.sep) || !fs.existsSync(f)) return send(rs, 404, { error: 'x' }); rs.writeHead(200, { 'content-type': 'video/mp4' }); fs.createReadStream(f).pipe(rs); };
+  if (!(await handlePublishRoute(req, res, p, { send, readBody, originOk, serveFile }))) send(res, 404, { error: 'x' });
 });
 await new Promise((r) => app.listen(0, '127.0.0.1', r));
 const A = `http://127.0.0.1:${app.address().port}`;
@@ -389,6 +393,95 @@ r = await call('GET', '/api/publish/state');
 ok(r.j.auto && r.j.auto.enabled === false && r.j.auto.when === 'at', 'AUTO: /api/publish/state kèm cài đặt tự động');
 r = await call('GET', '/api/publish/posts');
 ok(r.j.posts.some((x) => x.source === 'auto' && x.tiktokDraft), 'AUTO: GET /api/publish/posts có bài tự đăng');
+// ---- 7b. "Dùng file video": tải file .mp4/.mov lên rồi đăng như video đã dựng (publish/uploads.mjs) ----
+const U = await import('../uploads.mjs');
+const CAP = await import('../caption-ai.mjs');
+const { spawnSync } = await import('node:child_process');
+const { Readable } = await import('node:stream');
+const fx = path.join(tmp, 'fx'); fs.mkdirSync(fx);
+const mkVid = (name) => {
+  const f = path.join(fx, name);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x076B87:s=180x320:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', f], { windowsHide: true });
+  return r.status === 0 && fs.existsSync(f) ? f : null;
+};
+const tinyMp4 = mkVid('tiny.mp4');
+const tinyMov = mkVid('tiny.mov');
+const hasProbe = spawnSync('ffprobe', ['-version'], { windowsHide: true }).status === 0;
+ok(!!tinyMp4 && !!tinyMov, 'FILE: ffmpeg tạo được video mẫu .mp4/.mov (máy kiểm cần ffmpeg)');
+// hàm thuần
+const box = (type) => { const b = Buffer.alloc(16); b.writeUInt32BE(24, 0); b.write(type, 4, 'latin1'); return b; };
+ok(U.sniffVideo(box('ftyp'), '.mp4') && U.sniffVideo(box('moov'), '.mov') && !U.sniffVideo(box('moov'), '.mp4') && !U.sniffVideo(Buffer.from('MZ\x90\x00 this is an exe file'), '.mp4') && !U.sniffVideo(Buffer.from('<html>'), '.mp4'),
+  'FILE: magic bytes: ftyp nhận, .mov cũ (moov) chỉ nhận với đuôi .mov, exe/html bị chặn');
+const thrown = (fn) => { try { fn(); return null; } catch (e) { return e.code; } };
+ok(thrown(() => U.extOf('a.exe')) === 'file_type' && thrown(() => U.extOf('a.mp4.txt')) === 'file_type' && U.extOf('A.MOV') === '.mov', 'FILE: chỉ nhận đuôi .mp4/.mov');
+ok(U.displayName('..\\..\\Windows\\evil<script>.mp4') === 'evil script' && U.displayName('../../etc/passwd.mp4') === 'passwd' && U.displayName('') === 'video', 'FILE: tên hiển thị bỏ thư mục / ký tự lạ', U.displayName('..\\..\\Windows\\evil<script>.mp4'));
+ok(P.parseRef('file/up-1').kind === 'file' && P.parseRef('file/../x') === null, 'FILE: parseRef nhận file/<id>, chặn ../');
+let fe = null;
+try { await U.saveUpload(Readable.from([]), { name: 'big.mp4', size: U.MAX_FILE_BYTES + 1 }); } catch (e) { fe = e; }
+ok(fe?.code === 'file_big' && fe.status === 413, 'FILE: quá 1 GB → file_big 413 (chưa ghi gì)');
+// REST
+const up = async (name, buf, headers = {}) => {
+  const r2 = await fetch(A + '/api/publish/upload', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name), ...headers }, body: buf });
+  const t = await r2.text(); all.push(t); let j = {}; try { j = JSON.parse(t); } catch { /* */ } return { status: r2.status, j };
+};
+const leftovers = () => { try { return fs.readdirSync(U.uploadsDir()).filter((n) => n.startsWith('.part')); } catch { return []; } };
+const mp4Buf = tinyMp4 ? fs.readFileSync(tinyMp4) : Buffer.alloc(0);
+r = await up('x.mp4', mp4Buf, { origin: 'https://evil.example' });
+ok(r.status === 403 && !fs.existsSync(U.uploadsDir()), 'FILE: upload từ trang lạ → 403, không ghi gì');
+r = await up('virus.exe', Buffer.from('MZ\x90\x00'));
+ok(r.status === 415 && r.j.code === 'file_type', 'FILE: upload .exe → 415 file_type', JSON.stringify(r.j));
+r = await up('ghi-chu.mp4', Buffer.from('day khong phai video, chi la chu doi duoi'.repeat(20)));
+ok(r.status === 422 && r.j.code === 'file_bad' && !leftovers().length, 'FILE: file chữ đổi đuôi .mp4 → 422 file_bad, không để file tạm', JSON.stringify(r.j));
+if (hasProbe) {
+  const fake = Buffer.concat([box('ftyp'), crypto.randomBytes(4000)]);
+  r = await up('fake.mp4', fake);
+  ok(r.status === 422 && r.j.code === 'file_bad', 'FILE: đầu ftyp nhưng không phải video (ffprobe) → 422 file_bad', JSON.stringify(r.j));
+}
+r = await up('../../..\\Users\\x\\Clip mẫu.mp4', mp4Buf);
+const upv = r.j.video;
+ok(r.status === 201 && upv?.ref?.startsWith('file/up-') && upv.kind === 'file' && upv.title === 'Clip mẫu' && r.j.again === false, 'FILE: upload .mp4 → 201, ref file/<id>, tên an toàn', JSON.stringify(r.j));
+const upId = upv?.id;
+const stored = upId ? fs.readdirSync(path.join(U.uploadsDir(), upId)).sort() : [];
+ok(JSON.stringify(stored) === '["meta.json","video.mp4"]' && fs.readFileSync(path.join(U.uploadsDir(), upId, 'video.mp4')).equals(mp4Buf) && !fs.readdirSync(tmp).some((n) => /Clip|Users/.test(n)),
+  'FILE: lưu đúng <LUMREELS_HOME>/publish-uploads/<id>/video.mp4, không đi theo đường dẫn trong tên', JSON.stringify(stored));
+const meta = U.readUpload(upId);
+ok(!hasProbe || (meta?.durationS > 0 && meta.width === 180 && meta.aspect === '9:16'), 'FILE: ffprobe đọc độ dài + khung (9:16)', JSON.stringify(meta));
+r = await up('ban-sao.mp4', mp4Buf);
+ok(r.status === 200 && r.j.again === true && r.j.video.ref === upv.ref && U.listUploads().length === 1, 'FILE: cùng nội dung tải lần 2 → trả lại video cũ, không nhân bản');
+r = await call('GET', '/api/publish/videos');
+ok(r.j.videos.some((x) => x.ref === upv.ref && x.mp4 === `/api/publish/uploads/${upId}/video.mp4`), 'FILE: video tải lên có trong /api/publish/videos');
+const g = await fetch(A + `/api/publish/uploads/${upId}/video.mp4`);
+ok(g.status === 200 && Buffer.from(await g.arrayBuffer()).equals(mp4Buf), 'FILE: GET /api/publish/uploads/<id>/video.mp4 phát được');
+const g2 = await fetch(A + '/api/publish/uploads/up-x%2F..%2F..%2Fhome/video.mp4');
+const g3 = await fetch(A + `/api/publish/uploads/${upId}/meta.json`);
+ok(g2.status === 404 && g3.status === 404, 'FILE: chặn ../ và file khác video trong kho', `${g2.status} ${g3.status}`);
+const brief = await CAP.videoBrief(upv.ref);
+ok(brief.title === 'Clip mẫu' && brief.lang === 'vi' && brief.ref === upv.ref, 'FILE: AI viết chú thích dùng tên file', JSON.stringify(brief));
+// đăng qua máy chủ giả
+await new Promise((x) => setTimeout(x, 50));
+r = await call('POST', '/api/publish', { video: upv.ref, accountIds: ['acc_yt_1'], caption: 'Thử đăng file có sẵn', hashtags: 'lumreels' });
+const upLast = [...mock.state.uploads.values()].at(-1);
+ok(r.status === 201 && r.j.postId && r.j.ref === upv.ref && r.j.legs.length === 1 && upLast.contentType === 'video/mp4' && upLast.bytes === mp4Buf.length, 'FILE: đăng video tải lên qua Zernio giả → 201', JSON.stringify(r.j).slice(0, 300));
+r = await call('GET', '/api/publish/posts/' + r.j.postId);
+ok(r.status === 200 && r.j.legs[0].platform === 'youtube', 'FILE: hỏi lại trạng thái bài');
+// .mov
+if (tinyMov) {
+  r = await up('Quay tay.MOV', fs.readFileSync(tinyMov));
+  ok(r.status === 201 && r.j.video.mp4.endsWith('/video.mov'), 'FILE: upload .mov → 201', JSON.stringify(r.j));
+  r = await call('POST', '/api/publish', { video: r.j.video.ref, accountIds: ['acc_ig_1'], caption: 'mov' });
+  ok(r.status === 201 && [...mock.state.uploads.values()].at(-1).contentType === 'video/quicktime', 'FILE: .mov gửi Zernio với video/quicktime', JSON.stringify(r.j).slice(0, 200));
+}
+// CLI / MCP: input.file = đường dẫn trên máy (không chép vào kho)
+const before = U.listUploads().length;
+const rf = await P.publishVideo({ file: tinyMp4, accountIds: ['acc_yt_1'], caption: 'từ CLI', source: 'cli' });
+ok(rf.postId && rf.ref === null && rf.title === 'tiny' && U.listUploads().length === before, 'FILE: publishVideo({ file }) (CLI/MCP) đăng thẳng file trên máy', JSON.stringify(rf).slice(0, 200));
+const rf2 = await P.publishVideo({ file: tinyMp4, accountIds: ['acc_yt_1'], caption: 'từ CLI', source: 'cli' });
+ok(rf2.again === true && rf2.postId === rf.postId, 'FILE: chạy lại y hệt lệnh CLI → không đăng lần 2');
+const txt = path.join(fx, 'secret.mp4'); fs.writeFileSync(txt, 'id_rsa giả: không được gửi đi');
+const codeOf = async (input) => { try { await P.publishVideo({ accountIds: ['acc_yt_1'], ...input }); return 'ok'; } catch (e) { return e.code; } };
+ok(await codeOf({ file: txt }) === 'file_bad' && await codeOf({ file: path.join(fx, 'khong-co.mp4') }) === 'file_missing' && await codeOf({ file: path.join(tmp, 'home', 'credentials.json') }) === 'file_type',
+  'FILE: CLI/MCP chỉ gửi được video thật (chặn file chữ đổi đuôi, file không có, file không phải video)');
+
 await new Promise((x) => setTimeout(x, 1100));
 r = await call('DELETE', '/api/publish/key');
 ok(r.status === 200 && r.j.removed === true && r.j.key.present === false, 'DELETE key → xoá');

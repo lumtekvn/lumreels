@@ -12,7 +12,7 @@
     'lang.en': 'Tiếng Anh (EN)',
 
     'update.hide': 'Ẩn thông báo',
-    'update.text': (v) => `Có ${v.n} cập nhật mới cho LumReels${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Tắt app rồi chạy lại `,
+    'update.text': (v) => `Có ${v.n} cập nhật mới cho LumReels${v.branch ? ` (nhánh ${v.branch})` : ''}${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Tắt app rồi chạy lại `,
     'update.after': ' để cập nhật.',
 
     'tabs.aria': 'Chế độ',
@@ -1148,7 +1148,7 @@
     'lang.en': 'English (EN)',
 
     'update.hide': 'Dismiss',
-    'update.text': (v) => `${v.n} new update${S(v.n)} for LumReels${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Quit the app and run `,
+    'update.text': (v) => `${v.n} new update${S(v.n)} for LumReels${v.branch ? ` (branch ${v.branch})` : ''}${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Quit the app and run `,
     'update.after': ' to update.',
 
     'tabs.aria': 'Mode',

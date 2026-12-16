@@ -16,7 +16,7 @@
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
 //   node cli.mjs voices [--json]   ·   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"]   ·   voice-rename <id> "Tên"   ·   voice-rm <id>
-//   node cli.mjs publish <jobId|edit/<id>> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent --privacy <mức>] [--wait] [--json]
+//   node cli.mjs publish <jobId|edit/<id>|file/<id>> | --file <video.mp4|.mov> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent --privacy <mức>] [--wait] [--json]
 //   node cli.mjs publish-accounts [--json]  ·  publish-status <postId> [--json]  ·  publish-retry <postId>   (đăng qua Zernio, publish/)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -109,10 +109,11 @@ function usage() {
   drafts [--json]      danh sách nháp  ·  draft-show <id> [--json] [--text]  (in guidance nháp với --text)
   draft-save <id> --slug <ten-ma> --name "Tên"   lưu thành mẫu "Của tôi": make --template local.mine/<ten-ma>
   draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)
-  publish <jobId | edit/<editId>> --platforms tiktok,instagram,youtube | --accounts <id,id…>
+  publish <jobId | edit/<editId> | file/<id>> | --file <đường dẫn .mp4/.mov>   --platforms tiktok,instagram,youtube | --accounts <id,id…>
           [--caption "…" | --caption-file f] [--hashtags "tien, meo"] [--title "…"] [--at 2026-12-20T19:00]
           [--consent --privacy PUBLIC_TO_EVERYONE|MUTUAL_FOLLOW_FRIENDS|FOLLOWER_OF_CREATOR|SELF_ONLY [--comments] [--duet] [--stitch]] [--ai-label] [--wait] [--json]
                        đăng video đã dựng lên mạng xã hội qua Zernio (khoá: nhập trong app, tab Đăng, hoặc biến ZERNIO_API_KEY).
+                       --file: đăng 1 file video có sẵn trên máy (.mp4/.mov ≤ 1 GB, không cần dựng, không cần AI).
                        --platforms: mọi tài khoản đã kết nối của nền tảng đó · --accounts: đúng id (xem publish-accounts).
                        Không có --caption: lấy từ kịch bản của video. --at: hẹn giờ (giờ máy, hoặc ISO có múi giờ); không có = đăng ngay.
                        TikTok BẮT BUỘC: --consent (bạn đã xem lại video và đồng ý đăng) + --privacy (ai được xem; không có mặc định,
@@ -327,7 +328,8 @@ async function publishCmd() {
     }
     if (cmd === 'publish-status') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.refreshPost(pos[0])); return; }
     if (cmd === 'publish-retry') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.retry(pos[0])); return; }
-    if (!pos[0] || (!str('accounts') && !str('platforms'))) { usage(); process.exit(2); }
+    const file = str('file');
+    if ((!pos[0] && !file) || (pos[0] && file) || (!str('accounts') && !str('platforms'))) { usage(); process.exit(2); }
     let accountIds = (str('accounts') || '').split(',').map((x) => x.trim()).filter(Boolean);
     if (str('platforms')) {
       const want = str('platforms').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -342,7 +344,7 @@ async function publishCmd() {
     if (at && !/(Z|[+-]\d{2}:\d{2})$/.test(at)) { const ms = Date.parse(at); at = Number.isFinite(ms) ? new Date(ms).toISOString() : at; }
     const caption = str('caption-file') ? fs.readFileSync(str('caption-file'), 'utf8') : str('caption');
     let r = await P.publishVideo({
-      video: pos[0], accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
+      ...(file ? { file } : { video: pos[0] }), accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
       tiktokConsent: !!opt.consent, tiktokPrivacy: str('privacy'), tiktokAllowComment: !!opt.comments, tiktokAllowDuet: !!opt.duet, tiktokAllowStitch: !!opt.stitch,
       aiLabel: !!opt['ai-label'], source: 'cli',
     }, { log: opt.json ? () => {} : console.log });

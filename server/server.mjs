@@ -284,7 +284,7 @@ const server = http.createServer(async (req, res) => {
     // ---- Tạo mẫu từ video (packs/drafts-http.mjs): job dựng thử đi qua hàng đợi chung ----
     if (await handleDraftRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS, runTest: draftTestRunner })) return;
     // ---- Đăng video qua Zernio (publish/http.mjs) ----
-    if (await handlePublishRoute(req, res, p, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
+    if (await handlePublishRoute(req, res, p, { send, readBody, serveFile, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- Kiểm tra máy + khoá Anthropic (server/doctor.mjs) ----
     if (await handleDoctorRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- API ----

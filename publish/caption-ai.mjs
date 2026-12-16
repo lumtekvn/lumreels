@@ -1,6 +1,6 @@
 // AI viết chú thích + hashtag cho 1 video đã dựng (tab Đăng, chế độ Tự động đăng).
 // Dùng đúng AI lumreels đang cấu hình (generator/rewrite.mjs aiText: nhà cung cấp trong "Kiểm tra máy" → Claude Code). Không thêm SDK.
-//   Đầu vào: chữ gốc của job (nội dung người dùng nhập) + tên mẫu/kiểu; video cắt từ clip dài: tên file + kiểu.
+//   Đầu vào: chữ gốc của job (nội dung người dùng nhập) + tên mẫu/kiểu; video cắt từ clip dài: tên file + kiểu; file tự tải lên: tên file.
 //   Đầu ra: { caption, tags[3..6], lang, engine }: chú thích ngắn hợp mạng xã hội, CÙNG ngôn ngữ với nội dung.
 // LUMREELS_CAPTION_MOCK=1: không gọi AI, trả câu mẫu (chế độ demo + kiểm thử giao diện).
 import { parseRef } from './publish.mjs';
@@ -24,6 +24,13 @@ export async function videoBrief(ref) {
     if (!j) throw new ZernioError('no_video');
     const text = String(j.content || '').trim();
     return { ref: `job/${r.id}`, text, title: '', style: j.templateTitle || j.templateId || '', lang: langOf(text) };
+  }
+  if (r.kind === 'file') {
+    // video người dùng tự tải lên: chỉ có tên file
+    const { readUpload } = await import('./uploads.mjs');
+    const u = readUpload(r.id);
+    if (!u) throw new ZernioError('no_video');
+    return { ref: `file/${r.id}`, text: '', title: u.name, style: '', lang: langOf(u.name) };
   }
   const E = await import('../edit/jobs.mjs');
   const e = E.readEditJob(r.id);

@@ -569,13 +569,14 @@ server.registerTool('publish_video', {
   description: [
     'Đăng 1 video ĐÃ DỰNG XONG lên TikTok / Instagram Reels / YouTube Shorts / … qua Zernio: tải file lên, tạo bài, đăng ngay hoặc hẹn giờ.',
     'Đây là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo rõ đăng video nào, lên đâu, chú thích gì.',
-    'video: "job/<jobId>" (dựng từ mẫu) hoặc "edit/<editId>". Chọn đích bằng accountIds (xem list_publish_accounts) hoặc platforms (mọi tài khoản dùng được của nền tảng đó).',
+    'video: "job/<jobId>" (dựng từ mẫu), "edit/<editId>" hoặc "file/<id>" (file đã tải lên ở tab Đăng); HOẶC file: đường dẫn TUYỆT ĐỐI tới 1 file .mp4/.mov có sẵn trên máy (≤ 1 GB, kiểm là video thật). Đưa đúng 1 trong 2. Chọn đích bằng accountIds (xem list_publish_accounts) hoặc platforms (mọi tài khoản dùng được của nền tảng đó).',
     'caption bỏ trống: lấy từ kịch bản của video. TikTok bắt buộc tiktokConsent=true (người dùng đã xem lại video và đồng ý đăng)',
     'VÀ tiktokPrivacy do NGƯỜI DÙNG chọn (không tự chọn hộ; mức được phép: list_publish_accounts). Bình luận/duet/stitch mặc định tắt, chỉ bật khi người dùng muốn.',
     'Trả postId + trạng thái từng nền tảng; gọi get_publish_status để xem link bài / lỗi + cách sửa. Giới hạn: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).',
   ].join(' '),
   inputSchema: {
-    video: z.string().regex(/^(?:(?:job|edit)[/:])?[\w-]{1,80}$/),
+    video: z.string().regex(/^(?:(?:job|edit|file)[/:])?[\w-]{1,80}$/).optional(),
+    file: z.string().min(1).max(1000).optional().describe('đường dẫn tuyệt đối tới file .mp4/.mov trên máy (thay cho video)'),
     accountIds: z.array(z.string().regex(/^[\w-]{1,80}$/)).max(20).optional(),
     platforms: z.array(z.enum(['tiktok', 'instagram', 'youtube', 'facebook', 'threads', 'twitter', 'linkedin', 'pinterest', 'bluesky', 'snapchat'])).max(10).optional(),
     caption: z.string().max(2200).optional(),
@@ -592,6 +593,8 @@ server.registerTool('publish_video', {
 }, async (a) => {
   try {
     const { Z, P } = await loadPublish();
+    if (!a.video === !a.file) return fail('Đưa đúng 1 trong 2: video (job/<id>, edit/<id>, file/<id>) hoặc file (đường dẫn tuyệt đối tới .mp4/.mov).');
+    if (a.file && !path.isAbsolute(a.file)) return fail('file phải là đường dẫn tuyệt đối (vd. C:\\Videos\\clip.mp4 hoặc /Users/me/clip.mp4).');
     let ids = a.accountIds || [];
     if (a.platforms?.length) {
       const list = await Z.listAccounts();
@@ -600,7 +603,7 @@ server.registerTool('publish_video', {
       if (missing.length) return fail(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio. Người dùng cần kết nối trên zernio.com (gọi list_publish_accounts để xem).`);
       ids = [...new Set([...ids, ...got.map((x) => x.id)])];
     }
-    const r = await P.publishVideo({ video: a.video, accountIds: ids, caption: a.caption, hashtags: a.hashtags, title: a.title, scheduledFor: a.scheduledFor, tiktokConsent: a.tiktokConsent === true,
+    const r = await P.publishVideo({ ...(a.file ? { file: a.file } : { video: a.video }), accountIds: ids, caption: a.caption, hashtags: a.hashtags, title: a.title, scheduledFor: a.scheduledFor, tiktokConsent: a.tiktokConsent === true,
       tiktokPrivacy: a.tiktokPrivacy, tiktokAllowComment: a.tiktokAllowComment === true, tiktokAllowDuet: a.tiktokAllowDuet === true, tiktokAllowStitch: a.tiktokAllowStitch === true,
       aiLabel: a.aiLabel === true, source: 'mcp' });
     return { content: [json({ ...r, next: r.scheduledFor ? 'Đã hẹn giờ. Gọi get_publish_status sau giờ hẹn.' : 'Đang đăng. Gọi get_publish_status sau ~30 giây để lấy link / lỗi.' })] };

@@ -135,7 +135,9 @@
     const tx = box.querySelector('.ub-text');
     tx.textContent = '';
     // u.changes[0] là tiêu đề commit (dữ liệu git), giữ nguyên
-    tx.append(t('update.text', { n: u.behind, first: u.changes && u.changes[0] ? u.changes[0] : '' }));
+    // cài từ nhánh thử (không phải main): ghi rõ tên nhánh để người dùng biết cập nhật vẫn ở nhánh đó
+    const branch = u.branch && !['main', 'master'].includes(u.branch) ? u.branch : '';
+    tx.append(t('update.text', { n: u.behind, branch, first: u.changes && u.changes[0] ? u.changes[0] : '' }));
     const c = document.createElement('code'); c.textContent = 'npm start';
     tx.append(c, t('update.after'));
   }

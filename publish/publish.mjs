@@ -1,12 +1,15 @@
 // Đăng video đã dựng lên mạng xã hội qua Zernio (publish/zernio.mjs). Dùng chung cho REST (publish/http.mjs), CLI và MCP.
 //   listVideos()          video đã dựng xong: job dựng từ mẫu (jobs/<id>/out.mp4) + edit (edits/<id>/out*.mp4)
+//                         + file người dùng tự tải lên (publish/uploads.mjs: ~/.lumreels/publish-uploads/<id>)
 //   publishVideo(input)   kiểm → tải file lên → tạo bài → lưu lịch sử (~/.lumreels/publish-history.json)
 //   refreshPost(id)       hỏi lại trạng thái từng nền tảng · retry(id): đăng lại các nền tảng lỗi
-// Video được chỉ bằng ref: "job/<id>" hoặc "edit/<id>" (id chữ/số/gạch). Không nhận đường dẫn file tuỳ ý.
+// Video được chỉ bằng ref: "job/<id>", "edit/<id>" hoặc "file/<id>" (id chữ/số/gạch). Đường dẫn file trên máy chỉ qua input.file
+// (CLI --file, MCP file): phải là video .mp4/.mov thật (kiểm magic bytes + ffprobe, publish/uploads.mjs), không gửi được file bất kỳ.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { userHome } from '../generator/user-key.mjs';
+import { listUploads, readUpload, uploadView, localVideo } from './uploads.mjs';
 import {
   ZernioError, listAccounts, uploadFile, buildPostBody, createPost, getPost, retryPost, summarizePost, composeCaption, getPublishingLimits,
   LIMITS, CAPTION_MAX, ERR_MSG,
@@ -16,9 +19,9 @@ const ID_RE = /^[\w-]{1,80}$/;
 const HISTORY_MAX = 200;
 export const historyFile = () => path.join(userHome(), 'publish-history.json');
 
-/** "job/<id>" | "edit/<id>" | "<id>" (= job) → { kind, id } hoặc null. */
+/** "job/<id>" | "edit/<id>" | "file/<id>" | "<id>" (= job) → { kind, id } hoặc null. */
 export function parseRef(ref) {
-  const m = /^(?:(job|edit)[/:])?([\w-]{1,80})$/.exec(String(ref || '').trim());
+  const m = /^(?:(job|edit|file)[/:])?([\w-]{1,80})$/.exec(String(ref || '').trim());
   return m ? { kind: m[1] || 'job', id: m[2] } : null;
 }
 
@@ -59,6 +62,7 @@ export async function listVideos({ limit = 60 } = {}) {
       });
     }
   } catch { /* chưa cài phần edit: chỉ liệt kê job */ }
+  for (const u of listUploads(limit)) out.push(uploadView(u));
   return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit);
 }
 
@@ -73,6 +77,11 @@ export async function resolveVideo(ref) {
     if (!j || j.status !== 'done' || !fs.existsSync(file)) throw new ZernioError('no_video');
     const caption = captionFromScript(j.content);
     return { ref: `job/${r.id}`, file, title: firstLine(caption).slice(0, 100) || j.templateTitle || r.id, caption };
+  }
+  if (r.kind === 'file') {
+    const u = readUpload(r.id);
+    if (!u) throw new ZernioError('no_video');
+    return { ref: `file/${r.id}`, file: u.file, title: u.name, caption: '', ext: u.ext, contentType: u.ext === '.mov' ? 'video/quicktime' : 'video/mp4' };
   }
   const E = await import('../edit/jobs.mjs');
   const e = E.readEditJob(r.id);
@@ -197,7 +206,8 @@ const definitive = (e) => e instanceof ZernioError && Number.isFinite(e.status) 
 
 let busy = false;
 /**
- * Đăng 1 video. input: { video: ref | file (chỉ dùng nội bộ/kiểm thử: { file, title }), accountIds[], caption?, hashtags?, title?,
+ * Đăng 1 video. input: { video: ref | file (chỉ dùng nội bộ/kiểm thử: { file, title }) | file: đường dẫn .mp4/.mov trên máy (CLI, MCP),
+ *   accountIds[], caption?, hashtags?, title?,
  *   scheduledFor?: ISO, tiktokConsent?: bool, tiktok?: { [accountId]: { privacyLevel, allowComment, allowDuet, allowStitch } },
  *   tiktokPrivacy?, tiktokAllowComment?, tiktokAllowDuet?, tiktokAllowStitch?, aiLabel?: bool, source?: 'web'|'cli'|'mcp' }
  * Trả bản ghi lịch sử: { postId, ref, title, caption, createdAt, scheduledFor, status, legs[], warnings, again? }.
@@ -207,7 +217,8 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
   if (busy) throw new ZernioError('publish_busy');
   busy = true;
   try {
-    const v = input.video && typeof input.video === 'object' ? input.video : await resolveVideo(input.video);
+    const v = input.file ? await localVideo(input.file)
+      : input.video && typeof input.video === 'object' ? input.video : await resolveVideo(input.video);
     if (!v?.file || !fs.existsSync(v.file)) throw new ZernioError('no_video');
     const ids = [...new Set((Array.isArray(input.accountIds) ? input.accountIds : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 20);
     if (!ids.length) throw new ZernioError('no_account');
@@ -252,7 +263,8 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     let s;
     try {
       log(`[publish] tải ${path.basename(v.file)} (${(fs.statSync(v.file).size / 1048576).toFixed(1)} MB) lên Zernio`);
-      const media = await uploadFile(v.file, { filename: `${(v.ref || 'video').replace(/[^\w-]/g, '-')}.mp4`, idem: idem + ':up' });
+      const ext = v.ext === '.mov' ? '.mov' : '.mp4';
+      const media = await uploadFile(v.file, { filename: `${(v.ref || 'video').replace(/[^\w-]/g, '-')}${ext}`, contentType: v.contentType || 'video/mp4', idem: idem + ':up' });
       const body = buildPostBody({ mediaUrl: media.url, accounts: picked, caption, title, when, tiktokConsent: input.tiktokConsent === true, aiLabel, tiktok: tt.options });
       log(`[publish] tạo bài: ${picked.map((a) => a.platform).join(', ')} · ${when.at ? 'hẹn ' + when.at : 'đăng ngay'}`);
       const post = await createPost(body, { idem });
