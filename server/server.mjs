@@ -31,9 +31,10 @@ import { handleDoctorRoute } from './doctor.mjs';
 import { handlePublishRoute } from '../publish/http.mjs';
 
 // Chế độ demo tab "Đăng" (không cần khoá thật): LUMREELS_ZERNIO_MOCK=1 bật máy chủ Zernio giả trên 127.0.0.1.
+// Cổng cố định (LUMREELS_ZERNIO_MOCK_PORT, mặc định 4409): khoá demo lưu gắn với địa chỉ API, đổi cổng là phải dán lại khoá.
 if (process.env.LUMREELS_ZERNIO_MOCK === '1') {
   const { startMockZernio } = await import('../publish/mock-zernio.mjs');
-  const mock = await startMockZernio();
+  const mock = await startMockZernio({ port: Number(process.env.LUMREELS_ZERNIO_MOCK_PORT) || 4409 });
   process.env.ZERNIO_BASE_URL = mock.url;
   console.log(`[publish] Zernio GIẢ (demo): ${mock.url}`);
 }

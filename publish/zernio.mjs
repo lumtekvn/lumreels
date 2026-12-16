@@ -9,10 +9,12 @@
 //   POST /posts                           { content, mediaItems, platforms[{platform, accountId, platformOptions}], publishNow | scheduledFor }
 //   GET  /posts/{id}                      trạng thái từng nền tảng: platforms[].status, platformPostUrl, error{message, category, source}
 //   POST /posts/{id}/retries              đăng lại các nền tảng lỗi
+//   GET  /accounts/{id}/publishing-limits TikTok: chế độ hiển thị được phép + bình luận/duet/stitch creator đã tắt (luật TikTok: không đặt sẵn)
 // Khoá: ~/.lumreels/credentials.json (nhập trong app, generator/user-key.mjs) thắng biến môi trường ZERNIO_API_KEY.
 // KHÔNG BAO GIỜ ghi khoá ra log/response: ra ngoài chỉ có 4 ký tự cuối.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { Readable } from 'node:stream';
 import { readZernioKey, keyHint, zernioKeyShapeOk } from '../generator/user-key.mjs';
 
 export const DEFAULT_BASE = 'https://api.zernio.com/v2';
@@ -51,7 +53,9 @@ export function currentKey() {
   const saved = readZernioKey();
   if (saved) {
     if (base && saved.origin === base.origin) return { key: saved.key, source: 'app', hint: keyHint(saved.key) };
-    return { key: null, source: 'app', hint: keyHint(saved.key), reason: 'origin' };
+    let savedFor = null;
+    try { savedFor = new URL(saved.origin).host; } catch { /* origin hỏng */ }
+    return { key: null, source: 'app', hint: keyHint(saved.key), reason: 'origin', savedFor };
   }
   const env = String(process.env.ZERNIO_API_KEY || '').trim();
   if (zernioKeyShapeOk(env)) return { key: env, source: 'env', hint: keyHint(env) };
@@ -60,8 +64,12 @@ export function currentKey() {
 /** Thông tin khoá để hiện ra (không có khoá). */
 export function keyInfo() {
   const k = currentKey();
-  return k ? { present: true, usable: !!k.key, source: k.source, hint: k.hint, reason: k.reason || null } : { present: false, usable: false, source: null, hint: null, reason: null };
+  return k ? { present: true, usable: !!k.key, source: k.source, hint: k.hint, reason: k.reason || null, savedFor: k.savedFor || null }
+    : { present: false, usable: false, source: null, hint: null, reason: null, savedFor: null };
 }
+
+/** Che khoá Zernio trong chuỗi: sk_… (đủ quyền) và zrk_… (khoá bị giới hạn nhóm quyền). */
+export const hideKeys = (s) => String(s ?? '').replace(/\b(sk|zrk)_[A-Za-z0-9_-]{8,}/g, '$1_…');
 
 // ---- lỗi: mã ổn định + câu tiếng Việt dễ hiểu (giao diện dịch theo mã) ----
 export const ERR_MSG = {
@@ -77,6 +85,7 @@ export const ERR_MSG = {
   bad_media: 'Zernio không đọc được file video. Dựng lại video rồi thử lại.',
   account_restricted: 'Tài khoản này vừa đăng lỗi nhiều lần nên Zernio tạm chặn. Kiểm tra tài khoản trên zernio.com rồi thử lại.',
   busy: 'Bài này đang được gửi. Chờ vài giây rồi xem lại.',
+  duplicate: 'Bài giống hệt đã đăng hoặc đã hẹn trên tài khoản này trong 24 giờ qua. Đổi chữ hoặc đợi 24 giờ.',
   not_found: 'Không thấy bài này trên Zernio (có thể đã bị xoá).',
   invalid: 'Zernio từ chối yêu cầu: {detail}',
   network: 'Không kết nối được Zernio. Kiểm tra mạng rồi thử lại.',
@@ -88,26 +97,39 @@ export const ERR_MSG = {
   no_account: 'Chọn ít nhất 1 tài khoản để đăng.',
   unknown_account: 'Có tài khoản không còn trên Zernio. Bấm Tải lại danh sách rồi chọn lại.',
   need_reconnect: 'Tài khoản {detail} cần kết nối lại trên zernio.com trước khi đăng.',
+  tiktok_privacy: 'Chọn ai được xem video trên TikTok {detail} rồi bấm Đăng.',
+  tiktok_limits: 'Không đọc được cài đặt đăng của TikTok {detail}. Thử lại sau ít phút.',
   tiktok_consent: 'TikTok yêu cầu bạn xác nhận đã xem lại video và đồng ý đăng. Tick ô xác nhận rồi bấm Đăng.',
   bad_time: 'Giờ hẹn không hợp lệ: chọn 1 thời điểm trong tương lai (tối đa 1 năm).',
   local_hour_cap: 'Tài khoản {detail} đã đăng 25 bài trong 1 giờ qua (giới hạn của Zernio). Hẹn giờ muộn hơn.',
-  local_tiktok_day: 'TikTok {detail} đã đăng 15 video hôm nay (giới hạn TikTok). Hẹn sang ngày mai.',
+  local_tiktok_day: 'TikTok {detail} đã có 15 video trong 24 giờ qua. Zernio sẽ giữ bài và tự đăng khi có chỗ trống.',
   publish_busy: 'Đang đăng 1 video khác. Chờ xong rồi bấm tiếp.',
 };
 export class ZernioError extends Error {
-  constructor(code, { status = null, detail = '', retryAfter = null, requestId = null } = {}) {
-    const d = String(detail || '').replace(/sk_[A-Za-z0-9_-]{8,}/g, 'sk_…').slice(0, 240);
+  constructor(code, { status = null, detail = '', retryAfter = null, requestId = null, retryable = null, param = null, issues = null, docUrl = null } = {}) {
+    const d = hideKeys(detail || '').slice(0, 240);
     let msg = (ERR_MSG[code] || ERR_MSG.zernio).replace('{detail}', d || 'không rõ');
     if (code === 'rate_limited' && retryAfter) msg += ` (đợi khoảng ${Math.max(1, Math.ceil(retryAfter / 60))} phút)`;
     super(msg);
     this.name = 'ZernioError'; this.code = code; this.status = status; this.detail = d; this.retryAfter = retryAfter; this.requestId = requestId;
+    this.retryable = typeof retryable === 'boolean' ? retryable : null;
+    this.param = typeof param === 'string' ? hideKeys(param).slice(0, 120) : null;
+    // issues: [{ path, message }] của lỗi kiểm dữ liệu (tối đa 10)
+    this.issues = Array.isArray(issues) ? issues.slice(0, 10).map((i) => ({
+      path: Array.isArray(i?.path) ? i.path.map(String).join('.').slice(0, 120) : typeof i?.path === 'string' ? i.path.slice(0, 120) : null,
+      message: hideKeys(i?.message || '').slice(0, 200),
+    })) : null;
+    this.docUrl = typeof docUrl === 'string' && /^https:\/\/([a-z0-9-]+\.)*zernio\.com\//.test(docUrl) ? docUrl.slice(0, 200) : null;
   }
-  toJSON() { return { error: this.message, code: this.code, status: this.status, detail: this.detail || null, retryAfter: this.retryAfter }; }
+  toJSON() {
+    return { error: this.message, code: this.code, status: this.status, detail: this.detail || null, retryAfter: this.retryAfter,
+      retryable: this.retryable, param: this.param, issues: this.issues, docUrl: this.docUrl, requestId: this.requestId };
+  }
 }
 const CODE_MAP = {
   invalid_credentials: 'bad_key', reconnect_required: 'reconnect', payment_required: 'payment', insufficient_permissions: 'forbidden',
   rate_limited: 'rate_limited', payload_too_large: 'too_large', media_empty_or_corrupt: 'bad_media', account_restricted: 'account_restricted',
-  idempotency_conflict: 'busy', post_not_found: 'not_found',
+  idempotency_conflict: 'busy', duplicate_content: 'duplicate', post_not_found: 'not_found',
   invalid_field_value: 'invalid', missing_required_field: 'invalid', unknown_field: 'invalid', invalid_json_body: 'invalid', platform_not_supported: 'invalid',
 };
 /** Mã lỗi Zernio + HTTP status → mã của app. */
@@ -153,7 +175,11 @@ export async function zfetch(pathname, { method = 'GET', body, idem, key, timeou
   if (r.status >= 300) {
     const code = mapError(r.status, j);
     const ra = Number(r.headers.get('retry-after'));
-    throw new ZernioError(code, { status: r.status, detail: j?.error?.message || (r.status >= 300 && r.status < 400 ? 'chuyển hướng lạ' : ''), retryAfter: Number.isFinite(ra) && ra > 0 ? ra : null, requestId: j?.error?.requestId || null });
+    const e = j?.error && typeof j.error === 'object' ? j.error : {};
+    throw new ZernioError(code, {
+      status: r.status, detail: e.message || (r.status >= 300 && r.status < 400 ? 'chuyển hướng lạ' : ''), retryAfter: Number.isFinite(ra) && ra > 0 ? ra : null,
+      requestId: e.requestId || null, retryable: e.retryable, param: e.param, issues: e.issues, docUrl: e.docUrl,
+    });
   }
   return j;
 }
@@ -195,6 +221,27 @@ export async function listAccounts() {
   return out.sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform) || a.username.localeCompare(b.username));
 }
 
+/**
+ * Cài đặt đăng của 1 tài khoản TikTok, đọc trực tiếp từ TikTok (GET /accounts/{id}/publishing-limits).
+ * Trả { accountId, canPostMore, nickname, privacyLevels[{value,label}], maxVideoDurationSec, interactions{comment,duet,stitch: true = creator cho bật} }.
+ * Luật TikTok: không đặt sẵn chế độ hiển thị; ô bình luận/duet/stitch creator đã tắt thì không được bật.
+ */
+export async function getPublishingLimits(accountId) {
+  const j = await zfetch(`/accounts/${encodeURIComponent(accountId)}/publishing-limits`, { query: { mediaType: 'video' }, timeoutMs: 15000 });
+  const levels = (Array.isArray(j?.privacyLevels) ? j.privacyLevels : [])
+    .filter((l) => l && typeof l.value === 'string' && /^[A-Z_]{3,40}$/.test(l.value))
+    .map((l) => ({ value: l.value, label: String(l.label || l.value).slice(0, 60) }));
+  const inter = j?.postingLimits?.interactionSettings && typeof j.postingLimits.interactionSettings === 'object' ? j.postingLimits.interactionSettings : {};
+  const on = (k) => inter[k] == null ? false : inter[k] && typeof inter[k] === 'object' ? inter[k].enabled !== false : !!inter[k];
+  return {
+    accountId, platform: j?.platform || 'tiktok', canPostMore: j?.canPostMore !== false,
+    nickname: j?.creator?.nickname ? String(j.creator.nickname).slice(0, 80) : null,
+    privacyLevels: levels,
+    maxVideoDurationSec: Number(j?.postingLimits?.maxVideoDurationSec) || null,
+    interactions: { comment: on('allow_comment'), duet: on('allow_duet'), stitch: on('allow_stitch') },
+  };
+}
+
 /** Địa chỉ tải lên presigned: chỉ https (hoặc http tới máy này khi đang dùng máy chủ giả). */
 function uploadUrlOk(raw) {
   try {
@@ -206,7 +253,7 @@ function uploadUrlOk(raw) {
 
 /**
  * Tải 1 file lên Zernio: xin URL presigned → PUT byte (không kèm khoá) → xác nhận. Trả { id, url } (url công khai cho mediaItems).
- * MAX 2 GB (đọc cả file vào bộ nhớ: video dọc của app thường < 100 MB).
+ * MAX 2 GB. Đọc file theo luồng (không nạp cả file vào RAM).
  */
 export async function uploadFile(file, { filename, contentType = 'video/mp4', idem = crypto.randomUUID() } = {}) {
   const st = fs.statSync(file);
@@ -214,14 +261,14 @@ export async function uploadFile(file, { filename, contentType = 'video/mp4', id
   const start = await zfetch('/media/uploads', { method: 'POST', idem, body: { filename: String(filename || 'video.mp4').slice(0, 120), contentType, size: st.size } });
   if (start.status === 'completed' && start.url) return { id: start.id, url: start.url };
   if (!start.uploadUrl || !uploadUrlOk(start.uploadUrl)) throw new ZernioError('upload', { detail: 'địa chỉ tải lên lạ' });
-  const buf = fs.readFileSync(file);
   let put;
   try {
-    put = await fetch(start.uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: buf, signal: AbortSignal.timeout(15 * 60 * 1000), redirect: 'manual' });
+    const body = Readable.toWeb(fs.createReadStream(file));
+    put = await fetch(start.uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType, 'Content-Length': String(st.size) }, body, duplex: 'half', signal: AbortSignal.timeout(15 * 60 * 1000), redirect: 'manual' });
     await put.body?.cancel().catch(() => {});
   } catch { throw new ZernioError('upload', { detail: 'mất kết nối khi tải lên' }); }
   if (!put.ok) throw new ZernioError('upload', { status: put.status, detail: `máy lưu trữ trả ${put.status}` });
-  const done = await zfetch(`/media/uploads/${encodeURIComponent(start.id)}/complete`, { method: 'POST' });
+  const done = await zfetch(`/media/uploads/${encodeURIComponent(start.id)}/complete`, { method: 'POST', idem: idem + ':done' });
   return { id: start.id, url: done.url || start.url };
 }
 
@@ -238,12 +285,17 @@ export function composeCaption(caption, hashtags) {
 /**
  * Thân POST /posts. accounts: [{ id, platform }]. when: { now: true } | { at: ISO có múi giờ }.
  * TikTok bắt buộc người dùng xác nhận đã xem video + đồng ý đăng (luật TikTok): tiktokConsent.
+ * tiktok: map accountId → { privacyLevel, allowComment, allowDuet, allowStitch } do NGƯỜI DÙNG chọn (không có giá trị mặc định).
  */
-export function buildPostBody({ mediaUrl, accounts, caption, title, when, tiktokConsent = false, aiLabel = false }) {
+export function buildPostBody({ mediaUrl, accounts, caption, title, when, tiktokConsent = false, aiLabel = false, tiktok = {} }) {
   const platforms = accounts.map((a) => {
     const d = { platform: a.platform, accountId: a.id };
     if (a.platform === 'tiktok') {
-      d.platformOptions = { privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: true, allowStitch: true, contentPreviewConfirmed: !!tiktokConsent, expressConsentGiven: !!tiktokConsent, ...(aiLabel ? { videoMadeWithAi: true } : {}) };
+      const o = tiktok[a.id] || {};
+      d.platformOptions = {
+        privacyLevel: o.privacyLevel, allowComment: !!o.allowComment, allowDuet: !!o.allowDuet, allowStitch: !!o.allowStitch,
+        contentPreviewConfirmed: !!tiktokConsent, expressConsentGiven: !!tiktokConsent, ...(aiLabel ? { videoMadeWithAi: true } : {}),
+      };
     } else if (a.platform === 'youtube') {
       d.platformOptions = { title: String(title || caption || 'Video').split('\n')[0].slice(0, TITLE_MAX), visibility: 'public', ...(aiLabel ? { containsSyntheticMedia: true } : {}) };
     } else if (a.platform === 'instagram' && aiLabel) {
@@ -257,7 +309,8 @@ export function buildPostBody({ mediaUrl, accounts, caption, title, when, tiktok
   return body;
 }
 
-export async function createPost(body, { idem = crypto.randomUUID() } = {}) {
+export async function createPost(body, { idem }) {
+  if (!idem) throw new Error('createPost cần Idempotency-Key cố định cho mỗi lần đăng');
   return zfetch('/posts', { method: 'POST', body, idem, timeoutMs: 120000 });
 }
 export async function getPost(postId) {
@@ -281,29 +334,34 @@ export const FIX_MSG = {
   system_error: 'Zernio lỗi tạm thời. Bấm Đăng lại; vẫn lỗi thì báo Zernio.',
   unknown: 'Lỗi chưa rõ. Xem chi tiết rồi thử lại.',
 };
-const LEG_STATE = { pending: 'pending', processing: 'publishing', uploading: 'publishing', published: 'published', failed: 'failed', cancelled: 'cancelled' };
+const LEG_STATE = { pending: 'pending', scheduled: 'pending', processing: 'publishing', uploading: 'publishing', published: 'published', failed: 'failed', cancelled: 'cancelled' };
 /**
  * Bài Zernio → { postId, status, scheduledFor, legs[{ platform, platformName, accountId, account, state, url, error, category, fix }] }.
- * state: pending (chờ giờ) | publishing | published | failed | cancelled. accounts: map id → tài khoản (tên hiển thị).
+ * state: pending (chờ giờ hẹn hoặc Zernio đang giữ vì đủ lượt) | publishing | published | failed | cancelled.
+ * Zernio để nhánh "pending" cả khi bài đăng ngay mà chưa tới lượt xử lý: không có giờ hẹn trong tương lai → coi là đang đăng.
+ * accounts: map id → tài khoản (tên hiển thị).
  */
-export function summarizePost(post, accounts = {}) {
+export function summarizePost(post, accounts = {}, nowMs = Date.now()) {
   const p = post && typeof post === 'object' ? (post.post && typeof post.post === 'object' ? post.post : post) : {};
   const legs = (Array.isArray(p.platforms) ? p.platforms : []).map((l) => {
     const err = l.error && typeof l.error === 'object' ? l.error : null;
     // v2: error { message, category, source }; v1 (dự phòng): errorMessage / errorCategory
     const message = err?.message || l.errorMessage || null;
     const category = err?.category || l.errorCategory || (message ? 'unknown' : null);
-    const state = LEG_STATE[l.status] || 'pending';
+    let state = LEG_STATE[l.status] || 'pending';
+    const held = l.deferral?.reason || l.hold?.reason || null;
+    const due = Date.parse(l.deferral?.estimatedPublishAt || l.scheduledFor || p.scheduledFor || '');
+    if (state === 'pending' && !held && !(Number.isFinite(due) && due > nowMs + 30000)) state = 'publishing';
     const acc = accounts[l.accountId] || null;
     return {
       platform: l.platform, platformName: PLATFORMS[l.platform] || l.platform, accountId: l.accountId || null,
       account: acc ? acc.username || acc.displayName : null,
       state, url: typeof l.platformPostUrl === 'string' && /^https:\/\//.test(l.platformPostUrl) ? l.platformPostUrl : null,
-      error: state === 'failed' ? String(message || 'không rõ').replace(/sk_[A-Za-z0-9_-]{8,}/g, 'sk_…').slice(0, 300) : null,
+      error: state === 'failed' ? hideKeys(message || 'không rõ').slice(0, 300) : null,
       category: state === 'failed' ? category || 'unknown' : null,
       fix: state === 'failed' ? FIX_MSG[category] || FIX_MSG.unknown : null,
-      held: l.hold?.reason || null,
-      scheduledFor: l.scheduledFor || null,
+      held,
+      scheduledFor: l.deferral?.estimatedPublishAt || l.scheduledFor || null,
     };
   });
   return { postId: p.id || p._id || null, status: p.status || null, scheduledFor: p.scheduledFor || null, legs, warnings: Array.isArray(p.warnings) ? p.warnings.slice(0, 10).map((w) => String(w).slice(0, 200)) : [] };

@@ -2,6 +2,8 @@
 // Kiểm phần đăng video qua Zernio (publish/), KHÔNG gọi Zernio thật: máy chủ giả publish/mock-zernio.mjs trên 127.0.0.1.
 //   - client: địa chỉ API, khoá (lưu/ẩn/gắn origin), kiểm khoá, tài khoản, tải lên presigned (PUT không kèm khoá), tạo bài, trạng thái
 //   - publishVideo: TikTok cần xác nhận, tài khoản cần kết nối lại, giới hạn 25 bài/giờ, hẹn giờ, nhánh lỗi + đăng lại, 429
+//   - TikTok: đọc publishing-limits, chế độ hiển thị KHÔNG mặc định, tắt ô creator đã khoá; nhánh "pending" của bài đăng ngay = đang đăng
+//   - chống đăng trùng: Idempotency-Key cố định theo nội dung, ghi trước khi gửi; 409 duplicate_content; khoá zrk_; kiểm khoá trước khi lưu
 //   - REST /api/publish/* (router thật, server http tối giản): chặn origin lạ, không response nào chứa khoá
 //   node publish/test/zernio-check.mjs
 import fs from 'node:fs';
@@ -14,7 +16,9 @@ const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('PASS',
 const GOOD = 'sk_' + 'a1'.repeat(32);
 const DEAD = 'sk_dead' + '0'.repeat(60);
 const SLOW = 'sk_slow' + '1'.repeat(60);
-const leaks = (s) => [GOOD, DEAD, SLOW].some((k) => String(s).includes(k));
+const ZRK = 'zrk_' + 'b2'.repeat(32);
+const RO = 'sk_readonly' + '3'.repeat(56);
+const leaks = (s) => [GOOD, DEAD, SLOW, ZRK, RO].some((k) => String(s).includes(k));
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lumreels-zernio-'));
 process.env.LUMREELS_HOME = path.join(tmp, 'home');
@@ -45,9 +49,30 @@ ok(P.parseWhen('', NOW).now === true, 'parseWhen: rỗng = đăng ngay');
 ok(P.parseWhen('2026-12-16T18:30:00+07:00', NOW).at === '2026-12-16T11:30:00.000Z', 'parseWhen: giờ có múi giờ → ISO UTC');
 const badTime = (v) => { try { P.parseWhen(v, NOW); return false; } catch (e) { return e.code === 'bad_time'; } };
 ok(badTime('2026-12-16T09:00:00Z') && badTime('2026-12-16 18:00') && badTime('2028-01-01T00:00:00Z') && badTime('2026-12-16T18:00'), 'parseWhen: chặn giờ quá khứ / sai dạng / > 1 năm / thiếu múi giờ');
-const tt = Z.buildPostBody({ mediaUrl: 'https://x/m.mp4', accounts: [{ id: 'a', platform: 'tiktok' }, { id: 'b', platform: 'youtube' }], caption: 'Dòng 1\nDòng 2', title: '', when: { now: true }, tiktokConsent: true });
-ok(tt.publishNow === true && !tt.scheduledFor && tt.platforms[0].platformOptions.contentPreviewConfirmed === true && tt.platforms[0].platformOptions.expressConsentGiven === true && tt.platforms[1].platformOptions.title === 'Dòng 1', 'buildPostBody: TikTok có xác nhận, YouTube lấy tiêu đề dòng đầu');
+// T3: ngày không có thật (Date.parse tự lăn 30/02 → 02/03)
+ok(badTime('2027-02-30T10:00:00+07:00') && badTime('2027-02-29T10:00:00Z') && badTime('2027-04-31T10:00:00Z') && badTime('2027-01-10T24:00:00Z') && badTime('2027-01-10T10:60:00Z') && badTime('2027-01-10T10:00:00+25:00') && badTime('2027-13-01T10:00:00Z'),
+  'parseWhen: chặn 30/02, 29/02 năm thường, 31/04, 24:00, phút 60, múi giờ sai, tháng 13');
+ok(P.parseWhen('2027-02-28T23:59:00+07:00', NOW).at === '2027-02-28T16:59:00.000Z' && P.parseWhen('2027-01-31T10:00:00Z', NOW).ms > NOW, 'parseWhen: ngày thật cuối tháng vẫn nhận');
+const ttOpt = { a: { privacyLevel: 'SELF_ONLY', allowComment: true, allowDuet: false, allowStitch: false } };
+const tt = Z.buildPostBody({ mediaUrl: 'https://x/m.mp4', accounts: [{ id: 'a', platform: 'tiktok' }, { id: 'b', platform: 'youtube' }], caption: 'Dòng 1\nDòng 2', title: '', when: { now: true }, tiktokConsent: true, tiktok: ttOpt });
+const tto = tt.platforms[0].platformOptions;
+ok(tt.publishNow === true && !tt.scheduledFor && tto.contentPreviewConfirmed === true && tto.expressConsentGiven === true && tt.platforms[1].platformOptions.title === 'Dòng 1', 'buildPostBody: TikTok có xác nhận, YouTube lấy tiêu đề dòng đầu');
+ok(tto.privacyLevel === 'SELF_ONLY' && tto.allowComment === true && tto.allowDuet === false && tto.allowStitch === false, 'buildPostBody: TikTok dùng đúng lựa chọn của người dùng', JSON.stringify(tto));
+const ttNone = Z.buildPostBody({ mediaUrl: 'https://x/m.mp4', accounts: [{ id: 'z', platform: 'tiktok' }], caption: 'x', when: { now: true }, tiktokConsent: true }).platforms[0].platformOptions;
+ok(ttNone.privacyLevel === undefined && ttNone.allowComment === false && ttNone.allowDuet === false && ttNone.allowStitch === false, 'buildPostBody: không tự đặt PUBLIC_TO_EVERYONE, không tự bật bình luận/duet/stitch', JSON.stringify(ttNone));
 ok(Z.mapError(401, {}) === 'bad_key' && Z.mapError(400, { error: { code: 'reconnect_required' } }) === 'reconnect' && Z.mapError(429, {}) === 'rate_limited' && Z.mapError(503, {}) === 'server', 'mapError: mã Zernio / HTTP → mã app');
+ok(Z.mapError(409, { error: { code: 'duplicate_content' } }) === 'duplicate' && Z.mapError(409, { error: { code: 'idempotency_conflict' } }) === 'busy' && Z.ERR_MSG.duplicate !== Z.ERR_MSG.busy, 'mapError: 409 duplicate_content có câu riêng (không phải "đang gửi")');
+// T4: giữ retryable / param / issues / docUrl
+const ze = new Z.ZernioError('invalid', { status: 400, detail: 'bad ' + GOOD, retryable: false, param: 'platforms[0].platformOptions.privacyLevel', issues: [{ path: ['platforms', 0, 'privacyLevel'], message: 'Required' }], docUrl: 'https://docs.zernio.com/v2/errors#x' });
+const zj = ze.toJSON();
+ok(zj.retryable === false && zj.param === 'platforms[0].platformOptions.privacyLevel' && zj.issues[0].path === 'platforms.0.privacyLevel' && zj.docUrl === 'https://docs.zernio.com/v2/errors#x' && !leaks(JSON.stringify(zj)), 'ZernioError giữ retryable/param/issues/docUrl, vẫn che khoá', JSON.stringify(zj));
+ok(new Z.ZernioError('invalid', { docUrl: 'https://evil.example/x' }).docUrl === null, 'docUrl chỉ nhận trang zernio.com');
+// summarizePost: nhánh pending
+const sp = (legs, extra = {}) => Z.summarizePost({ id: 'p1', status: 'publishing', platforms: legs, ...extra }, {}, NOW).legs.map((l) => l.state);
+ok(sp([{ platform: 'tiktok', status: 'pending', scheduledFor: null }])[0] === 'publishing', 'V1: nhánh pending không có giờ hẹn = đang đăng');
+ok(sp([{ platform: 'tiktok', status: 'pending', scheduledFor: '2026-12-16T09:59:00Z' }])[0] === 'publishing', 'V1: nhánh pending đã tới giờ = đang đăng');
+ok(sp([{ platform: 'tiktok', status: 'pending', scheduledFor: '2026-12-16T15:00:00Z' }])[0] === 'pending', 'V1: nhánh pending hẹn giờ tương lai = chờ tới giờ');
+ok(sp([{ platform: 'tiktok', status: 'pending', deferral: { reason: 'tiktok_daily_cap', estimatedPublishAt: '2026-12-17T01:00:00Z' } }])[0] === 'pending', 'V1: nhánh Zernio giữ vì đủ 15 video/24 giờ = chờ');
 
 // ---- 3. chưa có khoá ----
 let e0 = null; try { await Z.listAccounts(); } catch (e) { e0 = e; }
@@ -56,6 +81,13 @@ ok(!mock.state.requests.length, 'chưa có khoá → không gọi mạng');
 
 // ---- 4. khoá ----
 ok(!K.zernioKeyShapeOk('sk_short') && !K.zernioKeyShapeOk('pk_' + 'a'.repeat(64)) && !K.zernioKeyShapeOk(GOOD + ' x') && K.zernioKeyShapeOk(GOOD), 'zernioKeyShapeOk: lọc khoá sai dạng');
+// V3: khoá bị giới hạn nhóm quyền zrk_
+ok(K.zernioKeyShapeOk(ZRK) && !K.zernioKeyShapeOk('zrk_x'), 'V3: nhận khoá zrk_ (khoá giới hạn nhóm quyền)');
+ok(Z.hideKeys(`a ${GOOD} b ${ZRK}`) === 'a sk_… b zrk_…', 'V3: che cả sk_ và zrk_', Z.hideKeys(`a ${GOOD} b ${ZRK}`));
+ok(new Z.ZernioError('zernio', { detail: 'key ' + ZRK }).message.includes('zrk_…') && !leaks(new Z.ZernioError('zernio', { detail: ZRK }).message), 'V3: câu lỗi che khoá zrk_');
+const L = await import('../../server/logs.mjs');
+const red = L.redact(`[publish] dùng ${GOOD} và ${ZRK} xong`);
+ok(!leaks(red) && /sk_/.test(red) && /zrk_/.test(red), 'V3: log server che sk_/zrk_ của Zernio', red);
 const dead = await Z.verifyKey(DEAD);
 ok(dead.valid === false && dead.code === 'bad_key' && !leaks(JSON.stringify(dead)), 'verifyKey: khoá bị thu hồi → không hợp lệ', JSON.stringify(dead));
 K.saveZernioKey(GOOD, Z.zernioBase().origin);
@@ -70,11 +102,17 @@ await withBase('http://127.0.0.1:1/v2', async () => {
   const ki = Z.keyInfo();
   let ex = null; try { await Z.zfetch('/accounts'); } catch (e) { ex = e; }
   ok(ki.present && !ki.usable && ki.reason === 'origin' && ex?.code === 'key_origin' && mock.state.requests.length === n, 'khoá gắn origin: đổi địa chỉ API thì không gửi khoá');
+  ok(ki.savedFor === new URL(mock.url).host, 'T9: keyInfo nói khoá đang gắn với địa chỉ nào', ki.savedFor);
 });
 
 // ---- 5. tài khoản ----
 const accs = await Z.listAccounts();
-ok(accs.length === 4 && accs[0].platform === 'tiktok' && accs.every((a) => a.platformName), 'listAccounts: 4 tài khoản, TikTok trước', JSON.stringify(accs.map((a) => a.platform)));
+ok(accs.length === 5 && accs[0].platform === 'tiktok' && accs[1].platform === 'tiktok' && accs.every((a) => a.platformName), 'listAccounts: 5 tài khoản, TikTok trước', JSON.stringify(accs.map((a) => a.platform)));
+// C1: cài đặt đăng TikTok
+const lim2 = await Z.getPublishingLimits('acc_tt_2');
+ok(JSON.stringify(lim2.privacyLevels.map((l) => l.value)) === '["FOLLOWER_OF_CREATOR","SELF_ONLY"]' && lim2.interactions.comment === false && lim2.interactions.duet === true && lim2.interactions.stitch === false && lim2.canPostMore === true,
+  'C1: getPublishingLimits đọc chế độ hiển thị + ô creator đã tắt', JSON.stringify(lim2));
+ok(mock.state.requests.at(-1).path === '/v2/accounts/acc_tt_2/publishing-limits', 'C1: gọi GET /v2/accounts/{id}/publishing-limits');
 const fb = accs.find((a) => a.platform === 'facebook');
 ok(fb.needsReconnect && !fb.ok, 'listAccounts: tài khoản cần kết nối lại được đánh dấu');
 
@@ -97,26 +135,71 @@ ok(ex?.code === 'unknown_account', 'tài khoản lạ → unknown_account');
 ex = await err(() => P.publishVideo({ video: 'job/../../etc', accountIds: ['acc_yt_1'] }));
 ok(ex?.code === 'no_video', 'ref video sai dạng → no_video');
 
-const rec = await P.publishVideo({ video, accountIds: ['acc_tt_1', 'acc_ig_1', 'acc_yt_1'], hashtags: 'tien meo', tiktokConsent: true, aiLabel: true });
+// C1: chế độ hiển thị TikTok không có mặc định; phải nằm trong danh sách của creator
+ex = await err(() => P.publishVideo({ video, accountIds: ['acc_tt_1'], tiktokConsent: true }));
+ok(ex?.code === 'tiktok_privacy' && /@lumreels\.demo/.test(ex.message) && postsBefore() === n0 && !mock.state.uploads.size, 'C1: chưa chọn chế độ hiển thị TikTok → từ chối, chưa tải lên', ex?.code);
+ex = await err(() => P.publishVideo({ video, accountIds: ['acc_tt_2'], tiktokConsent: true, tiktokPrivacy: 'PUBLIC_TO_EVERYONE' }));
+ok(ex?.code === 'tiktok_privacy' && /@lumreels\.shop/.test(ex.message) && !mock.state.uploads.size, 'C1: chế độ creator không cho (PUBLIC) → từ chối', ex?.code);
+
+const rec = await P.publishVideo({
+  video, accountIds: ['acc_tt_1', 'acc_tt_2', 'acc_ig_1', 'acc_yt_1'], hashtags: 'tien meo', tiktokConsent: true, aiLabel: true,
+  tiktok: { acc_tt_1: { privacyLevel: 'MUTUAL_FOLLOW_FRIENDS', allowComment: true, allowDuet: false, allowStitch: true }, acc_tt_2: { privacyLevel: 'SELF_ONLY', allowComment: true, allowDuet: true, allowStitch: true } },
+});
 const created = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts');
-ok(rec.postId && rec.status === 'publishing' && rec.legs.length === 3 && rec.legs.every((l) => l.state === 'publishing'), 'đăng ngay: 3 nền tảng đang đăng', JSON.stringify(rec.legs));
+const rawLegs = [...mock.state.posts.values()].at(-1).platforms.map((l) => l.status);
+ok(rawLegs.every((x) => x === 'pending'), 'V1: máy chủ giả trả "pending" cho bài đăng ngay (như Zernio thật)', JSON.stringify(rawLegs));
+ok(rec.postId && rec.status === 'publishing' && rec.legs.length === 4 && rec.legs.every((l) => l.state === 'publishing'), 'V1: đăng ngay: nhánh pending hiện là "đang đăng"', JSON.stringify(rec.legs.map((l) => l.state)));
+const ttSent = [...mock.state.posts.values()].at(-1)._body.platforms.filter((d) => d.platform === 'tiktok').map((d) => d.platformOptions);
+ok(ttSent[0].privacyLevel === 'MUTUAL_FOLLOW_FRIENDS' && ttSent[0].allowComment === true && ttSent[0].allowDuet === false && ttSent[0].allowStitch === true, 'C1: gửi đúng lựa chọn TikTok của từng tài khoản', JSON.stringify(ttSent[0]));
+ok(ttSent[1].privacyLevel === 'SELF_ONLY' && ttSent[1].allowComment === false && ttSent[1].allowDuet === true && ttSent[1].allowStitch === false && rec.warnings.some((w) => /@lumreels\.shop.*comment, stitch/.test(w)),
+  'C1: ô creator đã tắt (bình luận, stitch) bị tắt + báo', JSON.stringify({ o: ttSent[1], w: rec.warnings }));
 ok(mock.state.putAuth.length === 1 && mock.state.putAuth[0] === null, 'PUT presigned KHÔNG kèm khoá');
-ok([...mock.state.uploads.values()][0].bytes === 256 * 1024, 'tải đủ byte của file');
+ok([...mock.state.uploads.values()][0].bytes === 256 * 1024 && mock.state.putLength[0] === String(256 * 1024), 'T1: tải theo luồng, đủ byte + Content-Length', JSON.stringify(mock.state.putLength));
 ok(mock.state.requests.some((r) => /\/complete$/.test(r.path)), 'gọi xác nhận tải lên (complete)');
 ok(created?.idem && mock.state.requests.find((r) => r.path === '/v2/media/uploads')?.idem, 'gửi Idempotency-Key khi tạo upload + bài');
 const sentBody = [...mock.state.posts.values()].at(-1)._body;
 ok(sentBody.content === 'Mặc đẹp mà không cháy ví.\n\n#tien #meo' && sentBody.publishNow === true && sentBody.platforms.find((d) => d.platform === 'tiktok').platformOptions.videoMadeWithAi === true, 'thân bài: chú thích + hashtag, nhãn AI', JSON.stringify(sentBody.content));
+const mid = await P.refreshPost(rec.postId);
+ok(mid.legs.every((l) => l.state === 'publishing'), 'V1: hỏi lần 1 (processing) vẫn đang đăng', JSON.stringify(mid.legs.map((l) => l.state)));
 const done = await P.refreshPost(rec.postId);
 ok(done.legs.every((l) => l.state === 'published' && /^https:\/\//.test(l.url)), 'hỏi lại: đã đăng + link từng nền tảng', JSON.stringify(done.legs));
 ok(P.readHistory()[0].postId === rec.postId && P.readHistory()[0].legs[0].state === 'published', 'lịch sử lưu trạng thái mới');
 
+// V2: chống đăng trùng
+const sameInput = () => ({
+  video, accountIds: ['acc_yt_1', 'acc_tt_1'], caption: 'Bài chống trùng', tiktokConsent: true,
+  tiktok: { acc_tt_1: { privacyLevel: 'SELF_ONLY', allowComment: false, allowDuet: false, allowStitch: false } },
+});
+const k1 = P.publishKey({ ref: 'job/x', file: vid, accountIds: ['b', 'a'], caption: 'c', title: 't', at: null, tiktok: {}, aiLabel: false });
+const k2 = P.publishKey({ ref: 'job/x', file: vid, accountIds: ['a', 'b'], caption: 'c', title: 't', at: null, tiktok: {}, aiLabel: false });
+const k3 = P.publishKey({ ref: 'job/x', file: vid, accountIds: ['a', 'b'], caption: 'c2', title: 't', at: null, tiktok: {}, aiLabel: false });
+ok(k1 === k2 && k1 !== k3 && /^lumreels-[0-9a-f]{40}$/.test(k1), 'V2: khoá chống trùng cố định theo nội dung (không ngẫu nhiên)');
+const nPost0 = mock.state.posts.size; const nUp0 = mock.state.uploads.size;
+const d1 = await P.publishVideo(sameInput());
+const idem1 = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+const histRec = P.readHistory().find((r) => r.postId === d1.postId);
+ok(histRec?.idem === idem1 && histRec.base === idem1, 'V2: khoá được ghi vào lịch sử cùng bài', JSON.stringify({ h: histRec?.idem, idem1 }));
+const d2 = await P.publishVideo(sameInput());
+ok(d2.again === true && d2.postId === d1.postId && mock.state.posts.size === nPost0 + 1 && mock.state.uploads.size === nUp0 + 1, 'V2: bấm Đăng lần 2 → trả bài cũ, không tải/đăng lại', JSON.stringify({ again: d2.again, posts: mock.state.posts.size - nPost0 }));
+// mất lịch sử trên máy (vd. tắt app giữa chừng) → vẫn cùng khoá → Zernio trả lại bài cũ
+fs.writeFileSync(P.historyFile(), JSON.stringify(P.readHistory().filter((r) => r.postId !== d1.postId)));
+const d3 = await P.publishVideo(sameInput());
+const idem3 = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+ok(idem3 === idem1 && d3.postId === d1.postId && mock.state.posts.size === nPost0 + 1, 'V2: gửi lại cùng khoá → Zernio trả bài cũ, không có bài thứ 2', JSON.stringify({ idem3, idem1 }));
+// 409 duplicate_content (cùng chữ + file + tài khoản, khoá khác)
+const lastBody = [...mock.state.posts.values()].at(-1)._body;
+ex = await err(() => Z.createPost(lastBody, { idem: 'khac-' + Date.now() }));
+ok(ex?.code === 'duplicate' && ex.status === 409 && /24 giờ/.test(ex.message) && ex.retryable === false, 'V2: 409 duplicate_content → câu riêng "bài giống hệt"', ex?.message);
+
 // lỗi 1 nhánh + đăng lại
 const r2 = await P.publishVideo({ video, accountIds: ['acc_ig_1', 'acc_yt_1'], caption: 'FAILME thử lỗi' });
+await P.refreshPost(r2.postId);
 const s2 = await P.refreshPost(r2.postId);
 const ig = s2.legs.find((l) => l.platform === 'instagram');
 ok(s2.status === 'partial' && ig.state === 'failed' && ig.category === 'user_content' && /Sửa rồi đăng lại/.test(ig.fix) && /too short/.test(ig.error), 'nhánh lỗi: lý do + cách sửa', JSON.stringify(ig));
-const s3 = await P.retry(r2.postId);
-const s4 = s3.legs.every((l) => l.state !== 'failed') ? await P.refreshPost(r2.postId) : s3;
+await P.retry(r2.postId);
+await P.refreshPost(r2.postId);
+const s4 = await P.refreshPost(r2.postId);
 ok(s4.legs.every((l) => l.state === 'published'), 'đăng lại → đã đăng', JSON.stringify(s4.legs));
 
 // hẹn giờ
@@ -131,18 +214,26 @@ ex = await err(async () => P.checkLocalLimits([{ id: 'acc_yt_1', platform: 'yout
 ok(ex?.code === 'local_hour_cap', '25 bài/giờ mỗi tài khoản → chặn trước khi gọi Zernio');
 const tk = Array.from({ length: 15 }, (_, i) => ({ postId: 't' + i, createdAt: `2026-12-16T${String(i + 1).padStart(2, '0')}:00:00Z`, legs: [{ accountId: 'acc_tt_1', state: 'published' }] }));
 const tkAcc = [{ id: 'acc_tt_1', platform: 'tiktok', username: 'x' }];
-ex = await err(async () => P.checkLocalLimits(tkAcc, Date.parse('2026-12-16T20:00:00Z'), tk));
-ok(ex?.code === 'local_tiktok_day', 'TikTok 15 video/ngày (UTC) → chặn', ex?.code);
-ex = await err(async () => P.checkLocalLimits(tkAcc, Date.parse('2026-12-17T03:00:00Z'), tk));
-ok(ex === null, 'TikTok sang ngày UTC mới → cho đăng', ex?.code);
-ex = await err(async () => P.checkLocalLimits(tkAcc, Date.parse('2026-12-16T20:00:00Z'), tk.map((r) => ({ ...r, legs: [{ accountId: 'acc_tt_1', state: 'failed' }] }))));
-ok(ex === null, 'bài lỗi không tính vào giới hạn');
+let w = P.checkLocalLimits(tkAcc, Date.parse('2026-12-16T20:00:00Z'), tk);
+ok(w.length === 1 && /15 video trong 24 giờ qua/.test(w[0]), 'T2: TikTok 15 video/24 giờ → chỉ cảnh báo, không chặn', JSON.stringify(w));
+w = P.checkLocalLimits(tkAcc, Date.parse('2026-12-17T00:30:00Z'), tk);
+ok(w.length === 1, 'T2: 24 giờ trượt (không reset lúc 0 giờ UTC): 00:30 UTC hôm sau vẫn còn 15 bài trong cửa sổ', JSON.stringify(w));
+w = P.checkLocalLimits(tkAcc, Date.parse('2026-12-17T16:30:00Z'), tk);
+ok(w.length === 0, 'T2: quá 24 giờ kể từ bài cũ → hết cảnh báo', JSON.stringify(w));
+w = P.checkLocalLimits(tkAcc, Date.parse('2026-12-16T20:00:00Z'), tk.map((r) => ({ ...r, legs: [{ accountId: 'acc_tt_1', state: 'failed' }] })));
+ok(w.length === 0, 'bài lỗi không tính vào giới hạn');
 
 // 429 của Zernio
 K.saveZernioKey(SLOW, Z.zernioBase().origin);
 ex = await err(() => P.publishVideo({ video, accountIds: ['acc_yt_1'] }));
 ok(ex?.code === 'rate_limited' && ex.retryAfter === 120 && /2 phút/.test(ex.message) && !leaks(ex.message), '429 → câu dễ hiểu + thời gian chờ', ex?.message);
+const idemSlow = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+const pend = P.readHistory().find((r) => r.idem === idemSlow);
+ok(pend && pend.postId === null && pend.status === 'sending' && pend.retryNew === false && pend.lastError === 'rate_limited', 'V2: khoá ghi vào lịch sử TRƯỚC khi gửi; lỗi 429 → giữ khoá cho lần sau', JSON.stringify(pend));
 K.saveZernioKey(GOOD, Z.zernioBase().origin);
+const r6 = await P.publishVideo({ video, accountIds: ['acc_yt_1'] });
+const idemAfter = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+ok(idemAfter === idemSlow && r6.postId && !P.readHistory().some((r) => r.idem === idemSlow && !r.postId), 'V2: bấm lại sau lỗi → dùng lại đúng khoá, bản ghi chờ được thay bằng bài', JSON.stringify({ idemAfter, idemSlow }));
 
 // ---- 7. REST (router thật) ----
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
@@ -157,29 +248,44 @@ const A = `http://127.0.0.1:${app.address().port}`;
 const all = [];
 const call = async (method, p, body, headers = {}) => { const r = await fetch(A + p, { method, headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); all.push(t); let j = {}; try { j = JSON.parse(t); } catch { /* */ } return { status: r.status, j }; };
 let r = await call('GET', '/api/publish/state');
-ok(r.status === 200 && r.j.key.usable && r.j.mock === true && r.j.refUrl === 'https://zernio.com' && r.j.limits.perAccountHour === 25, 'GET /api/publish/state', JSON.stringify(r.j));
+ok(r.status === 200 && r.j.key.usable && r.j.mock === true && r.j.refUrl === 'https://zernio.com' && r.j.limits.perAccountHour === 25 && r.j.apiHost === new URL(mock.url).host, 'GET /api/publish/state', JSON.stringify(r.j));
 r = await call('GET', '/api/publish/accounts', null, { origin: 'https://evil.example' });
 ok(r.status === 403, 'origin lạ → 403');
 r = await call('GET', '/api/publish/accounts', null, { 'sec-fetch-site': 'cross-site' });
 ok(r.status === 403, 'Sec-Fetch-Site cross-site → 403');
 r = await call('GET', '/api/publish/accounts');
-ok(r.status === 200 && r.j.accounts.length === 4, 'GET /api/publish/accounts');
+ok(r.status === 200 && r.j.accounts.length === 5, 'GET /api/publish/accounts');
+r = await call('GET', '/api/publish/accounts/acc_tt_1/limits');
+ok(r.status === 200 && r.j.privacyLevels.length === 3 && r.j.interactions.comment === true, 'C1: GET /api/publish/accounts/:id/limits', JSON.stringify(r.j));
 r = await call('POST', '/api/publish/key', { key: 'abc' });
 ok(r.status === 400 && r.j.code === 'shape', 'POST key sai dạng → 400');
 await new Promise((x) => setTimeout(x, 1100));
 r = await call('POST', '/api/publish/key', { key: DEAD });
-ok(r.status === 200 && r.j.check.valid === false && r.j.check.code === 'bad_key' && r.j.key.hint === '…' + DEAD.slice(-4), 'POST key bị thu hồi → lưu + báo không hợp lệ', JSON.stringify(r.j.check));
+ok(r.status === 400 && r.j.saved === false && r.j.tried.code === 'bad_key' && r.j.code === 'bad_key' && r.j.key.hint === '…' + GOOD.slice(-4), 'V4: khoá bị thu hồi → KHÔNG lưu, giữ khoá đang chạy', JSON.stringify({ t: r.j.tried, h: r.j.key }));
+ok(K.readZernioKey().key === GOOD, 'V4: file credentials vẫn là khoá cũ');
 r = await call('GET', '/api/publish/accounts');
-ok(r.status === 401 && r.j.code === 'bad_key' && /Tạo khoá mới/.test(r.j.error), 'khoá sai → 401 + cách sửa', JSON.stringify(r.j));
+ok(r.status === 200 && r.j.accounts.length === 5, 'V4: khoá cũ vẫn đăng được sau khi dán nhầm khoá hỏng');
+await new Promise((x) => setTimeout(x, 1100));
+r = await call('POST', '/api/publish/key', { key: RO });
+ok(r.status === 400 && r.j.saved === false && r.j.code === 'read_only' && K.readZernioKey().key === GOOD, 'V4: khoá chỉ đọc → không lưu', JSON.stringify({ c: r.j.code }));
+await new Promise((x) => setTimeout(x, 1100));
+r = await call('POST', '/api/publish/key', { key: ZRK });
+ok(r.status === 200 && r.j.saved === true && r.j.check.valid === true && r.j.key.hint === '…' + ZRK.slice(-4) && K.readZernioKey().key === ZRK, 'V3: khoá zrk_ hợp lệ → lưu', JSON.stringify(r.j.key));
 await new Promise((x) => setTimeout(x, 1100));
 r = await call('POST', '/api/publish/key', { key: GOOD });
 ok(r.status === 200 && r.j.check.valid === true, 'POST key đúng → hợp lệ');
+// khoá hỏng khi CHƯA có khoá nào: báo lỗi, không lưu
+K.removeZernioKey();
+await new Promise((x) => setTimeout(x, 1100));
+r = await call('POST', '/api/publish/key', { key: DEAD });
+ok(r.status === 400 && r.j.saved === false && r.j.key.present === false, 'V4: chưa có khoá + dán khoá hỏng → không lưu gì');
+K.saveZernioKey(GOOD, Z.zernioBase().origin);
 r = await call('POST', '/api/publish', { video: 'job/khong-co-job-nay', accountIds: ['acc_yt_1'] });
 ok(r.status === 404 && r.j.code === 'no_video', 'POST /api/publish video không có → 404 no_video', JSON.stringify(r.j));
 r = await call('GET', '/api/publish/posts');
-ok(r.status === 200 && r.j.posts.length >= 3, 'GET /api/publish/posts (lịch sử)');
+ok(r.status === 200 && r.j.posts.length >= 3 && r.j.posts.every((x) => x.postId), 'GET /api/publish/posts (lịch sử, bỏ bản ghi đang gửi)');
 r = await call('GET', '/api/publish/posts/' + rec.postId);
-ok(r.status === 200 && r.j.legs.length === 3, 'GET /api/publish/posts/:id');
+ok(r.status === 200 && r.j.legs.length === 4, 'GET /api/publish/posts/:id');
 r = await call('GET', '/api/publish/videos');
 ok(r.status === 200 && Array.isArray(r.j.videos), 'GET /api/publish/videos');
 await new Promise((x) => setTimeout(x, 1100));
