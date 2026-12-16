@@ -501,6 +501,7 @@
         ${j.status === 'waiting_agent' ? `<div class="cmd">${esc(t('job.agent', { prompt: j.paths?.prompt, scene: j.paths?.scene, id: j.id }))}</div>` : ''}
         <div class="links">
           ${j.links?.mp4 ? `<a href="${j.links.mp4}" download>${esc(t('job.mp4'))}</a>` : ''}
+          ${j.status === 'done' && j.links?.mp4 ? `<button type="button" class="to-publish" data-publish="job/${j.id}">${esc(t('job.publish'))}</button>` : ''}
           ${j.links?.preview ? `<a href="${j.links.preview}" target="_blank" rel="noopener">${esc(t('job.preview'))}</a>` : ''}
           <a href="${j.links?.prompt}" target="_blank" rel="noopener">Prompt</a>
           ${j.links?.brief ? `<a href="${j.links.brief}" target="_blank" rel="noopener">Brief</a>` : ''}

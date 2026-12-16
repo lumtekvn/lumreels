@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/studio/broll.css" />
 <link rel="stylesheet" href="/packs-panel.css" />
 <link rel="stylesheet" href="/doctor-panel.css" />
+<link rel="stylesheet" href="/publish-panel.css" />
 </head>
 <body>
 <header class="top">
@@ -33,6 +34,7 @@
   <button type="button" class="tab" role="tab" data-tab="tpl" aria-selected="true" aria-controls="tplTab"><span data-i18n="tabs.tpl">Dựng từ mẫu</span></button>
   <button type="button" class="tab" role="tab" data-tab="edit" aria-selected="false" aria-controls="editTab"><span data-i18n="tabs.edit">Edit video của bạn</span><span class="new" data-i18n="tabs.new">MỚI</span></button>
   <button type="button" class="tab" role="tab" data-tab="long" aria-selected="false" aria-controls="longTab"><span data-i18n="tabs.long">Cắt clip dài</span><span class="new" data-i18n="tabs.new">MỚI</span></button>
+  <button type="button" class="tab tab-pub" role="tab" data-tab="publish" aria-selected="false" aria-controls="publishTab"><span data-i18n="tabs.publish">Đăng</span><span class="new" data-i18n="tabs.new">MỚI</span></button>
 </nav>
 
 <main class="layout" id="tplTab" role="tabpanel">
@@ -298,6 +300,8 @@
 
 <section class="edit-wrap lg cr" id="longTab" role="tabpanel" aria-label="Cắt clip dài thành reels" data-i18n-aria="lg.h1" hidden></section>
 
+<section class="edit-wrap pub" id="publishTab" role="tabpanel" aria-label="Đăng lên mạng xã hội" data-i18n-aria="pub.aria" hidden></section>
+
 <footer class="app-foot">
   <button type="button" data-log-kind="server" data-i18n="log.appBtn">Nhật ký app</button>
 </footer>
@@ -320,5 +324,6 @@
 <script type="module" src="/studio/from-reel.js"></script>
 <script src="/packs-panel.js"></script>
 <script src="/learn-panel.js"></script>
+<script src="/publish-panel.js"></script>
 </body>
 </html>

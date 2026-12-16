@@ -19,6 +19,7 @@
     'tabs.tpl': 'Dựng từ mẫu',
     'tabs.edit': 'Edit video của bạn',
     'tabs.long': 'Cắt clip dài',
+    'tabs.publish': 'Đăng',
     'tabs.new': 'MỚI',
 
     'pick.h': 'Chọn mẫu',
@@ -248,6 +249,7 @@
     'job.errTail': '. Xem log, sửa cảnh rồi bấm Render lại.',
     'job.agent': 'Agent đọc: {prompt}\nViết: {scene}\nRồi chạy: node cli.mjs render {id}',
     'job.mp4': 'Tải MP4',
+    'job.publish': 'Đăng',
     'job.preview': 'Preview 16 khung',
     'job.rerender': 'Render lại',
     'job.render': 'Render',
@@ -1153,6 +1155,7 @@
     'tabs.tpl': 'From a template',
     'tabs.edit': 'Edit your video',
     'tabs.long': 'Long video to reels',
+    'tabs.publish': 'Publish',
     'tabs.new': 'NEW',
 
     'pick.h': 'Pick a template',
@@ -1382,6 +1385,7 @@
     'job.errTail': '. Check the log, fix the scenes, then hit Re-render.',
     'job.agent': 'Agent reads: {prompt}\nWrites: {scene}\nThen run: node cli.mjs render {id}',
     'job.mp4': 'Download MP4',
+    'job.publish': 'Publish',
     'job.preview': '16-frame preview',
     'job.rerender': 'Re-render',
     'job.render': 'Render',
