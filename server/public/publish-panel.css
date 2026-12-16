@@ -60,7 +60,10 @@
 .pb-vid.on { background: var(--accent-soft); }
 .pb-thumb { position: relative; display: block; width: 100%; border-radius: 8px; overflow: hidden; background: var(--bg); max-height: 240px; }
 .pb-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+/* ảnh bìa = 1 ô của preview.jpg (lưới 4x4 khung): ảnh to gấp 4, dời sang ô thứ 3 hàng đầu */
+.pb-cover img { position: absolute; top: 0; left: 0; width: 400%; height: 400%; max-width: none; transform: translateX(-50%); display: block; pointer-events: none; }
 .pb-tick { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 700 18px/1 var(--sans); }
+.pb-tick[hidden] { display: none; }
 .pb-vt { font: 700 13px/1.4 var(--sans); margin-top: 8px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 .pb-accs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -81,6 +84,14 @@
 .pb-check { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--panel); cursor: pointer; font: 400 16px/1.4 var(--sans); }
 .pb-check input { margin-top: 2px; }
 .pb-check .pb-micro { margin-top: 2px; }
+.pb-check.off { cursor: not-allowed; color: var(--ink-3); }
+
+/* TikTok: chọn ai được xem (không có mặc định) + bình luận/duet/stitch */
+.pb-ttacc { background: var(--panel); border-radius: 12px; padding: 4px 16px 16px; margin-bottom: 12px; }
+.pb-ttacc .pb-check { background: var(--panel-2); margin-top: 8px; }
+.pb-ttacc .pb-label { margin-top: 12px; }
+.pb-sel { appearance: auto; cursor: pointer; color-scheme: dark; }
+.pb-post-err { font-weight: 700; }
 
 .pb-go { position: sticky; bottom: 12px; background: var(--bg); padding: 12px 0 4px; }
 
@@ -102,6 +113,8 @@
 
 @media (max-width: 960px) {
   .pb-main { grid-template-columns: minmax(0, 1fr); }
+  /* 1 cột: nút Đăng nằm ngay dưới "Khi nào", không dính đáy màn (dính thì che "Khi nào" + ô xác nhận TikTok) */
+  .pb-go { position: static; padding-top: 0; }
   .pb-steps { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
