@@ -251,3 +251,30 @@ export function cachedCheck(key) {
 export function markKeyRejected(key, status) {
   if (key) cache.set(fp(key), { at: Date.now(), result: { valid: false, status, code: status === 403 ? 'forbidden' : 'invalid', checkedAt: new Date().toISOString() } });
 }
+
+// ---- khoá Zernio (đăng video lên TikTok / Instagram / YouTube…, publish/zernio.mjs): cùng file, cùng cách siết quyền ----
+//   credentials.json: { zernioKey: { key, origin, savedAt } }
+//   origin = scheme://host:port của API Zernio lúc lưu: đổi địa chỉ API (ZERNIO_BASE_URL) sang host khác thì khoá cũ KHÔNG được gửi đi.
+/** Khoá Zernio hợp lệ về hình thức: "sk_" + 20–200 ký tự chữ/số/gạch (tài liệu: sk_ + 64 ký tự hex). */
+export const zernioKeyShapeOk = (k) => typeof k === 'string' && /^sk_[A-Za-z0-9_-]{20,200}$/.test(k);
+/** { key, origin } đã lưu trong app, hoặc null. */
+export function readZernioKey() {
+  const e = readCred().zernioKey;
+  return e && typeof e === 'object' && zernioKeyShapeOk(e.key) ? { key: e.key, origin: typeof e.origin === 'string' ? e.origin : null } : null;
+}
+/** Lưu khoá Zernio (ghi đè). Trả { hint, restricted }. */
+export function saveZernioKey(key, origin) {
+  const k = String(key || '').trim();
+  if (!zernioKeyShapeOk(k)) throw Object.assign(new Error('Khoá Zernio không đúng dạng: dán nguyên khoá bắt đầu bằng sk_, không có dấu cách.'), { code: 'shape' });
+  const data = readCred({ forWrite: true });
+  data.zernioKey = { key: k, origin, savedAt: new Date().toISOString() };
+  return { hint: keyHint(k), restricted: writeCred(data) };
+}
+/** Xoá khoá Zernio đã lưu (giữ các mục khác). */
+export function removeZernioKey() {
+  const data = readCred({ forWrite: true });
+  if (!('zernioKey' in data)) return false;
+  delete data.zernioKey;
+  writeCred(data);
+  return true;
+}

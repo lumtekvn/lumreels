@@ -28,6 +28,15 @@ import { handleDraftRoute, initDrafts } from '../packs/drafts-http.mjs';
 import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
+import { handlePublishRoute } from '../publish/http.mjs';
+
+// Chế độ demo tab "Đăng" (không cần khoá thật): LUMREELS_ZERNIO_MOCK=1 bật máy chủ Zernio giả trên 127.0.0.1.
+if (process.env.LUMREELS_ZERNIO_MOCK === '1') {
+  const { startMockZernio } = await import('../publish/mock-zernio.mjs');
+  const mock = await startMockZernio();
+  process.env.ZERNIO_BASE_URL = mock.url;
+  console.log(`[publish] Zernio GIẢ (demo): ${mock.url}`);
+}
 
 installLogCapture(ROOT); // log server vào ring buffer (GET /api/logs/server)
 
@@ -269,6 +278,8 @@ const server = http.createServer(async (req, res) => {
     if (await handleVoiceRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Tạo mẫu từ video (packs/drafts-http.mjs): job dựng thử đi qua hàng đợi chung ----
     if (await handleDraftRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS, runTest: draftTestRunner })) return;
+    // ---- Đăng video qua Zernio (publish/http.mjs) ----
+    if (await handlePublishRoute(req, res, p, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- Kiểm tra máy + khoá Anthropic (server/doctor.mjs) ----
     if (await handleDoctorRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- API ----

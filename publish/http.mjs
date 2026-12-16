@@ -1,0 +1,110 @@
+// REST cho tab "Đăng" (đăng video qua Zernio). Chỉ nhận từ chính app (Origin / Sec-Fetch-Site) hoặc curl/agent cục bộ.
+//   GET    /api/publish/state            { key{present,usable,source,hint}, check, refUrl, keysUrl, dashUrl, mock, limits }
+//   POST   /api/publish/key   { key }    lưu khoá vào ~/.lumreels/credentials.json rồi kiểm ngay (GET /auth/verify)
+//   POST   /api/publish/key/test         kiểm khoá đang dùng
+//   DELETE /api/publish/key              xoá khoá đã lưu trong app
+//   GET    /api/publish/accounts         tài khoản mạng xã hội đã kết nối trên Zernio
+//   GET    /api/publish/videos           video đã dựng xong (job + edit)
+//   POST   /api/publish   { video: "job/<id>"|"edit/<id>", accountIds[], caption, hashtags, title?, scheduledFor?, tiktokConsent, aiLabel }
+//   GET    /api/publish/posts            lịch sử đăng trên máy này
+//   GET    /api/publish/posts/:id        hỏi lại trạng thái từng nền tảng
+//   POST   /api/publish/posts/:id/retry  đăng lại các nền tảng lỗi
+// Lỗi: { error: câu tiếng Việt, code } (giao diện dịch theo code). Không bao giờ trả khoá: chỉ 4 ký tự cuối.
+import { saveZernioKey, removeZernioKey, zernioKeyShapeOk } from '../generator/user-key.mjs';
+import { ZernioError, verifyKey, listAccounts, keyInfo, zernioBase, ZERNIO_REF_URL, ZERNIO_KEYS_URL, ZERNIO_DASH_URL, LIMITS, CAPTION_MAX } from './zernio.mjs';
+import { listVideos, publishVideo, readHistory, refreshPost, retry } from './publish.mjs';
+
+let lastCheck = null; // { hint, result }
+let lastKeyOp = 0;
+const CRED_ERR = new Set(['cred_corrupt', 'cred_unreadable', 'restrict']);
+
+function sameApp(req, originOk) {
+  const site = String(req.headers['sec-fetch-site'] || '');
+  if (site && !['same-origin', 'none'].includes(site)) return false;
+  if (req.headers.origin !== undefined && !originOk(req)) return false;
+  return true;
+}
+const errBody = (e) => (e instanceof ZernioError ? e.toJSON() : { error: String(e?.message || e), code: e?.code || 'error' });
+const errStatus = (e) => {
+  if (!(e instanceof ZernioError)) return CRED_ERR.has(e?.code) ? 409 : e?.code === 'shape' ? 400 : 500;
+  if (['no_key', 'key_origin', 'bad_key'].includes(e.code)) return 401;
+  if (['rate_limited', 'local_hour_cap', 'local_tiktok_day', 'publish_busy'].includes(e.code)) return 429;
+  if (['network', 'server', 'upload'].includes(e.code)) return 502;
+  if (e.code === 'not_found' || e.code === 'no_video') return 404;
+  if (e.code === 'payment') return 402;
+  if (e.code === 'forbidden') return 403;
+  return 400;
+};
+
+function state() {
+  const key = keyInfo();
+  return {
+    key, check: lastCheck && lastCheck.hint === key.hint ? lastCheck.result : null,
+    refUrl: ZERNIO_REF_URL, keysUrl: ZERNIO_KEYS_URL, dashUrl: ZERNIO_DASH_URL,
+    mock: !!zernioBase()?.local, limits: LIMITS, captionMax: CAPTION_MAX,
+  };
+}
+
+/** Router. Trả true nếu đã xử lý. */
+export async function handlePublishRoute(req, res, p, { send, readBody, originOk }) {
+  if (p !== '/api/publish' && !p.startsWith('/api/publish/')) return false;
+  if (originOk && !sameApp(req, originOk)) { send(res, 403, { error: 'origin không hợp lệ' }); return true; }
+  try {
+    if (p === '/api/publish/state' && req.method === 'GET') { send(res, 200, state()); return true; }
+    if (p === '/api/publish/key' || p === '/api/publish/key/test') {
+      if (!['POST', 'DELETE'].includes(req.method) || (p.endsWith('/test') && req.method !== 'POST')) { send(res, 405, { error: 'method' }); return true; }
+      if (Date.now() - lastKeyOp < 1000) { send(res, 429, { error: 'Bấm chậm lại chút (cách nhau 1 giây)', code: 'slow_down' }); return true; }
+      lastKeyOp = Date.now();
+      if (req.method === 'DELETE') {
+        const removed = removeZernioKey();
+        lastCheck = null;
+        console.log(`[publish] xoá khoá Zernio trong app (${removed ? 'đã xoá' : 'không có'})`);
+        send(res, 200, { removed, ...state() });
+        return true;
+      }
+      if (p === '/api/publish/key') {
+        const body = await readBody(req, 4096);
+        const k = typeof body.key === 'string' ? body.key.trim() : '';
+        if (!zernioKeyShapeOk(k)) { send(res, 400, { error: 'Khoá Zernio không đúng dạng: dán nguyên khoá bắt đầu bằng sk_, không có dấu cách.', code: 'shape' }); return true; }
+        const base = zernioBase();
+        if (!base) { send(res, 400, errBody(new ZernioError('bad_url'))); return true; }
+        const saved = saveZernioKey(k, base.origin);
+        const result = await verifyKey(k);
+        lastCheck = { hint: saved.hint, result };
+        console.log(`[publish] lưu khoá Zernio ${saved.hint} (siết quyền file: ${saved.restricted ? 'có' : 'không'}), kiểm: ${result.code}`);
+        send(res, 200, { saved: true, restricted: saved.restricted, ...state() });
+        return true;
+      }
+      const info = keyInfo();
+      const result = info.usable ? await verifyKey() : { valid: false, code: info.present ? 'key_origin' : 'no_key', checkedAt: new Date().toISOString() };
+      lastCheck = { hint: info.hint, result };
+      console.log(`[publish] kiểm khoá Zernio ${info.hint || '(không có)'}: ${result.code}`);
+      send(res, 200, state());
+      return true;
+    }
+    if (p === '/api/publish/accounts' && req.method === 'GET') { send(res, 200, { accounts: await listAccounts() }); return true; }
+    if (p === '/api/publish/videos' && req.method === 'GET') { send(res, 200, { videos: await listVideos() }); return true; }
+    if (p === '/api/publish/posts' && req.method === 'GET') { send(res, 200, { posts: readHistory().slice(0, 30) }); return true; }
+    if (p === '/api/publish' && req.method === 'POST') {
+      const b = await readBody(req, 32 * 1024);
+      const rec = await publishVideo({
+        video: typeof b.video === 'string' ? b.video : '', accountIds: Array.isArray(b.accountIds) ? b.accountIds : [],
+        caption: typeof b.caption === 'string' ? b.caption : undefined, hashtags: typeof b.hashtags === 'string' || Array.isArray(b.hashtags) ? b.hashtags : undefined,
+        title: typeof b.title === 'string' ? b.title : undefined, scheduledFor: typeof b.scheduledFor === 'string' ? b.scheduledFor : undefined,
+        tiktokConsent: b.tiktokConsent === true, aiLabel: b.aiLabel === true, source: 'web',
+      }, { log: (l) => console.log(l) });
+      console.log(`[publish] bài ${rec.postId}: ${rec.legs.map((l) => `${l.platform}=${l.state}`).join(', ')}`);
+      send(res, 201, rec);
+      return true;
+    }
+    let m = /^\/api\/publish\/posts\/([\w-]{1,80})$/.exec(p);
+    if (m && req.method === 'GET') { send(res, 200, await refreshPost(m[1])); return true; }
+    m = /^\/api\/publish\/posts\/([\w-]{1,80})\/retry$/.exec(p);
+    if (m && req.method === 'POST') { const r = await retry(m[1]); console.log(`[publish] đăng lại ${m[1]}`); send(res, 200, r); return true; }
+    send(res, 404, { error: 'không có API này' });
+  } catch (e) {
+    if (!(e instanceof ZernioError) && !CRED_ERR.has(e?.code) && e?.code !== 'shape') console.error('[publish]', e?.message);
+    send(res, errStatus(e), errBody(e));
+  }
+  return true;
+}
