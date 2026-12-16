@@ -3,10 +3,12 @@
 //   { enabled, accountIds[], when: 'now'|'at', time: 'HH:MM' (giờ cố định trên máy, lần tới), aiLabel }
 // Luật TikTok: chế độ tự động KHÔNG chọn hộ quyền riêng tư → TikTok luôn gửi vào hộp nháp (Creator Inbox, platformOptions.draft),
 //   người dùng tự chọn ai xem + bấm đăng trong app TikTok. Các mạng khác đăng thẳng.
-// Chống đăng trùng: mỗi video chỉ tự đăng 1 lần (done[ref]); chú thích AI lưu lại (captions[ref]) để lần thử lại dùng đúng chữ cũ
-//   → cùng Idempotency-Key (publishVideo). Lỗi ghi vào lịch sử (recordAutoError) để hiện ở mục "Đã gửi".
+// Chống đăng trùng: mỗi video chỉ tự đăng 1 lần (done[ref], KHÔNG cắt bớt: video cũ không bao giờ bị đăng lại vì rơi khỏi danh sách);
+//   Idempotency-Key cố định theo ref (lumreels-auto-<băm ref>, không phụ thuộc giờ hẹn / chú thích); giờ hẹn lần đầu lưu ở sched[ref]
+//   để lần thử lại gửi đúng thân cũ; chú thích AI lưu ở captions[ref]. Lỗi ghi vào lịch sử (recordAutoError) để hiện ở mục "Đã gửi".
 // Gắn vào server: generator/jobs.mjs onJobDone → autoOnJobDone (chỉ khi server đang chạy; lệnh CLI không tự đăng).
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { userHome } from '../generator/user-key.mjs';
 import { ZernioError } from './zernio.mjs';
@@ -15,7 +17,9 @@ import { writeCaption } from './caption-ai.mjs';
 
 export const autoFile = () => path.join(userHome(), 'publish-auto.json');
 const ID_RE = /^[\w-]{1,80}$/;
-const KEEP = 200; // số video nhớ đã tự đăng / chú thích đã viết
+const KEEP = 200; // số chú thích / giờ hẹn nhớ lại cho lần thử lại (done[ref] thì giữ hết)
+/** Khoá chống trùng của Tự động đăng: chỉ theo video. */
+export const autoIdem = (ref) => 'lumreels-auto-' + crypto.createHash('sha256').update(String(ref)).digest('hex').slice(0, 40);
 export const AUTO_DEFAULT = Object.freeze({ enabled: false, accountIds: [], when: 'now', time: '19:00', aiLabel: false });
 
 function readRaw() {
@@ -33,21 +37,23 @@ const trim = (obj) => Object.fromEntries(Object.entries(obj && typeof obj === 'o
 export function normAuto(x = {}) {
   const ids = Array.isArray(x.accountIds) ? [...new Set(x.accountIds.map(String).filter((s) => ID_RE.test(s)))].slice(0, 20) : [];
   const time = typeof x.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.time) ? x.time : AUTO_DEFAULT.time;
-  return { enabled: x.enabled === true, accountIds: ids, when: x.when === 'at' ? 'at' : 'now', time, aiLabel: x.aiLabel === true };
+  // không bật được khi chưa chọn tài khoản nào
+  return { enabled: x.enabled === true && ids.length > 0, accountIds: ids, when: x.when === 'at' ? 'at' : 'now', time, aiLabel: x.aiLabel === true };
 }
 export const readAuto = () => normAuto(readRaw());
-/** Lưu cài đặt (giữ trạng thái done/captions). Trả cài đặt mới. */
+/** Lưu cài đặt (giữ trạng thái done/captions/sched). Trả cài đặt mới. Bật mà chưa có tài khoản → ném no_account. */
 export function saveAuto(input = {}) {
   const raw = readRaw();
   const next = normAuto({ ...normAuto(raw), ...input });
-  writeRaw({ ...raw, ...next, done: trim(raw.done), captions: trim(raw.captions) });
+  if (input.enabled === true && !next.enabled) throw new ZernioError('no_account');
+  writeRaw({ ...raw, ...next, done: { ...(raw.done || {}) }, captions: trim(raw.captions), sched: trim(raw.sched) });
   return next;
 }
 function patchState(fn) {
   const raw = readRaw();
-  const st = { done: { ...(raw.done || {}) }, captions: { ...(raw.captions || {}) } };
+  const st = { done: { ...(raw.done || {}) }, captions: { ...(raw.captions || {}) }, sched: { ...(raw.sched || {}) } };
   fn(st);
-  writeRaw({ ...raw, done: trim(st.done), captions: trim(st.captions) });
+  writeRaw({ ...raw, done: st.done, captions: trim(st.captions), sched: trim(st.sched) });
 }
 
 /** Lần tới của giờ cố định HH:MM (giờ máy), cách bây giờ ít nhất 2 phút. Trả ISO UTC. */
@@ -98,10 +104,18 @@ async function autoPostNow(ref, { force = false, ai, brief, video, log = () => {
       patchState((s) => { s.captions[ref] = cap; });
     } catch (e) { return fail(e); }
   }
-  // 2) đăng: TikTok vào hộp nháp; đang có lần đăng khác thì chờ (tối đa ~5 phút)
+  // 2) giờ hẹn: lần đầu tính rồi lưu; thử lại dùng đúng giờ đó (còn ở tương lai), đã qua giờ thì đăng ngay (cùng khoá chống trùng)
+  let at = raw.sched?.[ref];
+  if (at === undefined) {
+    at = cfg.when === 'at' ? nextAt(cfg.time, now) : null;
+    patchState((s) => { s.sched[ref] = at; });
+  }
+  const atMs = Date.parse(at || '');
+  // 3) đăng: TikTok vào hộp nháp; đang có lần đăng khác thì chờ (tối đa ~5 phút)
   const input = {
     video: video || ref, accountIds: cfg.accountIds, caption: cap.caption, hashtags: cap.tags,
-    scheduledFor: cfg.when === 'at' ? nextAt(cfg.time, now) : undefined, tiktokDraft: true, aiLabel: cfg.aiLabel, source: 'auto',
+    scheduledFor: Number.isFinite(atMs) && atMs > Date.now() + 60_000 ? at : undefined, tiktokDraft: true, aiLabel: cfg.aiLabel, source: 'auto',
+    idemBase: autoIdem(ref),
   };
   for (let i = 0; ; i++) {
     try {

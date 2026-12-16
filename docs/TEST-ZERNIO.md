@@ -46,11 +46,23 @@ npm start        # opens http://127.0.0.1:4400
 8. Choose **Post now** or **Schedule** (pick a time), then press **Publish**.
 9. Watch the status under **Sent**: each platform shows *Publishing*, then *Published* with a **View post** link, or *Failed* with how to fix it and a **Retry** button. **Refresh** asks Zernio again.
 
-Want to try the screens without posting anything? Start with `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio on this computer, any key shaped like `sk_` plus 20 or more letters and digits works).
+Want to try the screens without posting anything? Start the app with a fake Zernio on this computer (any key shaped like `sk_` plus 20 or more letters and digits works). Quit the running app first, then in the app folder:
+
+```bash
+LUMREELS_ZERNIO_MOCK=1 npm start            # macOS / Linux
+```
+
+```bat
+set LUMREELS_ZERNIO_MOCK=1 && npm start     & rem Windows cmd
+```
+
+```powershell
+$env:LUMREELS_ZERNIO_MOCK = '1'; npm start  # Windows PowerShell
+```
 
 ## 3. Try the CLI and MCP (optional)
 
-Run these in the app folder. The CLI uses the key saved in the app, or `ZERNIO_API_KEY`.
+Run these in the app folder. The CLI uses the key saved in the app, or `ZERNIO_API_KEY`. Output is in English (set `LUMREELS_LANG=vi` for Vietnamese). The YouTube title is the first line of the caption unless you pass `--title`.
 
 ```bash
 node cli.mjs publish-accounts
@@ -67,7 +79,7 @@ MCP (Claude Desktop, Claude Code, Cursor, any MCP client):
 { "mcpServers": { "lumreels": { "command": "node", "args": ["/full/path/to/lumreels/mcp/server.mjs"] } } }
 ```
 
-Tools: `list_publish_accounts`, `publish_video` (pass `file` with an absolute path to an `.mp4`/`.mov`, or `video` for a video made in the app), `get_publish_status`. Try asking the agent: *"List my publish accounts, then post /Users/me/Movies/test.mp4 to my YouTube account with the caption 'Test'."*
+Tools: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status`. For safety the agent can only post files LumReels already holds: pass `video` as `file/<id>` (a file you added in the Publish tab; `list_publish_videos` lists them), `job/<id>` or `edit/<id>`, or `file` with an absolute path inside the LumReels data folders or `OUTPUT_DIR`. Any other file on disk: add it in the Publish tab first, or use the CLI `--file`. Try asking the agent: *"List my publish accounts, then post my latest uploaded video to my YouTube account with the caption 'Test'."*
 
 ## 4. Send feedback
 

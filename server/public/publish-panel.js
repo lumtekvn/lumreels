@@ -341,7 +341,7 @@
   const S = {
     state: null, videos: null, accounts: null, accErr: null, posts: [], ...blankForm(), limits: {}, busy: false, err: '', note: '', postErr: {},
     keyEdit: false, keyBusy: false, keyMsg: null, showAll: false, showAllPosts: false, loaded: false, timer: null, vidGrid: null,
-    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false, up: null, upMsg: null,
+    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false, up: null, upMsg: null, loading: false, autoSetup: false,
   };
 
   // ---- dựng DOM nhỏ gọn ----
@@ -370,8 +370,10 @@
 
   // ---- nạp dữ liệu ----
   async function load() {
-    S.loaded = true;
-    try { S.state = await api('GET', '/api/publish/state'); S.auto = S.state.auto || null; } catch { S.state = null; render(); return; }
+    S.loaded = true; S.loading = true;
+    render(); // khung chờ trong lúc hỏi server
+    try { S.state = await api('GET', '/api/publish/state'); S.auto = S.state.auto || null; } catch { S.state = null; S.loading = false; render(); return; }
+    S.loading = false;
     render();
     const jobs = [api('GET', '/api/publish/videos').then((j) => { S.videos = j.videos; }).catch(() => { S.videos = []; })];
     if (!needKey()) jobs.push(loadAccounts(), loadPosts());
@@ -414,7 +416,8 @@
   function pickVideo(ref) {
     S.pick = ref; S.note = ''; S.capErr = null;
     const v = S.videos?.find((x) => x.ref === ref);
-    if (v && S.captionFor !== ref) { S.caption = v.caption || v.title || ''; S.captionFor = ref; S.capEdited = false; }
+    // chú thích điền sẵn chỉ từ kịch bản (video dựng từ mẫu); file tự tải lên / edit: không lấy tên file làm chú thích
+    if (v && S.captionFor !== ref) { S.caption = v.caption || (v.kind === 'job' ? v.title || '' : ''); S.captionFor = ref; S.capEdited = false; }
     if (S.videos && S.videos.findIndex((x) => x.ref === ref) >= VID_SHOW) S.showAll = true;
     // ô hashtag trống → AI tự điền (1 lần cho mỗi video; không ghi đè chú thích người dùng đã sửa).
     // File tự tải lên: không tự gọi AI (chỉ có tên file; người dùng tự viết hoặc bấm "Viết bằng AI").
@@ -449,7 +452,8 @@
   function render() {
     const keep = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.f : null;
     root.replaceChildren(head());
-    if (!S.state) { root.append(el('p', 'pb-note', S.loaded ? t('pub.loadErr') : t('pub.loading'))); return; }
+    if (!S.state && (S.loading || !S.loaded)) { root.append(skeleton()); return; }
+    if (!S.state) { root.append(el('p', 'pb-note pb-bad', t('pub.loadErr'), { role: 'alert' })); return; }
     if (needKey()) root.append(keyView());
     else root.append(mainView());
     if (keep) root.querySelector(`[data-f="${CSS.escape(keep)}"]`)?.focus();
@@ -561,7 +565,7 @@
     if (pickedTikTok().length) left.append(ttSec());
     left.append(resultsSec());
     const right = el('div', 'pb-col pb-right');
-    if (S.auto?.enabled) right.append(autoPanel());
+    if (S.auto?.enabled || S.autoSetup) right.append(autoPanel());
     const form = el('div', 'pb-form');
     form.append(captionSec(), whenSec(), goSec());
     right.append(form);
@@ -574,15 +578,23 @@
     const on = !!S.auto?.enabled;
     const b = el('button', 'pb-switch' + (on ? ' on' : ''), null, { type: 'button', role: 'switch', 'aria-checked': String(on), 'data-f': 'autoSw' });
     b.append(el('span', 'pb-knob', null, { 'aria-hidden': 'true' }), el('span', null, t('pub.au.sw')));
-    b.addEventListener('click', () => saveAuto({ enabled: !on }));
+    b.addEventListener('click', () => {
+      // chưa chọn tài khoản: chỉ mở khung chọn (server không cho bật khi chưa có tài khoản); chọn tài khoản đầu tiên thì bật
+      if (on || S.autoSetup) { S.autoSetup = false; if (on) saveAuto({ enabled: false }); else render(); return; }
+      if (S.auto?.accountIds?.length) saveAuto({ enabled: true });
+      else { S.autoSetup = true; render(); }
+    });
     return b;
   }
   async function saveAuto(patch) {
     const prev = S.auto;
-    S.auto = { ...(S.auto || { enabled: false, accountIds: [], when: 'now', time: '19:00', aiLabel: false }), ...patch };
+    const next = { ...(S.auto || { enabled: false, accountIds: [], when: 'now', time: '19:00', aiLabel: false }), ...patch };
+    if (S.autoSetup && next.accountIds.length) next.enabled = true; // đang mở khung chọn: tick tài khoản đầu tiên là bật
+    if (next.enabled && !next.accountIds.length) { next.enabled = false; S.autoSetup = true; } // bỏ tick hết: tắt, giữ khung mở
+    S.auto = next;
     S.autoErr = false;
     render();
-    try { S.auto = await api('POST', '/api/publish/auto', S.auto); } catch { S.auto = prev; S.autoErr = true; }
+    try { S.auto = await api('POST', '/api/publish/auto', S.auto); if (S.auto.enabled) S.autoSetup = false; } catch { S.auto = prev; S.autoErr = true; }
     render(); poll();
   }
   function autoPanel() {
@@ -633,7 +645,9 @@
     if (!S.videos.length) {
       // máy chưa dựng video nào: lối chính là dùng 1 file có sẵn
       const empty = el('div', 'pb-fempty');
-      empty.append(el('p', 'pb-fe-t', t('pub.f.none')), fileButton(true), upStatus() || micro(t('pub.f.hint', { gb: maxGb() })));
+      const hint = micro(t('pub.f.hint', { gb: maxGb() }));
+      hint.id = 'pbFileHintV';
+      empty.append(el('p', 'pb-fe-t', t('pub.f.none')), fileButton(true), upStatus() || hint);
       box.append(empty);
       return section(t('pub.v.h'), box, 'pb-vsec');
     }
@@ -653,11 +667,23 @@
     const wrap = el('span', 'pb-file');
     const input = el('input', null, null, { type: 'file', accept: '.mp4,.mov,video/mp4,video/quicktime', hidden: true, 'data-f': 'fileIn', tabindex: '-1', 'aria-hidden': 'true' });
     const b = el('button', big ? 'pb-pri pb-fbig' : 'pb-sec-btn', upLabel() || t(big ? 'pub.f.big' : 'pub.f.btn'),
-      { type: 'button', 'data-f': big ? 'fileBig' : 'fileBtn', disabled: !!S.up, 'aria-busy': S.up ? 'true' : null, title: t('pub.f.hint', { gb: maxGb() }) });
+      // tên đọc ra = đúng chữ trên nút; gợi ý MP4/MOV đi qua aria-describedby (khối trống: dòng gợi ý đang hiện; còn lại: chữ ẩn)
+      { type: 'button', 'data-f': big ? 'fileBig' : 'fileBtn', disabled: !!S.up, 'aria-busy': S.up ? 'true' : null, 'aria-describedby': big ? 'pbFileHintV' : 'pbFileHintS' });
     b.addEventListener('click', () => input.click());
     input.addEventListener('change', () => { const f = input.files && input.files[0]; input.value = ''; if (f) sendFile(f); });
     wrap.append(b, input);
+    if (!big) wrap.append(el('span', 'pb-sr', t('pub.f.hint', { gb: maxGb() }), { id: 'pbFileHintS' }));
     return wrap;
+  }
+  /** Khung chờ lúc tab đang tải: giữ bố cục 2 cột, có chữ "Đang tải…" cho trình đọc màn hình. */
+  function skeleton() {
+    const w = el('div', 'pb-main pb-skel-wrap', null, { 'aria-busy': 'true' });
+    const left = el('div', 'pb-col');
+    left.append(el('p', 'pb-micro', t('pub.loading'), { role: 'status' }), el('div', 'pb-skel pb-skel-strip'), el('div', 'pb-skel pb-skel-row'), el('div', 'pb-skel pb-skel-row'));
+    const right = el('div', 'pb-col pb-right');
+    right.append(el('div', 'pb-skel pb-skel-form'));
+    w.append(left, right);
+    return w;
   }
   function upStatus() {
     if (!S.upMsg) return null;

@@ -101,10 +101,96 @@ export const ERR_MSG = {
   tiktok_limits: 'Không đọc được cài đặt đăng của TikTok {detail}. Thử lại sau ít phút.',
   tiktok_consent: 'TikTok yêu cầu bạn xác nhận đã xem lại video và đồng ý đăng. Tick ô xác nhận rồi bấm Đăng.',
   bad_time: 'Giờ hẹn không hợp lệ: chọn 1 thời điểm trong tương lai (tối đa 1 năm).',
-  local_hour_cap: 'Tài khoản {detail} đã đăng 25 bài trong 1 giờ qua (giới hạn của Zernio). Hẹn giờ muộn hơn.',
+  local_hour_cap: 'Tài khoản {detail} đã có 25 bài trong 1 giờ qua (giới hạn của Zernio). Zernio sẽ giữ bài và tự đăng khi có chỗ trống.',
+  idem_reused: 'Mã chống đăng trùng (Idempotency-Key) này vừa dùng cho 1 bài khác trong 24 giờ qua. Bấm Đăng lần nữa để gửi với mã mới.',
   local_tiktok_day: 'TikTok {detail} đã có 15 video trong 24 giờ qua. Zernio sẽ giữ bài và tự đăng khi có chỗ trống.',
   publish_busy: 'Đang đăng 1 video khác. Chờ xong rồi bấm tiếp.',
 };
+/**
+ * Bản tiếng Anh của ERR_MSG / FIX_MSG cho đầu ra CLI + MCP (đối tác, agent). REST giữ câu tiếng Việt: giao diện tự dịch theo mã.
+ * Ngôn ngữ: LUMREELS_LANG, rồi LC_ALL / LC_MESSAGES / LANG; bắt đầu bằng "vi" → tiếng Việt, còn lại (kể cả không đặt) → tiếng Anh.
+ */
+export const ERR_MSG_EN = {
+  no_key: 'No Zernio API key yet. Create one on zernio.com (Dashboard > API keys) and paste it in the app (Publish tab), or set ZERNIO_API_KEY.',
+  key_origin: 'The saved Zernio key belongs to a different API address. Paste the key again.',
+  bad_url: 'ZERNIO_BASE_URL is invalid (needs https://). Fix or remove it.',
+  bad_key: 'The Zernio key is wrong or revoked. Create a new key on zernio.com (Dashboard > API keys) and paste it again.',
+  reconnect: 'A social account needs reconnecting. On zernio.com open Accounts and press Reconnect.',
+  payment: 'The Zernio account is paused or needs payment. Check Billing on zernio.com.',
+  forbidden: 'This key cannot post. Create a key with read & write access on zernio.com.',
+  rate_limited: 'Posting too fast. Zernio allows 25 posts an hour per account and 15 TikTok videos a day. Try again later.',
+  too_large: 'The video is too large to upload. Use a shorter or smaller file.',
+  bad_media: 'Zernio could not read the video file. Export it again and retry.',
+  account_restricted: 'Zernio paused this account after repeated failures. Check the account on zernio.com, then retry.',
+  busy: 'This post is still being sent. Wait a few seconds and check again.',
+  duplicate: 'The same post was already posted or scheduled on this account in the last 24 hours. Change the text or wait 24 hours.',
+  idem_reused: 'This Idempotency-Key was just used for a different post in the last 24 hours. Publish again to send it with a new key.',
+  not_found: 'This post was not found on Zernio (it may have been deleted).',
+  invalid: 'Zernio rejected the request: {detail}',
+  network: 'Could not reach Zernio. Check your connection and try again.',
+  server: 'Zernio has a temporary error. Try again in a few minutes.',
+  upload: 'Uploading the video to Zernio did not finish. Try again.',
+  zernio: 'Zernio error: {detail}',
+  no_video: 'Video not found, or it is not finished yet.',
+  no_account: 'Pick at least one account to post to.',
+  unknown_account: 'An account is no longer on Zernio. Reload the account list and pick again.',
+  need_reconnect: 'Account {detail} must be reconnected on zernio.com before posting.',
+  tiktok_privacy: 'Choose who can watch the video on TikTok {detail}, then publish again.',
+  tiktok_limits: 'Could not read the posting settings of TikTok {detail}. Try again in a few minutes.',
+  tiktok_consent: 'TikTok requires you to confirm you reviewed the video and agree to post it.',
+  bad_time: 'Invalid schedule time: pick a moment in the future (at most 1 year ahead).',
+  local_hour_cap: 'Account {detail} already has 25 posts in the last hour (Zernio limit). Zernio holds the post and publishes it when a slot frees.',
+  local_tiktok_day: 'TikTok {detail} already has 15 videos in the last 24 hours. Zernio holds the post and publishes it when a slot frees.',
+  publish_busy: 'Another video is being published. Wait for it to finish, then try again.',
+};
+export const FIX_MSG_EN = {
+  auth_expired: 'The account connection expired. Reconnect it on zernio.com, then retry.',
+  user_content: 'The video or text does not meet the platform rules (length, format, characters). Fix it and post again.',
+  user_abuse: 'The platform thinks you post too often. Wait a few hours, then retry.',
+  platform_rate_limit: 'The platform is limiting posts. Try again later.',
+  quota_exhausted: 'The platform daily quota is used up. Retry tomorrow.',
+  account_issue: 'Wrong account type (Instagram needs a professional account). Fix it on the platform.',
+  platform_rejected: 'The platform rejected the content under its policy. Change the content and post again.',
+  platform_error: 'Temporary platform error. Retry in a few minutes.',
+  system_error: 'Temporary Zernio error. Retry; if it keeps failing, contact Zernio.',
+  unknown: 'Unknown error. Check the details and retry.',
+};
+export function outLang(env = process.env) {
+  const v = String(env.LUMREELS_LANG || env.LC_ALL || env.LC_MESSAGES || env.LANG || '').trim().toLowerCase();
+  return v.startsWith('vi') ? 'vi' : 'en';
+}
+/** Câu lỗi theo ngôn ngữ đầu ra (CLI/MCP). Lỗi khác ZernioError: dùng bảng .en của lỗi nếu có (file video), không thì message gốc. */
+export function errText(e, lang = outLang()) {
+  if (lang !== 'en' || !e) return String(e?.message || e);
+  if (e instanceof ZernioError && ERR_MSG_EN[e.code]) {
+    let m = ERR_MSG_EN[e.code].replace('{detail}', e.detail || 'unknown');
+    if (e.code === 'rate_limited' && e.retryAfter) m += ` (wait about ${Math.max(1, Math.ceil(e.retryAfter / 60))} min)`;
+    return m;
+  }
+  return String(e.messageEn || e.message || e);
+}
+/** Câu cảnh báo tiếng Việt do app sinh (lịch sử dùng chung với giao diện) → tiếng Anh cho CLI/MCP. */
+export function warnText(w, lang = outLang()) {
+  const s = String(w || '');
+  if (lang !== 'en') return s;
+  let m = /^Tài khoản (.+) đã có 25 bài trong 1 giờ qua/.exec(s);
+  if (m) return ERR_MSG_EN.local_hour_cap.replace('{detail}', m[1]);
+  m = /^TikTok (.+) đã có 15 video trong 24 giờ qua/.exec(s);
+  if (m) return ERR_MSG_EN.local_tiktok_day.replace('{detail}', m[1]);
+  m = /^TikTok (.+) đã tắt (.+) trong app TikTok nên Lumreels để tắt\.$/.exec(s);
+  if (m) return `TikTok ${m[1]} turned off ${m[2]} in the TikTok app, so LumReels leaves it off.`;
+  return s;
+}
+/** Bản ghi bài đăng (lịch sử / summarizePost) → bản để in ra CLI/MCP theo ngôn ngữ đầu ra. */
+export function localizePost(rec, lang = outLang()) {
+  if (lang !== 'en' || !rec || typeof rec !== 'object') return rec;
+  return {
+    ...rec,
+    legs: (rec.legs || []).map((l) => (l.state === 'failed' ? { ...l, error: l.error === 'không rõ' ? 'unknown' : l.error, fix: FIX_MSG_EN[l.category] || FIX_MSG_EN.unknown } : l)),
+    warnings: (rec.warnings || []).map((w) => warnText(w, lang)),
+  };
+}
+
 export class ZernioError extends Error {
   constructor(code, { status = null, detail = '', retryAfter = null, requestId = null, retryable = null, param = null, issues = null, docUrl = null } = {}) {
     const d = hideKeys(detail || '').slice(0, 240);
@@ -129,7 +215,7 @@ export class ZernioError extends Error {
 const CODE_MAP = {
   invalid_credentials: 'bad_key', reconnect_required: 'reconnect', payment_required: 'payment', insufficient_permissions: 'forbidden',
   rate_limited: 'rate_limited', payload_too_large: 'too_large', media_empty_or_corrupt: 'bad_media', account_restricted: 'account_restricted',
-  idempotency_conflict: 'busy', duplicate_content: 'duplicate', post_not_found: 'not_found',
+  idempotency_conflict: 'busy', idempotency_key_reused: 'idem_reused', duplicate_content: 'duplicate', post_not_found: 'not_found',
   invalid_field_value: 'invalid', missing_required_field: 'invalid', unknown_field: 'invalid', invalid_json_body: 'invalid', platform_not_supported: 'invalid',
 };
 /** Mã lỗi Zernio + HTTP status → mã của app. */
@@ -319,8 +405,10 @@ export async function createPost(body, { idem }) {
 export async function getPost(postId) {
   return zfetch(`/posts/${encodeURIComponent(postId)}`);
 }
-export async function retryPost(postId) {
-  return zfetch(`/posts/${encodeURIComponent(postId)}/retries`, { method: 'POST', idem: crypto.randomUUID() });
+/** Đăng lại các nền tảng lỗi. idem: khoá cố định cho LẦN thử này (publish.mjs: lumreels-retry-<postId>-<n>), bấm 2 lần không gửi 2 lệnh. */
+export async function retryPost(postId, { idem } = {}) {
+  if (!idem) throw new Error('retryPost cần Idempotency-Key cố định cho mỗi lần thử');
+  return zfetch(`/posts/${encodeURIComponent(postId)}/retries`, { method: 'POST', idem });
 }
 
 // ---- trạng thái bài: gọn lại cho giao diện / agent ----

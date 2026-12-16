@@ -213,8 +213,8 @@ ok(r5.status === 'scheduled' && r5.legs[0].state === 'pending' && b5.scheduledFo
 
 // giới hạn trên máy: 25 bài/giờ
 const fake = Array.from({ length: 25 }, (_, i) => ({ postId: 'f' + i, createdAt: new Date().toISOString(), legs: [{ accountId: 'acc_yt_1', state: 'published' }] }));
-ex = await err(async () => P.checkLocalLimits([{ id: 'acc_yt_1', platform: 'youtube', platformName: 'YouTube', username: 'x' }], Date.now(), fake));
-ok(ex?.code === 'local_hour_cap', '25 bài/giờ mỗi tài khoản → chặn trước khi gọi Zernio');
+const hw = P.checkLocalLimits([{ id: 'acc_yt_1', platform: 'youtube', platformName: 'YouTube', username: 'x' }], Date.now(), fake);
+ok(hw.length === 1 && /giữ bài và tự đăng/.test(hw[0]) && /Zernio holds the post/.test(Z.warnText(hw[0], 'en')), '25 bài/giờ mỗi tài khoản → chỉ cảnh báo (Zernio giữ bài, không từ chối)', JSON.stringify(hw));
 const tk = Array.from({ length: 15 }, (_, i) => ({ postId: 't' + i, createdAt: `2026-12-16T${String(i + 1).padStart(2, '0')}:00:00Z`, legs: [{ accountId: 'acc_tt_1', state: 'published' }] }));
 const tkAcc = [{ id: 'acc_tt_1', platform: 'tiktok', username: 'x' }];
 let w = P.checkLocalLimits(tkAcc, Date.parse('2026-12-16T20:00:00Z'), tk);
@@ -482,6 +482,74 @@ const codeOf = async (input) => { try { await P.publishVideo({ accountIds: ['acc
 ok(await codeOf({ file: txt }) === 'file_bad' && await codeOf({ file: path.join(fx, 'khong-co.mp4') }) === 'file_missing' && await codeOf({ file: path.join(tmp, 'home', 'credentials.json') }) === 'file_type',
   'FILE: CLI/MCP chỉ gửi được video thật (chặn file chữ đổi đuôi, file không có, file không phải video)');
 
+// ---- 7c. QA: tiêu đề (N1), thư mục cho phép của MCP (N3), chống đăng trùng (N4), tiếng Anh cho CLI/MCP (N2) ----
+const lastPost = () => [...mock.state.posts.values()].at(-1)._body;
+const ytTitle = (b) => b.platforms.find((x) => x.platform === 'youtube')?.platformOptions?.title;
+// N1: tiêu đề = dòng đầu chú thích; chú thích trống → tên file; --title thắng
+r = await call('POST', '/api/publish', { video: upv.ref, accountIds: ['acc_yt_1'], caption: 'Dòng đầu là tiêu đề #tag\nDòng hai', hashtags: 'x1' });
+ok(r.status === 201 && ytTitle(lastPost()) === 'Dòng đầu là tiêu đề' && lastPost().title === 'Dòng đầu là tiêu đề' && r.j.title === 'Clip mẫu', 'N1: file tải lên → tiêu đề YouTube = dòng đầu chú thích (bỏ hashtag), danh sách vẫn hiện tên video', JSON.stringify({ t: ytTitle(lastPost()), rec: r.j.title }));
+r = await call('POST', '/api/publish', { video: upv.ref, accountIds: ['acc_yt_1'], caption: '' });
+ok(r.status === 201 && ytTitle(lastPost()) === 'Clip mẫu', 'N1: chú thích trống → tiêu đề = tên file', ytTitle(lastPost()));
+r = await call('POST', '/api/publish', { video: upv.ref, accountIds: ['acc_yt_1'], caption: 'abc', title: 'Tiêu đề riêng' });
+ok(r.status === 201 && ytTitle(lastPost()) === 'Tiêu đề riêng', 'N1: title truyền vào thắng');
+ok(P.postTitle('\n  #a #b\nHook thật', 'x') === 'Hook thật' && P.postTitle('', 'Tên') === 'Tên', 'N1: postTitle bỏ dòng chỉ có hashtag');
+// N3: MCP chỉ nhận file trong thư mục dữ liệu (fileRoots); ngoài → file_outside + hướng dẫn
+const insideFile = path.join(U.uploadsDir(), upId, 'video.mp4');
+const outsideCode = await codeOf({ file: tinyMp4, fileRoots: [U.uploadsDir()] });
+ok(outsideCode === 'file_outside', 'N3: MCP file ngoài thư mục cho phép → file_outside', outsideCode);
+let oe = null; try { await P.publishVideo({ file: tinyMp4, fileRoots: [U.uploadsDir()], accountIds: ['acc_yt_1'] }); } catch (e) { oe = e; }
+ok(/file\/<id>/.test(Z.errText(oe, 'en')) && /Use a video file/.test(Z.errText(oe, 'en')) && /Dùng file video/.test(oe.message), 'N3: lỗi chỉ cách tải lên qua app / CLI (en + vi)', Z.errText(oe, 'en'));
+const rin = await P.publishVideo({ file: insideFile, fileRoots: [U.uploadsDir()], accountIds: ['acc_yt_1'], caption: 'trong kho' });
+ok(rin.postId, 'N3: file trong publish-uploads → đăng được');
+const trick = path.join(U.uploadsDir(), '..', path.basename(tmp) + '-x', 'a.mp4');
+ok(await codeOf({ file: path.join(U.uploadsDir(), '..', 'credentials.json'), fileRoots: [U.uploadsDir()] }) !== 'ok' && await codeOf({ file: trick, fileRoots: [U.uploadsDir()] }) !== 'ok', 'N3: ../ ra khỏi thư mục cho phép bị chặn');
+// --file: khoá chống trùng theo sha256 nội dung (đổi tên file vẫn là 1 bài)
+const copy = path.join(fx, 'ban-khac-ten.mp4'); fs.copyFileSync(tinyMp4, copy);
+const rc = await P.publishVideo({ file: copy, accountIds: ['acc_yt_1'], caption: 'từ CLI', source: 'cli' });
+ok(rc.again === true && rc.postId === rf.postId, 'N4: --file cùng nội dung, khác tên/đường dẫn → cùng khoá, không đăng lần 2', JSON.stringify({ a: rc.again, p: rc.postId, f: rf.postId }));
+// N4b: đăng lại: kiểm trạng thái trước, khoá cố định theo bài + lần thử
+const rr = await P.publishVideo({ video, accountIds: ['acc_ig_1'], caption: 'FAILME thử đăng lại lần 2' });
+await P.refreshPost(rr.postId); await P.refreshPost(rr.postId);
+const retriesBefore = mock.state.requests.filter((q) => q.path === `/v2/posts/${rr.postId}/retries`).length;
+const rt1 = await P.retry(rr.postId);
+const rt2 = await P.retry(rr.postId);
+const retryReqs = mock.state.requests.filter((q) => q.path === `/v2/posts/${rr.postId}/retries`);
+ok(rt1.retried === true && rt2.retried === false && retryReqs.length - retriesBefore === 1 && retryReqs.at(-1).idem === `lumreels-retry-${rr.postId}-1`,
+  'N4: Đăng lại 2 lần → chỉ 1 lệnh /retries (lần 2 thấy không còn nền tảng lỗi), khoá lumreels-retry-<id>-1', JSON.stringify({ a: rt1.retried, b: rt2.retried, n: retryReqs.length - retriesBefore, k: retryReqs.at(-1)?.idem }));
+ok(P.readHistory().find((x) => x.postId === rr.postId)?.retries === 1, 'N4: số lần đăng lại ghi vào lịch sử');
+// N4a: Tự động đăng giờ cố định: chạy lại (Đăng lại) sau giờ hẹn → cùng khoá, cùng bài, không đăng lần 2
+AU.saveAuto({ enabled: true, accountIds: ['acc_yt_1'], when: 'at', time: '23:58' });
+const postsN4 = mock.state.posts.size;
+const a1 = await AU.autoPost('job/auto-n4', { force: true, log: () => {}, ...autoVid('auto-n4'), ai: autoAi, now: Date.now() });
+const idemN4 = [...mock.state.requests].reverse().find((q) => q.path === '/v2/posts').idem;
+const a2 = await AU.autoPost('job/auto-n4', { force: true, log: () => {}, ...autoVid('auto-n4'), ai: autoAi, now: Date.now() + 2 * 86400_000 });
+ok(a1.record?.postId && a2.record?.postId === a1.record.postId && a2.record.again === true && mock.state.posts.size === postsN4 + 1 && idemN4 === AU.autoIdem('job/auto-n4'),
+  'N4: Tự động đăng chạy lại sau giờ hẹn → cùng Idempotency-Key theo ref, không tạo bài thứ 2', JSON.stringify({ p1: a1.record?.postId, p2: a2.record?.postId, again: a2.record?.again, n: mock.state.posts.size - postsN4, idemN4 }));
+ok(JSON.parse(fs.readFileSync(AU.autoFile(), 'utf8')).sched['job/auto-n4'] === lastPost().scheduledFor, 'N4: giờ hẹn lần đầu lưu lại (sched[ref])');
+// N4c: done[ref] không bị cắt: video cũ không đăng lại
+const rawA = JSON.parse(fs.readFileSync(AU.autoFile(), 'utf8'));
+rawA.done = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`job/old-${i}`, { postId: 'p' + i, at: '2026-01-01T00:00:00Z' }]).concat(Object.entries(rawA.done || {})));
+fs.writeFileSync(AU.autoFile(), JSON.stringify(rawA));
+AU.saveAuto({ aiLabel: false });
+const a3 = await AU.autoPost('job/auto-n5', { log: () => {}, ...autoVid('auto-n5'), ai: autoAi });
+const doneNow = JSON.parse(fs.readFileSync(AU.autoFile(), 'utf8')).done;
+const a4 = await AU.autoPost('job/old-0', { log: () => {}, ...autoVid('old-0'), ai: autoAi });
+ok(a3.record && doneNow['job/old-0'] && Object.keys(doneNow).length >= 302 && a4.skipped === 'done', 'N4: done[ref] giữ hết (>200), video cũ không bị tự đăng lại', JSON.stringify({ n: Object.keys(doneNow).length, a4 }));
+// bật Tự động đăng khi chưa chọn tài khoản → từ chối
+let ne = null; try { AU.saveAuto({ enabled: true, accountIds: [] }); } catch (e) { ne = e; }
+ok(ne?.code === 'no_account' && AU.readAuto().enabled === true, 'Tự động đăng: bật mà không có tài khoản → no_account, giữ cài đặt cũ');
+r = await call('POST', '/api/publish/auto', { enabled: true, accountIds: [] });
+ok(r.status === 400 && r.j.code === 'no_account', 'Tự động đăng: REST bật không có tài khoản → 400 no_account', JSON.stringify(r.j));
+ok(AU.normAuto({ enabled: true, accountIds: [] }).enabled === false, 'Tự động đăng: normAuto không bao giờ bật khi chưa có tài khoản');
+AU.saveAuto({ enabled: false });
+// idempotency_key_reused → mã riêng, không tự đổi khoá
+ok(Z.mapError(422, { error: { code: 'idempotency_key_reused' } }) === 'idem_reused' && /Idempotency-Key/.test(Z.errText(new Z.ZernioError('idem_reused'), 'en')), '422 idempotency_key_reused → idem_reused, câu rõ');
+// N2: tiếng Anh cho CLI/MCP
+ok(Z.outLang({}) === 'en' && Z.outLang({ LANG: 'en_US.UTF-8' }) === 'en' && Z.outLang({ LANG: 'vi_VN.UTF-8' }) === 'vi' && Z.outLang({ LANG: 'vi_VN', LUMREELS_LANG: 'en' }) === 'en', 'N2: ngôn ngữ đầu ra: LUMREELS_LANG > LANG, mặc định en');
+ok(/^No Zernio API key/.test(Z.errText(new Z.ZernioError('no_key'), 'en')) && /^Chưa có khoá/.test(Z.errText(new Z.ZernioError('no_key'), 'vi')) && Object.keys(Z.ERR_MSG).every((k) => Z.ERR_MSG_EN[k]), 'N2: mọi mã lỗi có câu tiếng Anh', Object.keys(Z.ERR_MSG).filter((k) => !Z.ERR_MSG_EN[k]).join(','));
+const lp = Z.localizePost({ legs: [{ state: 'failed', category: 'user_content', error: 'không rõ', fix: 'x' }], warnings: ['TikTok @a đã tắt comment, duet trong app TikTok nên Lumreels để tắt.'] }, 'en');
+ok(/does not meet the platform rules/.test(lp.legs[0].fix) && lp.legs[0].error === 'unknown' && /turned off comment, duet/.test(lp.warnings[0]), 'N2: kết quả bài đăng sang tiếng Anh (cách sửa, cảnh báo)', JSON.stringify(lp));
+ok(Z.errText(Object.assign(new Error('x'), { code: 'file_type', messageEn: 'Only .mp4' }), 'en') === 'Only .mp4', 'N2: lỗi file có câu tiếng Anh');
 await new Promise((x) => setTimeout(x, 1100));
 r = await call('DELETE', '/api/publish/key');
 ok(r.status === 200 && r.j.removed === true && r.j.key.present === false, 'DELETE key → xoá');

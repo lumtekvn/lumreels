@@ -128,7 +128,8 @@ export function checkLocalLimits(accounts, whenMs, history = readHistory()) {
       if (Math.abs(whenMs - t) < 86400_000) day++;
     }
     const name = `${a.platformName || a.platform} @${a.username}`;
-    if (hour >= LIMITS.perAccountHour) throw new ZernioError('local_hour_cap', { detail: name });
+    // Zernio không từ chối khi quá 25 bài/giờ: giữ bài và tự đăng khi có chỗ → chỉ cảnh báo
+    if (hour >= LIMITS.perAccountHour) warnings.push(ERR_MSG.local_hour_cap.replace('{detail}', name));
     if (a.platform === 'tiktok' && day >= LIMITS.tiktokPerDay) warnings.push(ERR_MSG.local_tiktok_day.replace('{detail}', '@' + a.username));
   }
   return warnings;
@@ -193,31 +194,46 @@ async function checkTikTok(picked, input) {
   return { options: out, warnings };
 }
 
-/** Khoá chống đăng trùng: cùng video + tài khoản + chữ + giờ + lựa chọn → cùng khoá (Zernio trả lại bài cũ thay vì tạo bài thứ 2). */
-export function publishKey({ ref, file, accountIds, caption, title, at, tiktok, aiLabel }) {
-  let fileSig = '';
-  try { const st = fs.statSync(file); fileSig = `${st.size}:${Math.round(st.mtimeMs)}`; } catch { /* file đã kiểm trước */ }
+/**
+ * Khoá chống đăng trùng: cùng video + tài khoản + chữ + giờ + lựa chọn → cùng khoá (Zernio trả lại bài cũ thay vì tạo bài thứ 2).
+ * hash: sha256 nội dung file (CLI/MCP --file): cùng nội dung ở tên/đường dẫn khác vẫn cùng khoá.
+ */
+export function publishKey({ ref, file, hash, accountIds, caption, title, at, tiktok, aiLabel }) {
+  let fileSig = hash ? 'sha256:' + hash : '';
+  if (!fileSig) { try { const st = fs.statSync(file); fileSig = `${st.size}:${Math.round(st.mtimeMs)}`; } catch { /* file đã kiểm trước */ } }
   const tt = Object.keys(tiktok || {}).sort().map((k) => [k, tiktok[k]]);
-  const raw = JSON.stringify([ref || path.basename(String(file || '')), fileSig, [...accountIds].sort(), caption, title, at || 'now', tt, !!aiLabel]);
+  const raw = JSON.stringify([ref || (hash ? 'file' : path.basename(String(file || ''))), fileSig, [...accountIds].sort(), caption, title, at || 'now', tt, !!aiLabel]);
   return 'lumreels-' + crypto.createHash('sha256').update(raw).digest('hex').slice(0, 40);
 }
-/** Lỗi chắc chắn chưa tạo bài (Zernio từ chối hẳn): lần bấm sau dùng khoá mới. Lỗi mạng/5xx/409 đang xử lý: giữ khoá cũ để không đăng trùng. */
-const definitive = (e) => e instanceof ZernioError && Number.isFinite(e.status) && e.status >= 400 && e.status < 500 && ![408, 409, 425, 429].includes(e.status);
+/**
+ * Lỗi chắc chắn chưa tạo bài (Zernio từ chối hẳn): lần bấm sau dùng khoá mới. Lỗi mạng/5xx/409 đang xử lý: giữ khoá cũ để không đăng trùng.
+ * idem_reused (khoá đã dùng cho yêu cầu khác): lần trước có thể đã tạo bài → KHÔNG tự đổi khoá (người dùng xem zernio.com hoặc đổi chữ).
+ */
+const definitive = (e) => e instanceof ZernioError && e.code !== 'idem_reused' && Number.isFinite(e.status) && e.status >= 400 && e.status < 500 && ![408, 409, 425, 429].includes(e.status);
+/** Tiêu đề bài (YouTube): dòng đầu chú thích (bỏ hashtag); chú thích trống mới lấy tên video. */
+export function postTitle(caption, fallback) {
+  const line = String(caption || '').split('\n').map((l) => l.replace(/(^|\s)#[\p{L}\p{N}_]+/gu, '').trim()).find(Boolean) || '';
+  return (line || String(fallback || '')).slice(0, 100);
+}
 
 let busy = false;
 /**
  * Đăng 1 video. input: { video: ref | file (chỉ dùng nội bộ/kiểm thử: { file, title }) | file: đường dẫn .mp4/.mov trên máy (CLI, MCP),
  *   accountIds[], caption?, hashtags?, title?,
  *   scheduledFor?: ISO, tiktokConsent?: bool, tiktok?: { [accountId]: { privacyLevel, allowComment, allowDuet, allowStitch } },
- *   tiktokPrivacy?, tiktokAllowComment?, tiktokAllowDuet?, tiktokAllowStitch?, aiLabel?: bool, source?: 'web'|'cli'|'mcp' }
+ *   tiktokPrivacy?, tiktokAllowComment?, tiktokAllowDuet?, tiktokAllowStitch?, aiLabel?: bool, source?: 'web'|'cli'|'mcp',
+ *   fileRoots?: string[] (input.file chỉ nhận trong các thư mục này: MCP), idemBase?: khoá chống trùng cố định (Tự động đăng: theo ref) }
+ * Tiêu đề (YouTube): input.title, không có thì dòng đầu chú thích, chú thích trống thì tên video.
+ * opts.lang: 'vi' | 'en' cho dòng log (CLI/MCP tiếng Anh).
  * Trả bản ghi lịch sử: { postId, ref, title, caption, createdAt, scheduledFor, status, legs[], warnings, again? }.
  *   again: true = bài y hệt đã gửi trước đó, trả lại bài cũ (không đăng lần 2).
  */
-export async function publishVideo(input = {}, { log = () => {} } = {}) {
+export async function publishVideo(input = {}, { log = () => {}, lang = 'vi' } = {}) {
   if (busy) throw new ZernioError('publish_busy');
   busy = true;
+  const L = (vi, en) => (lang === 'en' ? en : vi);
   try {
-    const v = input.file ? await localVideo(input.file)
+    const v = input.file ? await localVideo(input.file, { roots: Array.isArray(input.fileRoots) ? input.fileRoots : null })
       : input.video && typeof input.video === 'object' ? input.video : await resolveVideo(input.video);
     if (!v?.file || !fs.existsSync(v.file)) throw new ZernioError('no_video');
     const ids = [...new Set((Array.isArray(input.accountIds) ? input.accountIds : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 20);
@@ -234,19 +250,20 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     const tt = await checkTikTok(picked, input);
     const limitWarn = checkLocalLimits(picked, when.ms);
     const caption = composeCaption(input.caption ?? v.caption ?? '', input.hashtags);
-    const title = String(input.title || v.title || '').slice(0, 100);
+    const title = input.title ? String(input.title).slice(0, 100) : postTitle(input.caption ?? v.caption ?? '', v.title);
     const aiLabel = input.aiLabel === true;
 
     // Khoá chống trùng: tính từ nội dung, GHI vào lịch sử trước khi gửi (bấm 2 lần / mất mạng giữa chừng → cùng khoá)
-    const base = publishKey({ ref: v.ref, file: v.file, accountIds: ids, caption, title, at: when.at, tiktok: tt.options, aiLabel });
+    const fixed = typeof input.idemBase === 'string' && /^[\w-]{8,80}$/.test(input.idemBase) ? input.idemBase : null;
+    const base = fixed || publishKey({ ref: v.ref, file: v.file, hash: v.hash, accountIds: ids, caption, title, at: when.at, tiktok: tt.options, aiLabel });
     let prev = readHistory().find((r) => r.base === base);
-    if (prev?.postId && Date.now() - Date.parse(prev.createdAt) > 86400_000) {
+    if (!fixed && prev?.postId && Date.now() - Date.parse(prev.createdAt) > 86400_000) {
       // Bài y hệt đã đăng hơn 24 giờ trước (hết hạn khoá của Zernio): cho đăng lại, bản ghi cũ đổi tên để không bị ghi đè
       upsertHistoryKeepOrder({ ...prev, base: `${prev.base}~${Date.parse(prev.createdAt)}` }, prev.postId);
       prev = null;
     }
     if (prev?.postId) {
-      log(`[publish] bài này đã gửi rồi (${prev.postId}): trả lại bài cũ, không đăng lần 2`);
+      log(L(`[publish] bài này đã gửi rồi (${prev.postId}): trả lại bài cũ, không đăng lần 2`, `[publish] already sent as ${prev.postId}: returning that post, not posting again`));
       let rec = prev;
       try { rec = await refreshPost(prev.postId); } catch { /* giữ bản ghi cũ */ }
       return { ...rec, again: true };
@@ -254,7 +271,7 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     const attempts = prev ? (prev.retryNew ? (prev.attempts || 1) + 1 : prev.attempts || 1) : 1;
     const idem = attempts > 1 ? `${base}-${attempts}` : base;
     const common = {
-      base, idem, attempts, ref: v.ref || null, title, caption: caption.slice(0, 300), source: input.source || 'web',
+      base, idem, attempts, ref: v.ref || null, title: String(v.title || title || '').slice(0, 100), postTitle: title, caption: caption.slice(0, 300), source: input.source || 'web',
       createdAt: prev?.createdAt || new Date().toISOString(), scheduledFor: when.at || null, ...(ttDraft && picked.some((a) => a.platform === 'tiktok') ? { tiktokDraft: true } : {}),
       accounts: picked.map((a) => ({ id: a.id, platform: a.platform, username: a.username })),
     };
@@ -262,11 +279,13 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
 
     let s;
     try {
-      log(`[publish] tải ${path.basename(v.file)} (${(fs.statSync(v.file).size / 1048576).toFixed(1)} MB) lên Zernio`);
+      const mb = (fs.statSync(v.file).size / 1048576).toFixed(1);
+      log(L(`[publish] tải ${path.basename(v.file)} (${mb} MB) lên Zernio`, `[publish] uploading ${path.basename(v.file)} (${mb} MB) to Zernio`));
       const ext = v.ext === '.mov' ? '.mov' : '.mp4';
       const media = await uploadFile(v.file, { filename: `${(v.ref || 'video').replace(/[^\w-]/g, '-')}${ext}`, contentType: v.contentType || 'video/mp4', idem: idem + ':up' });
       const body = buildPostBody({ mediaUrl: media.url, accounts: picked, caption, title, when, tiktokConsent: input.tiktokConsent === true, aiLabel, tiktok: tt.options });
-      log(`[publish] tạo bài: ${picked.map((a) => a.platform).join(', ')} · ${when.at ? 'hẹn ' + when.at : 'đăng ngay'}`);
+      log(L(`[publish] tạo bài: ${picked.map((a) => a.platform).join(', ')} · ${when.at ? 'hẹn ' + when.at : 'đăng ngay'}`,
+        `[publish] creating post: ${picked.map((a) => a.platform).join(', ')} · ${when.at ? 'scheduled ' + when.at : 'post now'}`));
       const post = await createPost(body, { idem });
       s = summarizePost(post, byId);
       if (!s.postId) throw new ZernioError('zernio', { detail: 'không nhận được mã bài' });
@@ -314,9 +333,27 @@ function upsertHistoryKeepOrder(rec, postId = rec.postId) {
   writeHistory(list);
   return rec;
 }
-/** Đăng lại các nền tảng lỗi của 1 bài. */
+/**
+ * Đăng lại các nền tảng lỗi của 1 bài. Chống gửi trùng:
+ *   - hỏi trạng thái trước: không còn nền tảng nào lỗi (đã đăng lại rồi / đang đăng) → không gửi, trả { retried: false };
+ *   - Idempotency-Key cố định theo bài + số lần thử (lumreels-retry-<postId>-<n>), ghi vào lịch sử TRƯỚC khi gửi;
+ *     gửi lỗi giữa chừng → lần bấm sau dùng lại đúng khoá đó (Zernio không chạy lại 2 lần);
+ *   - 1 bài chỉ 1 lần đăng lại cùng lúc trên máy này.
+ */
+const retrying = new Set();
 export async function retry(postId) {
   if (!ID_RE.test(String(postId))) throw new ZernioError('not_found');
-  await retryPost(postId);
-  return refreshPost(postId);
+  if (retrying.has(postId)) throw new ZernioError('busy');
+  retrying.add(postId);
+  try {
+    const cur = await refreshPost(postId);
+    if (!(cur.legs || []).some((l) => l.state === 'failed')) return { ...cur, retried: false };
+    const old = readHistory().find((r) => r.postId === postId) || null;
+    const n = old?.retryNext || (old?.retries || 0) + 1;
+    if (old) upsertHistoryKeepOrder({ ...old, retryNext: n });
+    await retryPost(postId, { idem: `lumreels-retry-${postId}-${n}` });
+    const now = readHistory().find((r) => r.postId === postId);
+    if (now) upsertHistoryKeepOrder({ ...now, retries: n, retryNext: null });
+    return { ...(await refreshPost(postId)), retried: true };
+  } finally { retrying.delete(postId); }
 }

@@ -84,11 +84,14 @@ export async function startMockZernio({ port = 0 } = {}) {
     }
     // Idempotency-Key đã dùng (24 giờ) → trả lại đúng kết quả lần đầu
     const ik = req.headers['idempotency-key'];
+    const bodyHash = crypto.createHash('sha256').update(raw).digest('hex');
     if (req.method === 'POST' && ik && state.idem.has(`${p}|${ik}`)) {
       const prev = state.idem.get(`${p}|${ik}`);
+      // cùng khoá mà thân khác → 422 idempotency_key_reused (như Zernio thật)
+      if (prev.bh && prev.bh !== bodyHash) return err(422, 'idempotency_key_reused', 'Idempotency-Key was already used with a different request body');
       return send(prev.code === 201 || prev.code === 202 ? 200 : prev.code, typeof prev.body === 'function' ? prev.body() : prev.body);
     }
-    const remember = (code, b, headers) => { if (ik) state.idem.set(`${p}|${ik}`, { code, body: b }); return send(code, typeof b === 'function' ? b() : b, headers); };
+    const remember = (code, b, headers) => { if (ik) state.idem.set(`${p}|${ik}`, { code, body: b, bh: bodyHash }); return send(code, typeof b === 'function' ? b() : b, headers); };
 
     if (p === '/media/uploads' && req.method === 'POST') {
       if (!ik) return err(400, 'missing_required_field', 'Idempotency-Key header is required');
@@ -150,9 +153,9 @@ export async function startMockZernio({ port = 0 } = {}) {
     if (m && req.method === 'POST') {
       const post = state.posts.get(m[1]);
       if (!post) return err(404, 'post_not_found', 'Post not found');
-      post._fail = false; post.status = 'publishing';
+      post._fail = false; post.status = 'publishing'; post._retries = (post._retries || 0) + 1;
       for (const l of post.platforms) if (l.status === 'failed') { l.status = 'pending'; l.error = null; }
-      return send(202, strip(post), { location: `/v2/jobs/job_post_${post.id}` });
+      return remember(202, strip(post), { location: `/v2/jobs/job_post_${post.id}` });
     }
     return err(404, 'not_found', 'not found');
   });

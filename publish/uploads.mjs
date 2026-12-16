@@ -26,7 +26,20 @@ export const FILE_MSG = {
   upload_busy: 'Đang nhận 1 file khác. Chờ xong rồi chọn tiếp.',
   disk_full: 'Ổ đĩa không đủ chỗ trống để lưu video này.',
 };
-const err = (code, status) => fileErr(code, FILE_MSG[code], status);
+export const FILE_MSG_EN = {
+  file_type: 'Only .mp4 or .mov video files are accepted.',
+  file_big: `The file is too large (max ${MAX_FILE_BYTES / 1024 ** 3} GB).`,
+  file_empty: 'The file is empty.',
+  file_bad: 'This file is not a readable video (damaged or renamed).',
+  file_missing: 'File not found on this computer.',
+  file_short: 'The upload stopped halfway. Choose the file again.',
+  upload_busy: 'Another file is uploading. Wait for it, then try again.',
+  disk_full: 'Not enough free disk space to save this video.',
+  file_outside: 'publish_video.file only accepts videos inside the LumReels data folders (jobs, edits, publish uploads, OUTPUT_DIR). Upload the file in the app (Publish tab > Use a video file) and pass video "file/<id>", or run: node cli.mjs publish --file <path> …',
+};
+FILE_MSG.file_outside = 'publish_video.file chỉ nhận video trong thư mục dữ liệu LumReels (jobs, edits, publish-uploads, OUTPUT_DIR). Tải file lên trong app (tab Đăng > Dùng file video) rồi truyền video "file/<id>", hoặc chạy: node cli.mjs publish --file <đường dẫn> …';
+// messageEn: errText() của zernio.mjs dùng cho đầu ra CLI/MCP tiếng Anh
+const err = (code, status) => Object.assign(fileErr(code, FILE_MSG[code], status), { messageEn: FILE_MSG_EN[code] });
 
 /** Đuôi hợp lệ của tên file (chữ thường) hoặc ném file_type. */
 export function extOf(name) {
@@ -186,9 +199,31 @@ export async function saveUpload(stream, { name, size }) {
   }
 }
 
-/** File trên máy (CLI / MCP) → video để đăng thẳng (không chép vào kho). { file, title, caption, ref:null, ext, contentType }. */
-export async function localVideo(file) {
+/** sha256 của cả file (đọc theo luồng). */
+export function hashFile(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(file).on('data', (c) => h.update(c)).on('error', reject).on('end', () => resolve(h.digest('hex')));
+  });
+}
+
+/**
+ * File trên máy (CLI / MCP) → video để đăng thẳng (không chép vào kho). { file, title, caption, ref:null, ext, contentType, hash }.
+ * hash (sha256 nội dung): khoá chống đăng trùng không phụ thuộc tên/đường dẫn/giờ sửa file.
+ * roots: chỉ nhận file nằm trong các thư mục này (MCP: agent không tự chọn được file bất kỳ trên máy); bỏ trống = mọi chỗ (CLI, người gõ tay).
+ */
+export async function localVideo(file, { roots = null } = {}) {
   const abs = path.resolve(String(file || ''));
+  if (roots) {
+    let real;
+    try { real = fs.realpathSync(abs); } catch { throw err('file_missing', 404); }
+    const inside = roots.filter(Boolean).some((r) => {
+      let rr; try { rr = fs.realpathSync(r); } catch { return false; }
+      const rel = path.relative(rr, real);
+      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+    });
+    if (!inside) throw err('file_outside', 403);
+  }
   const chk = await checkVideoFile(abs);
-  return { ref: null, file: abs, title: displayName(abs), caption: '', ext: chk.ext, contentType: chk.contentType };
+  return { ref: null, file: abs, title: displayName(abs), caption: '', ext: chk.ext, contentType: chk.contentType, hash: await hashFile(abs) };
 }

@@ -297,31 +297,35 @@ async function publishCmd() {
   const Z = await import('./publish/zernio.mjs');
   const P = await import('./publish/publish.mjs');
   const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
-  const printPost = (r) => {
+  // Đầu ra của nhóm lệnh publish: tiếng Anh, trừ khi LUMREELS_LANG / LANG bắt đầu bằng "vi" (đối tác Zernio dùng tiếng Anh)
+  const lang = Z.outLang();
+  const L = (vi, en) => (lang === 'en' ? en : vi);
+  const printPost = (r0) => {
+    const r = Z.localizePost(r0, lang);
     if (opt.json) { out(r); return; }
-    console.log(`bài ${r.postId} · ${r.status}${r.scheduledFor ? ' · hẹn ' + new Date(r.scheduledFor).toLocaleString('vi-VN') : ''}`);
+    console.log(`${L('bài', 'post')} ${r.postId} · ${r.status}${r.scheduledFor ? ` · ${L('hẹn', 'scheduled')} ` + new Date(r.scheduledFor).toLocaleString(L('vi-VN', 'en-GB')) : ''}${r.retried === false ? L('  (không còn nền tảng lỗi, không đăng lại)', '  (no failed platform left, nothing retried)') : ''}`);
     for (const l of r.legs || []) {
       console.log(`  ${(l.platformName || l.platform).padEnd(10)} ${l.account ? '@' + l.account : ''}  ${l.state}${l.url ? '  ' + l.url : ''}`);
-      if (l.state === 'failed') console.log(`      lỗi: ${l.error}\n      cách sửa: ${l.fix}`);
+      if (l.state === 'failed') console.log(`      ${L('lỗi', 'error')}: ${l.error}\n      ${L('cách sửa', 'how to fix')}: ${l.fix}`);
     }
-    for (const w of r.warnings || []) console.log('  lưu ý: ' + w);
+    for (const w of r.warnings || []) console.log(`  ${L('lưu ý', 'note')}: ` + w);
   };
   try {
     if (cmd === 'publish-accounts') {
       const list = await Z.listAccounts();
       for (const a of list) {
         if (a.platform !== 'tiktok' || !a.ok) continue;
-        try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: e.message }; }
+        try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: Z.errText(e, lang) }; }
       }
       if (opt.json) out(list);
-      else if (!list.length) console.log('Chưa kết nối tài khoản nào. Vào https://zernio.com kết nối TikTok / Instagram / YouTube.');
+      else if (!list.length) console.log(L('Chưa kết nối tài khoản nào. Vào https://zernio.com kết nối TikTok / Instagram / YouTube.', 'No account connected yet. Connect TikTok / Instagram / YouTube on https://zernio.com.'));
       else {
         for (const a of list) {
-          console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : '  (cần kết nối lại trên zernio.com)'}`);
+          console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : L('  (cần kết nối lại trên zernio.com)', '  (reconnect it on zernio.com)')}`);
           if (a.tiktok?.privacyLevels) {
             const off = Object.entries(a.tiktok.interactions).filter(([, v]) => !v).map(([k]) => k);
-            console.log(`      --privacy: ${a.tiktok.privacyLevels.map((l) => l.value).join(' | ')}${off.length ? `   (đã tắt trong app TikTok: ${off.join(', ')})` : ''}`);
-          } else if (a.tiktok?.error) console.log(`      (không đọc được cài đặt TikTok: ${a.tiktok.error})`);
+            console.log(`      --privacy: ${a.tiktok.privacyLevels.map((l) => l.value).join(' | ')}${off.length ? `   (${L('đã tắt trong app TikTok', 'turned off in the TikTok app')}: ${off.join(', ')})` : ''}`);
+          } else if (a.tiktok?.error) console.log(`      (${L('không đọc được cài đặt TikTok', 'could not read TikTok settings')}: ${a.tiktok.error})`);
         }
       }
       return;
@@ -336,18 +340,29 @@ async function publishCmd() {
       const list = await Z.listAccounts();
       const got = list.filter((a) => want.includes(a.platform) && a.ok);
       const missing = want.filter((w) => !got.some((a) => a.platform === w));
-      if (missing.length) { console.error(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio (xem: node cli.mjs publish-accounts).`); process.exitCode = 1; return; }
+      if (missing.length) {
+        console.error(L(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio (xem: node cli.mjs publish-accounts).`, `No usable ${missing.join(', ')} account on Zernio (see: node cli.mjs publish-accounts).`));
+        process.exitCode = 1; return;
+      }
       accountIds = [...new Set([...accountIds, ...got.map((a) => a.id)])];
     }
     // --at: ISO có múi giờ, hoặc giờ máy "2026-12-20T19:00"
     let at = str('at');
     if (at && !/(Z|[+-]\d{2}:\d{2})$/.test(at)) { const ms = Date.parse(at); at = Number.isFinite(ms) ? new Date(ms).toISOString() : at; }
-    const caption = str('caption-file') ? fs.readFileSync(str('caption-file'), 'utf8') : str('caption');
+    let caption = str('caption');
+    if (str('caption-file')) {
+      // chú thích tối đa 2200 ký tự: file lớn hơn 64 KB chắc chắn nhầm file
+      const cf = str('caption-file');
+      let st = null; try { st = fs.statSync(cf); } catch { /* bên dưới */ }
+      if (!st?.isFile()) { console.error(L(`Không thấy file chú thích: ${cf}`, `Caption file not found: ${cf}`)); process.exitCode = 1; return; }
+      if (st.size > 64 * 1024) { console.error(L('File chú thích quá lớn (tối đa 64 KB).', 'Caption file is too large (max 64 KB).')); process.exitCode = 1; return; }
+      caption = fs.readFileSync(cf, 'utf8');
+    }
     let r = await P.publishVideo({
       ...(file ? { file } : { video: pos[0] }), accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
       tiktokConsent: !!opt.consent, tiktokPrivacy: str('privacy'), tiktokAllowComment: !!opt.comments, tiktokAllowDuet: !!opt.duet, tiktokAllowStitch: !!opt.stitch,
       aiLabel: !!opt['ai-label'], source: 'cli',
-    }, { log: opt.json ? () => {} : console.log });
+    }, { log: opt.json ? () => {} : console.log, lang });
     if (opt.wait && !at) {
       const t0 = Date.now();
       while (!Z.postSettled(r) && Date.now() - t0 < 5 * 60_000) { await new Promise((x) => setTimeout(x, 5000)); r = await P.refreshPost(r.postId); }
@@ -357,10 +372,11 @@ async function publishCmd() {
   } catch (e) {
     // exitCode thay vì process.exit: fetch còn giữ socket, thoát gấp trên Windows làm Node báo lỗi libuv
     process.exitCode = 1;
-    if (opt.json) { out(e.toJSON ? e.toJSON() : { error: e.message }); return; }
-    const msg = e.code === 'tiktok_consent' ? 'TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.'
-      : e.code === 'tiktok_privacy' ? `${e.message} Thêm --privacy <mức> (mức được chọn: node cli.mjs publish-accounts).` : e.message;
-    console.error('Lỗi: ' + msg);
+    const text = Z.errText(e, lang);
+    if (opt.json) { out(e.toJSON ? { ...e.toJSON(), error: text } : { error: text, code: e.code || 'error' }); return; }
+    const msg = e.code === 'tiktok_consent' ? L('TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.', 'TikTok requires you to confirm you reviewed the video and agree to post it: add --consent.')
+      : e.code === 'tiktok_privacy' ? `${text} ${L('Thêm --privacy <mức> (mức được chọn: node cli.mjs publish-accounts).', 'Add --privacy <level> (allowed levels: node cli.mjs publish-accounts).')}` : text;
+    console.error(L('Lỗi: ', 'Error: ') + msg);
   }
 }
 
