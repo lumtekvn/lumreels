@@ -285,13 +285,16 @@ export function composeCaption(caption, hashtags) {
 /**
  * Thân POST /posts. accounts: [{ id, platform }]. when: { now: true } | { at: ISO có múi giờ }.
  * TikTok bắt buộc người dùng xác nhận đã xem video + đồng ý đăng (luật TikTok): tiktokConsent.
- * tiktok: map accountId → { privacyLevel, allowComment, allowDuet, allowStitch } do NGƯỜI DÙNG chọn (không có giá trị mặc định).
+ * tiktok: map accountId → { privacyLevel, allowComment, allowDuet, allowStitch } do NGƯỜI DÙNG chọn (không có giá trị mặc định),
+ *   hoặc { draft: true } = gửi vào hộp nháp TikTok (chế độ Tự động đăng: không chọn hộ quyền riêng tư).
  */
 export function buildPostBody({ mediaUrl, accounts, caption, title, when, tiktokConsent = false, aiLabel = false, tiktok = {} }) {
   const platforms = accounts.map((a) => {
     const d = { platform: a.platform, accountId: a.id };
     if (a.platform === 'tiktok') {
       const o = tiktok[a.id] || {};
+      // Hộp nháp (Creator Inbox): TikTok bỏ qua các cài đặt khác, người dùng tự chọn + bấm đăng trong app
+      if (o.draft === true) { d.platformOptions = { draft: true, ...(aiLabel ? { videoMadeWithAi: true } : {}) }; return d; }
       d.platformOptions = {
         privacyLevel: o.privacyLevel, allowComment: !!o.allowComment, allowDuet: !!o.allowDuet, allowStitch: !!o.allowStitch,
         contentPreviewConfirmed: !!tiktokConsent, expressConsentGiven: !!tiktokConsent, ...(aiLabel ? { videoMadeWithAi: true } : {}),

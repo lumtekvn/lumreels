@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import {
-  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, readJob, listJobs, readLog, markStale,
+  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, onJobDone, readJob, listJobs, readLog, markStale,
   dueJobs, resolveMode, submitScene, previewJob, createJobs, MAX_BATCH,
 } from '../generator/jobs.mjs';
 import { findClaude } from '../generator/claude.mjs';
@@ -29,6 +29,7 @@ import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
 import { handlePublishRoute } from '../publish/http.mjs';
+import { autoOnJobDone } from '../publish/auto.mjs';
 
 // Chế độ demo tab "Đăng" (không cần khoá thật): LUMREELS_ZERNIO_MOCK=1 bật máy chủ Zernio giả trên 127.0.0.1.
 // Cổng cố định (LUMREELS_ZERNIO_MOCK_PORT, mặc định 4409): khoá demo lưu gắn với địa chỉ API, đổi cổng là phải dán lại khoá.
@@ -38,6 +39,9 @@ if (process.env.LUMREELS_ZERNIO_MOCK === '1') {
   process.env.ZERNIO_BASE_URL = mock.url;
   console.log(`[publish] Zernio GIẢ (demo): ${mock.url}`);
 }
+
+// Tự động đăng (tab Đăng): job render xong → AI viết chú thích → đăng (chỉ khi người dùng đã bật, mặc định tắt)
+onJobDone((job) => autoOnJobDone(job));
 
 installLogCapture(ROOT); // log server vào ring buffer (GET /api/logs/server)
 

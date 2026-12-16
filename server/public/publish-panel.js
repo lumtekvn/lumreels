@@ -1,7 +1,10 @@
 // Tab "Đăng": đăng video đã dựng lên TikTok / Instagram Reels / YouTube Shorts… qua Zernio.
 // - Chưa có khoá: 3 bước ngắn + link tạo tài khoản Zernio + ô khoá + nút kiểm.
-// - Có khoá: chọn video (ảnh thật) → tick tài khoản → TikTok: tự chọn ai được xem + bình luận/duet/stitch (không đặt sẵn)
-//   → chú thích (điền sẵn từ kịch bản) → đăng ngay / hẹn giờ → 1 nút "Đăng" to. Gửi xong thì xoá form (chống bấm trùng).
+// - Có khoá, 1 màn không cuộn (1440x900):
+//     trái: dải video ngang → tài khoản (chip) → TikTok gộp 1 hàng (ai xem + bình luận/duet/stitch + ô đồng ý, không đặt sẵn) → Đã gửi
+//     phải: Chú thích (+ "Viết bằng AI") → Hashtag → Khi nào (+ nhãn AI) → nút Đăng
+//   Chọn video mà ô hashtag trống → AI tự viết hashtag (và chú thích nếu người dùng chưa sửa).
+// - Công tắc "Tự động đăng" (mặc định tắt): video dựng xong → AI viết chú thích → đăng lên tài khoản đã chọn; TikTok vào hộp nháp.
 // - Kết quả: mỗi nền tảng một dòng (đang đăng / đã đăng + link / lỗi + cách sửa + Đăng lại).
 // Mở từ thẻ video: nút [data-publish="job/<id>"] → #publish/job/<id> (chọn sẵn video đó).
 // API: /api/publish/* (publish/http.mjs). Chữ từ server chỉ vào DOM qua textContent.
@@ -14,7 +17,7 @@
     'pub.by': 'Đăng qua Zernio',
     'pub.loading': 'Đang tải…',
     'pub.loadErr': 'Không gọi được LumReels. Tải lại trang.',
-    'pub.mock': 'Chế độ demo: Zernio giả, không đăng thật.',
+    'pub.mock': 'Demo: Zernio giả, không đăng thật',
     // chưa có khoá
     'pub.s1': 'Tạo tài khoản Zernio',
     'pub.s1m': 'Miễn phí 2 tài khoản đầu',
@@ -50,26 +53,29 @@
     'pub.v.more': 'Xem thêm',
     'pub.v.pick': 'Chọn video: {name}',
     'pub.a.h': 'Đăng lên',
-    'pub.a.m': 'Tick tài khoản muốn đăng',
     'pub.a.none': 'Chưa kết nối tài khoản nào. Vào zernio.com kết nối TikTok, Instagram hoặc YouTube rồi bấm Tải lại.',
     'pub.a.reload': 'Tải lại',
-    'pub.a.manage': 'Quản lý tài khoản',
+    'pub.a.manage': 'Quản lý',
     'pub.a.reconnect': 'Cần kết nối lại',
     'pub.c.h': 'Chú thích',
-    'pub.c.m': (v) => `${v.n}/${v.max} ký tự`,
+    'pub.c.m': (v) => `${v.n}/${v.max}`,
     'pub.c.ph': 'Viết vài dòng cho video…',
+    'pub.c.ai': 'Viết bằng AI',
+    'pub.c.aiBusy': 'AI đang viết…',
+    'pub.c.aiNeed': 'Chọn 1 video trước đã.',
+    'pub.c.aiOpen': 'Mở Kiểm tra máy',
+    'pub.c.aiErr.no_ai': 'Chưa cấu hình AI. Mở Kiểm tra máy để chọn nhà cung cấp AI.',
+    'pub.c.aiErr.ai_auth': 'Khoá AI bị từ chối. Mở Kiểm tra máy để dán khoá mới.',
+    'pub.c.aiErr.ai_format': 'AI trả chữ chưa đúng dạng. Bấm lại.',
+    'pub.c.aiErr.caption_busy': 'AI đang viết cho video khác. Chờ chút rồi bấm lại.',
     'pub.tag.label': 'Hashtag',
     'pub.tag.ph': 'tiền, mẹo, tiết kiệm',
-    'pub.tag.m': 'Cách nhau bằng dấu phẩy',
     'pub.w.h': 'Khi nào',
     'pub.w.now': 'Đăng ngay',
     'pub.w.at': 'Hẹn giờ',
-    'pub.w.m': 'Giờ trên máy này',
-    'pub.tt.h': 'TikTok',
-    'pub.tt.hm': 'TikTok bắt buộc tự chọn',
-    'pub.tt.who': 'Ai được xem trên @{u}',
-    'pub.tt.pick': 'Chọn ai được xem…',
-    'pub.tt.whoM': 'Không có lựa chọn sẵn',
+    'pub.tt.who': 'TikTok @{u}',
+    'pub.tt.whoA': 'Ai được xem trên TikTok @{u}',
+    'pub.tt.pick': 'Ai được xem…',
     'pub.tt.loading': 'Đang đọc cài đặt TikTok…',
     'pub.tt.loadErr': 'Không đọc được cài đặt của @{u}.',
     'pub.tt.retry': 'Thử lại',
@@ -77,15 +83,12 @@
     'pub.tt.MUTUAL_FOLLOW_FRIENDS': 'Bạn bè (theo dõi nhau)',
     'pub.tt.FOLLOWER_OF_CREATOR': 'Người theo dõi',
     'pub.tt.SELF_ONLY': 'Chỉ mình tôi',
-    'pub.tt.comment': 'Cho bình luận',
-    'pub.tt.duet': 'Cho Duet',
-    'pub.tt.stitch': 'Cho Stitch',
-    'pub.tt.optM': 'Bật nếu bạn muốn',
+    'pub.tt.comment': 'Bình luận',
+    'pub.tt.duet': 'Duet',
+    'pub.tt.stitch': 'Stitch',
     'pub.tt.offM': 'Đã tắt trong app TikTok',
     'pub.tt.consent': 'Tôi đã xem lại video và đồng ý đăng lên TikTok',
-    'pub.tt.m': 'TikTok bắt buộc',
-    'pub.ai': 'Gắn nhãn nội dung làm bằng AI',
-    'pub.ai.m': 'Nên bật nếu video giống thật',
+    'pub.ai': 'Gắn nhãn làm bằng AI',
     'pub.go': 'Đăng',
     'pub.goAt': 'Hẹn đăng',
     'pub.going': 'Đang tải video lên…',
@@ -97,26 +100,39 @@
     'pub.go.privacy': 'Bước tiếp: chọn ai xem TikTok',
     'pub.go.tt': 'Bước tiếp: xác nhận TikTok',
     'pub.go.time': 'Bước tiếp: chọn giờ hẹn',
-    'pub.go.done': 'Đã gửi. Xem kết quả bên dưới',
+    'pub.go.done': 'Đã gửi. Xem kết quả ở mục Đã gửi',
     'pub.go.again': 'Bài này đã gửi rồi, không đăng lần 2',
     'pub.need.video': 'Chọn 1 video.',
     'pub.need.acc': 'Tick ít nhất 1 tài khoản.',
     'pub.need.privacy': 'Chọn ai được xem video trên TikTok.',
     'pub.need.tt': 'Tick ô xác nhận của TikTok.',
     'pub.need.time': 'Chọn giờ hẹn trong tương lai.',
+    // tự động đăng
+    'pub.au.sw': 'Tự động đăng',
+    'pub.au.h': 'Video dựng xong tự đăng',
+    'pub.au.now': 'Ngay',
+    'pub.au.at': 'Giờ cố định',
+    'pub.au.time': 'Giờ đăng mỗi ngày',
+    'pub.au.tt': 'TikTok: video vào hộp nháp, bạn bấm đăng trong app TikTok',
+    'pub.au.need': 'Chọn ít nhất 1 tài khoản để tự đăng',
+    'pub.au.ready': (v) => `AI viết chú thích rồi đăng lên ${v.n} tài khoản`,
+    'pub.au.saveErr': 'Chưa lưu được cài đặt. Thử lại.',
     // kết quả
     'pub.r.h': 'Đã gửi',
-    'pub.r.m': 'Tự cập nhật trạng thái',
     'pub.r.none': 'Chưa đăng video nào từ máy này.',
+    'pub.r.more': (v) => `Xem thêm (${v.n})`,
     'pub.st.pending': 'Chờ tới giờ',
     'pub.st.publishing': 'Đang đăng',
     'pub.st.published': 'Đã đăng',
     'pub.st.failed': 'Lỗi',
     'pub.st.cancelled': 'Đã huỷ',
+    'pub.st.draft': 'Trong hộp nháp',
     'pub.r.view': 'Xem bài',
     'pub.r.retry': 'Đăng lại',
     'pub.r.refresh': 'Cập nhật',
     'pub.r.at': 'Hẹn {t}',
+    'pub.r.auto': 'Tự động',
+    'pub.r.autoFail': 'Không tự đăng được',
     'pub.r.held': 'Đang giữ: tài khoản cần kết nối lại',
     'pub.r.heldCap': 'Đủ 15 video/24 giờ: Zernio tự đăng khi có chỗ',
     // lỗi theo mã server (publish/zernio.mjs ERR_MSG / FIX_MSG)
@@ -127,6 +143,8 @@
     'pub.err.busy': 'Bài này đang được gửi. Chờ vài giây rồi bấm Cập nhật.',
     'pub.err.read_only': 'Khoá này chỉ đọc, không đăng được.',
     'pub.err.network': 'Không kết nối được Zernio. Kiểm tra mạng rồi thử lại.',
+    'pub.err.no_ai': 'Chưa cấu hình AI để viết chú thích. Mở Kiểm tra máy.',
+    'pub.err.no_account': 'Chưa chọn tài khoản cho Tự động đăng.',
     'pub.fix.auth_expired': 'Kết nối hết hạn: vào zernio.com kết nối lại, rồi bấm Đăng lại.',
     'pub.fix.user_content': 'Video hoặc chữ chưa hợp yêu cầu của nền tảng. Sửa rồi đăng lại.',
     'pub.fix.user_abuse': 'Nền tảng cho là đăng quá dày. Đợi vài giờ rồi đăng lại.',
@@ -143,7 +161,7 @@
     'pub.by': 'Powered by Zernio',
     'pub.loading': 'Loading…',
     'pub.loadErr': 'Could not reach LumReels. Reload the page.',
-    'pub.mock': 'Demo mode: fake Zernio, nothing is posted.',
+    'pub.mock': 'Demo: fake Zernio, nothing is posted',
     'pub.s1': 'Create a Zernio account',
     'pub.s1m': 'First 2 accounts free',
     'pub.s2': 'Connect TikTok, Instagram, YouTube',
@@ -177,26 +195,29 @@
     'pub.v.more': 'Show more',
     'pub.v.pick': 'Pick video: {name}',
     'pub.a.h': 'Post to',
-    'pub.a.m': 'Tick the accounts to post to',
     'pub.a.none': 'No connected accounts yet. Connect TikTok, Instagram or YouTube on zernio.com, then press Reload.',
     'pub.a.reload': 'Reload',
-    'pub.a.manage': 'Manage accounts',
+    'pub.a.manage': 'Manage',
     'pub.a.reconnect': 'Needs reconnecting',
     'pub.c.h': 'Caption',
-    'pub.c.m': (v) => `${v.n}/${v.max} characters`,
+    'pub.c.m': (v) => `${v.n}/${v.max}`,
     'pub.c.ph': 'A few lines for the video…',
+    'pub.c.ai': 'Write with AI',
+    'pub.c.aiBusy': 'AI is writing…',
+    'pub.c.aiNeed': 'Pick a video first.',
+    'pub.c.aiOpen': 'Open System check',
+    'pub.c.aiErr.no_ai': 'No AI set up yet. Open System check to pick an AI provider.',
+    'pub.c.aiErr.ai_auth': 'The AI key was rejected. Open System check and paste a new key.',
+    'pub.c.aiErr.ai_format': 'The AI answer was not in the right shape. Try again.',
+    'pub.c.aiErr.caption_busy': 'The AI is writing for another video. Wait a moment, then try again.',
     'pub.tag.label': 'Hashtags',
     'pub.tag.ph': 'money, tips, saving',
-    'pub.tag.m': 'Separate with commas',
     'pub.w.h': 'When',
     'pub.w.now': 'Post now',
     'pub.w.at': 'Schedule',
-    'pub.w.m': 'Time on this computer',
-    'pub.tt.h': 'TikTok',
-    'pub.tt.hm': 'TikTok requires your own choice',
-    'pub.tt.who': 'Who can watch on @{u}',
-    'pub.tt.pick': 'Choose who can watch…',
-    'pub.tt.whoM': 'No preset choice',
+    'pub.tt.who': 'TikTok @{u}',
+    'pub.tt.whoA': 'Who can watch on TikTok @{u}',
+    'pub.tt.pick': 'Who can watch…',
     'pub.tt.loading': 'Reading TikTok settings…',
     'pub.tt.loadErr': 'Could not read the settings of @{u}.',
     'pub.tt.retry': 'Try again',
@@ -204,15 +225,12 @@
     'pub.tt.MUTUAL_FOLLOW_FRIENDS': 'Friends (mutual follows)',
     'pub.tt.FOLLOWER_OF_CREATOR': 'Followers',
     'pub.tt.SELF_ONLY': 'Only me',
-    'pub.tt.comment': 'Allow comments',
-    'pub.tt.duet': 'Allow Duet',
-    'pub.tt.stitch': 'Allow Stitch',
-    'pub.tt.optM': 'Turn on if you want',
+    'pub.tt.comment': 'Comments',
+    'pub.tt.duet': 'Duet',
+    'pub.tt.stitch': 'Stitch',
     'pub.tt.offM': 'Turned off in the TikTok app',
     'pub.tt.consent': 'I have reviewed the video and agree to post it on TikTok',
-    'pub.tt.m': 'Required by TikTok',
-    'pub.ai': 'Label as AI-generated content',
-    'pub.ai.m': 'Turn on if it looks real',
+    'pub.ai': 'Label as made with AI',
     'pub.go': 'Publish',
     'pub.goAt': 'Schedule',
     'pub.going': 'Uploading the video…',
@@ -224,25 +242,37 @@
     'pub.go.privacy': 'Next: choose TikTok audience',
     'pub.go.tt': 'Next: confirm for TikTok',
     'pub.go.time': 'Next: pick a time',
-    'pub.go.done': 'Sent. See the results below',
+    'pub.go.done': 'Sent. See the results under Sent',
     'pub.go.again': 'Already sent, not posted twice',
     'pub.need.video': 'Pick a video.',
     'pub.need.acc': 'Tick at least one account.',
     'pub.need.privacy': 'Choose who can watch the video on TikTok.',
     'pub.need.tt': 'Tick the TikTok confirmation box.',
     'pub.need.time': 'Pick a time in the future.',
+    'pub.au.sw': 'Auto-publish',
+    'pub.au.h': 'Post each video when it finishes',
+    'pub.au.now': 'Right away',
+    'pub.au.at': 'Fixed time',
+    'pub.au.time': 'Daily posting time',
+    'pub.au.tt': 'TikTok: the video goes to your drafts, you post it in the TikTok app',
+    'pub.au.need': 'Pick at least one account to auto-publish',
+    'pub.au.ready': (v) => `The AI writes the caption, then posts to ${v.n} account${v.n === 1 ? '' : 's'}`,
+    'pub.au.saveErr': 'Settings not saved. Try again.',
     'pub.r.h': 'Sent',
-    'pub.r.m': 'Status updates on its own',
     'pub.r.none': 'Nothing published from this computer yet.',
+    'pub.r.more': (v) => `Show more (${v.n})`,
     'pub.st.pending': 'Scheduled',
     'pub.st.publishing': 'Publishing',
     'pub.st.published': 'Published',
     'pub.st.failed': 'Failed',
     'pub.st.cancelled': 'Cancelled',
+    'pub.st.draft': 'In drafts',
     'pub.r.view': 'View post',
     'pub.r.retry': 'Retry',
     'pub.r.refresh': 'Refresh',
     'pub.r.at': 'Scheduled {t}',
+    'pub.r.auto': 'Auto',
+    'pub.r.autoFail': 'Could not auto-publish',
     'pub.r.held': 'On hold: account needs reconnecting',
     'pub.r.heldCap': '15 videos in 24 hours: Zernio posts it when a slot frees',
     'pub.err.no_key': 'No Zernio key yet. Paste one above.',
@@ -252,6 +282,8 @@
     'pub.err.busy': 'This post is still being sent. Wait a few seconds, then press Refresh.',
     'pub.err.read_only': 'This key is read-only and cannot post.',
     'pub.err.network': 'Could not reach Zernio. Check your connection and try again.',
+    'pub.err.no_ai': 'No AI set up to write the caption. Open System check.',
+    'pub.err.no_account': 'No account picked for Auto-publish.',
     'pub.fix.auth_expired': 'Connection expired: reconnect on zernio.com, then press Retry.',
     'pub.fix.user_content': 'The video or text does not meet the platform rules. Fix it and post again.',
     'pub.fix.user_abuse': 'The platform thinks you post too often. Wait a few hours and retry.',
@@ -267,11 +299,14 @@
   const root = document.getElementById('publishTab');
   if (!root) return;
   const SHORT = { tiktok: 'TT', instagram: 'IG', youtube: 'YT', facebook: 'FB', threads: 'TH', twitter: 'X', linkedin: 'IN', pinterest: 'PI', bluesky: 'BS', snapchat: 'SC' };
+  const VID_SHOW = 16; // số video hiện trước trong dải (còn lại: "Xem thêm")
+  const POSTS_SHOW = 2; // số bài hiện trước ở mục Đã gửi
   /** Phần người dùng điền: gửi xong thì về trống (chống bấm Đăng lần 2 với cùng nội dung). */
-  const blankForm = () => ({ pick: null, picked: new Set(), caption: '', captionFor: null, tags: '', when: 'now', at: '', tt: false, ttOpt: {}, ai: false });
+  const blankForm = () => ({ pick: null, picked: new Set(), caption: '', captionFor: null, capEdited: false, tags: '', when: 'now', at: '', tt: false, ttOpt: {}, ai: false });
   const S = {
     state: null, videos: null, accounts: null, accErr: null, posts: [], ...blankForm(), limits: {}, busy: false, err: '', note: '', postErr: {},
-    keyEdit: false, keyBusy: false, keyMsg: null, showAll: false, loaded: false, timer: null, vidGrid: null,
+    keyEdit: false, keyBusy: false, keyMsg: null, showAll: false, showAllPosts: false, loaded: false, timer: null, vidGrid: null,
+    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false,
   };
 
   // ---- dựng DOM nhỏ gọn ----
@@ -282,7 +317,7 @@
     for (const [k, v] of Object.entries(attrs || {})) { if (v === false || v === null || v === undefined) continue; n.setAttribute(k, v === true ? '' : v); }
     return n;
   }
-  const micro = (text) => el('p', 'pb-micro', text);
+  const micro = (text, cls = '') => el('p', 'pb-micro ' + cls, text);
   async function api(method, url, body) {
     const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     let j = {};
@@ -290,7 +325,8 @@
     if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.code = j.code; e.body = j; throw e; }
     return j;
   }
-  const errText = (e) => (e?.code && I.t('pub.err.' + e.code) !== 'pub.err.' + e.code ? t('pub.err.' + e.code) : I.srv(e?.message || String(e)));
+  const hasKey = (k) => I.t(k) !== k;
+  const errText = (e) => (e?.code && hasKey('pub.err.' + e.code) ? t('pub.err.' + e.code) : I.srv(e?.message || String(e)));
   const fmtTime = (iso) => { try { return new Date(iso).toLocaleString(I.locale, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }); } catch { return iso; } };
   const pad = (n) => String(n).padStart(2, '0');
   const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -300,7 +336,7 @@
   // ---- nạp dữ liệu ----
   async function load() {
     S.loaded = true;
-    try { S.state = await api('GET', '/api/publish/state'); } catch { S.state = null; render(); return; }
+    try { S.state = await api('GET', '/api/publish/state'); S.auto = S.state.auto || null; } catch { S.state = null; render(); return; }
     render();
     const jobs = [api('GET', '/api/publish/videos').then((j) => { S.videos = j.videos; }).catch(() => { S.videos = []; })];
     if (!needKey()) jobs.push(loadAccounts(), loadPosts());
@@ -341,10 +377,12 @@
     if (m && S.videos?.some((v) => v.ref === m[1])) { pickVideo(m[1]); history.replaceState(null, '', '#publish'); }
   }
   function pickVideo(ref) {
-    S.pick = ref; S.note = '';
+    S.pick = ref; S.note = ''; S.capErr = null;
     const v = S.videos?.find((x) => x.ref === ref);
-    if (v && S.captionFor !== ref) { S.caption = v.caption || v.title || ''; S.captionFor = ref; }
-    if (S.videos && S.videos.findIndex((x) => x.ref === ref) >= 8) S.showAll = true;
+    if (v && S.captionFor !== ref) { S.caption = v.caption || v.title || ''; S.captionFor = ref; S.capEdited = false; }
+    if (S.videos && S.videos.findIndex((x) => x.ref === ref) >= VID_SHOW) S.showAll = true;
+    // ô hashtag trống → AI tự điền (1 lần cho mỗi video; không ghi đè chú thích người dùng đã sửa)
+    if (!S.tags.trim() && S.state && !needKey()) writeAi(ref, { auto: true });
   }
   /**
    * Tự hỏi lại trạng thái bài (chỉ khi tab đang mở): đang đăng → 5 giây/lần (trong 2 giờ đầu);
@@ -354,13 +392,15 @@
     clearTimeout(S.timer);
     if (root.hidden) return;
     const has = (p, st) => (p.legs || []).some((l) => l.state === st);
-    const fast = S.posts.filter((p) => has(p, 'publishing') && Date.now() - Date.parse(p.createdAt) < 2 * 3600_000);
-    const live = fast.length ? fast : S.posts.filter((p) => has(p, 'pending'));
-    if (!live.length) return;
+    const fast = S.posts.filter((p) => p.postId && has(p, 'publishing') && Date.now() - Date.parse(p.createdAt) < 2 * 3600_000);
+    const live = fast.length ? fast : S.posts.filter((p) => p.postId && has(p, 'pending'));
+    // Tự động đăng đang bật: hỏi lại danh sách mỗi 30 giây để thấy bài vừa tự đăng
+    if (!live.length) { if (S.auto?.enabled) S.timer = setTimeout(async () => { await loadPosts(); renderResults(); poll(); }, 30000); return; }
     S.timer = setTimeout(async () => {
       for (const p of live.slice(0, 5)) {
         try { replacePost(await api('GET', `/api/publish/posts/${encodeURIComponent(p.postId)}`)); delete S.postErr[p.postId]; } catch (e) { S.postErr[p.postId] = errText(e); }
       }
+      if (S.auto?.enabled) await loadPosts();
       renderResults(); poll();
     }, fast.length ? 5000 : 60000);
   }
@@ -374,7 +414,6 @@
     const keep = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset.f : null;
     root.replaceChildren(head());
     if (!S.state) { root.append(el('p', 'pb-note', S.loaded ? t('pub.loadErr') : t('pub.loading'))); return; }
-    if (S.state.mock) root.append(el('p', 'pb-demo', t('pub.mock')));
     if (needKey()) root.append(keyView());
     else root.append(mainView());
     if (keep) root.querySelector(`[data-f="${CSS.escape(keep)}"]`)?.focus();
@@ -383,11 +422,14 @@
   const needKey = () => !S.state.key.usable || S.keyEdit || S.state.check?.valid === false || !!S.state.check?.readOnly;
   function head() {
     const h = el('div', 'pb-head');
-    const tl = el('div');
-    tl.append(el('h2', 'pb-title', t('pub.h')), el('p', 'pb-by', t('pub.by')));
+    const tl = el('div', 'pb-head-t');
+    tl.append(el('h2', 'pb-title', t('pub.h')));
+    if (S.state?.mock) tl.append(el('span', 'pb-demo', t('pub.mock')));
+    else if (S.state && needKey()) tl.append(el('span', 'pb-micro', t('pub.by')));
     h.append(tl);
     if (S.state && !needKey()) {
       const k = el('div', 'pb-key');
+      k.append(autoSwitch());
       k.append(el('span', 'pb-micro', t(S.state.key.source === 'env' ? 'pub.keyEnv' : 'pub.keyNow', { hint: S.state.key.hint })));
       const ch = el('button', 'pb-link', t('pub.keyChange'), { type: 'button', 'data-f': 'keyChange' });
       ch.addEventListener('click', () => { S.keyEdit = true; S.keyMsg = null; render(); root.querySelector('[data-f="key"]')?.focus(); });
@@ -444,7 +486,7 @@
     S.keyBusy = true; render();
     try {
       const st = await api('POST', '/api/publish/key', { key });
-      S.state = st; S.keyMsg = null; S.keyEdit = false; S.accounts = null;
+      S.state = st; S.auto = st.auto || S.auto; S.keyMsg = null; S.keyEdit = false; S.accounts = null;
       await Promise.all([loadAccounts(), loadPosts()]);
       poll();
     } catch (e) {
@@ -466,11 +508,12 @@
     S.keyEdit = false; S.accounts = null; render();
   }
 
-  function section(title, sub, body, cls = '') {
+  /** Tiêu đề nhỏ của 1 khối (+ nút/link bên phải). */
+  function section(title, body, cls = '', extra = null) {
     const s = el('section', 'pb-sec ' + cls);
     const h = el('div', 'pb-sec-h');
     h.append(el('h3', null, title));
-    if (sub) h.append(micro(sub));
+    if (extra) h.append(extra);
     s.append(h, body);
     return s;
   }
@@ -480,31 +523,90 @@
     const left = el('div', 'pb-col');
     left.append(videoSec(), accSec());
     if (pickedTikTok().length) left.append(ttSec());
-    const right = el('div', 'pb-col');
-    right.append(captionSec(), whenSec(), goSec(), resultsSec());
+    left.append(resultsSec());
+    const right = el('div', 'pb-col pb-right');
+    if (S.auto?.enabled) right.append(autoPanel());
+    const form = el('div', 'pb-form');
+    form.append(captionSec(), whenSec(), goSec());
+    right.append(form);
     wrap.append(left, right);
     return wrap;
   }
 
-  // Lưới video dựng 1 lần rồi giữ lại: bấm chọn chỉ đổi class (không tải lại ảnh/video của mọi thẻ).
+  // ---- Tự động đăng ----
+  function autoSwitch() {
+    const on = !!S.auto?.enabled;
+    const b = el('button', 'pb-switch' + (on ? ' on' : ''), null, { type: 'button', role: 'switch', 'aria-checked': String(on), 'data-f': 'autoSw' });
+    b.append(el('span', 'pb-knob', null, { 'aria-hidden': 'true' }), el('span', null, t('pub.au.sw')));
+    b.addEventListener('click', () => saveAuto({ enabled: !on }));
+    return b;
+  }
+  async function saveAuto(patch) {
+    const prev = S.auto;
+    S.auto = { ...(S.auto || { enabled: false, accountIds: [], when: 'now', time: '19:00', aiLabel: false }), ...patch };
+    S.autoErr = false;
+    render();
+    try { S.auto = await api('POST', '/api/publish/auto', S.auto); } catch { S.auto = prev; S.autoErr = true; }
+    render(); poll();
+  }
+  function autoPanel() {
+    const a = S.auto;
+    const box = el('section', 'pb-auto', null, { 'aria-label': t('pub.au.sw') });
+    const row = el('div', 'pb-auto-row');
+    row.append(el('b', 'pb-auto-h', t('pub.au.h')));
+    // tài khoản (chỉ tài khoản dùng được)
+    const accs = el('div', 'pb-chips', null, { role: 'group', 'aria-label': t('pub.a.h') });
+    for (const acc of (S.accounts || []).filter((x) => x.ok)) {
+      const on = a.accountIds.includes(acc.id);
+      const lab = el('label', 'pb-chip' + (on ? ' on' : ''));
+      const cb = el('input', null, null, { type: 'checkbox', 'data-f': 'au-' + acc.id });
+      cb.checked = on;
+      cb.addEventListener('change', () => saveAuto({ accountIds: cb.checked ? [...a.accountIds, acc.id] : a.accountIds.filter((x) => x !== acc.id) }));
+      lab.append(cb, el('span', 'pb-av', SHORT[acc.platform] || acc.platform.slice(0, 2).toUpperCase(), { 'aria-hidden': 'true' }), el('span', null, '@' + acc.username));
+      accs.append(lab);
+    }
+    row.append(accs);
+    const seg = el('div', 'pb-seg', null, { role: 'radiogroup', 'aria-label': t('pub.w.h') });
+    for (const k of ['now', 'at']) {
+      const b = el('button', 'pb-segb' + (a.when === k ? ' on' : ''), t(k === 'now' ? 'pub.au.now' : 'pub.au.at'), { type: 'button', role: 'radio', 'aria-checked': String(a.when === k), 'data-f': 'au-w-' + k });
+      b.addEventListener('click', () => { if (a.when !== k) saveAuto({ when: k }); });
+      seg.append(b);
+    }
+    row.append(seg);
+    if (a.when === 'at') {
+      const tm = el('input', 'pb-in pb-time', null, { type: 'time', 'aria-label': t('pub.au.time'), 'data-f': 'au-time' });
+      tm.value = a.time;
+      tm.addEventListener('change', () => { if (/^\d{2}:\d{2}$/.test(tm.value)) saveAuto({ time: tm.value }); });
+      row.append(tm);
+    }
+    row.append(check('au-ai', t('pub.ai'), a.aiLabel, (v) => saveAuto({ aiLabel: v })));
+    box.append(row);
+    const hasTT = (S.accounts || []).some((x) => x.platform === 'tiktok' && a.accountIds.includes(x.id));
+    const line = S.autoErr ? t('pub.au.saveErr') : !a.accountIds.length ? t('pub.au.need') : t('pub.au.ready', { n: a.accountIds.length });
+    const foot = el('div', 'pb-auto-foot');
+    foot.append(el('p', 'pb-micro' + (S.autoErr || !a.accountIds.length ? ' pb-bad' : ''), line, { role: 'status' }));
+    if (hasTT || !a.accountIds.length) foot.append(micro(t('pub.au.tt'), 'pb-auto-tt'));
+    box.append(foot);
+    return box;
+  }
+
+  // Dải video dựng 1 lần rồi giữ lại: bấm chọn chỉ đổi class (không tải lại ảnh/video của mọi thẻ).
   function videoSec() {
     const box = el('div');
-    if (!S.videos) { box.append(el('p', 'pb-note', t('pub.loading'))); return section(t('pub.v.h'), t('pub.v.m'), box); }
-    if (!S.videos.length) { box.append(el('p', 'pb-note', t('pub.v.none'))); return section(t('pub.v.h'), t('pub.v.m'), box); }
+    if (!S.videos) { box.append(el('p', 'pb-note', t('pub.loading'))); return section(t('pub.v.h'), box); }
+    if (!S.videos.length) { box.append(el('p', 'pb-note', t('pub.v.none'))); return section(t('pub.v.h'), box); }
     const key = [I.lang, S.showAll, ...S.videos.map((v) => v.ref)].join('|');
     if (S.vidGrid?.key !== key) S.vidGrid = { key, node: buildVideoGrid() };
     syncVideoSel(S.vidGrid.node);
     box.append(S.vidGrid.node);
-    return section(t('pub.v.h'), t('pub.v.m'), box);
+    return section(t('pub.v.h'), box, 'pb-vsec');
   }
   function buildVideoGrid() {
-    const wrap = el('div');
     const grid = el('div', 'pb-vids', null, { role: 'radiogroup', 'aria-label': t('pub.v.m') });
-    const list = S.showAll ? S.videos : S.videos.slice(0, 8);
+    const list = S.showAll ? S.videos : S.videos.slice(0, VID_SHOW);
     for (const v of list) {
       const b = el('button', 'pb-vid', null, { type: 'button', role: 'radio', 'aria-checked': 'false', 'aria-label': t('pub.v.pick', { name: v.title }), 'data-f': 'v-' + v.ref, 'data-ref': v.ref });
       const media = el('span', 'pb-thumb');
-      media.style.aspectRatio = String(v.aspect || '9:16').replace(':', ' / ');
       if (v.poster) {
         // preview.jpg = lưới 4x4 khung của video: chỉ hiện 1 ô (ô thứ 3, đã qua đoạn mở đầu)
         media.classList.add('pb-cover');
@@ -515,20 +617,20 @@
         media.append(vid);
       }
       media.append(el('span', 'pb-tick', '✓', { 'aria-hidden': 'true', hidden: true }));
-      b.append(media, el('b', 'pb-vt', v.title), micro(`${v.durationS ? Math.round(v.durationS) + 's · ' : ''}${fmtTime(v.createdAt)}`));
+      b.title = `${v.title}\n${v.durationS ? Math.round(v.durationS) + 's · ' : ''}${fmtTime(v.createdAt)}`;
+      b.append(media, el('b', 'pb-vt', v.title));
       b.addEventListener('click', () => onPickVideo(v.ref));
       grid.append(b);
     }
-    wrap.append(grid);
-    if (!S.showAll && S.videos.length > 8) {
-      const more = el('button', 'pb-link', t('pub.v.more') + ` (${S.videos.length - 8})`, { type: 'button' });
+    if (!S.showAll && S.videos.length > VID_SHOW) {
+      const more = el('button', 'pb-vid pb-more', t('pub.v.more') + ` (${S.videos.length - VID_SHOW})`, { type: 'button' });
       more.addEventListener('click', () => { S.showAll = true; render(); });
-      wrap.append(more);
+      grid.append(more);
     }
-    return wrap;
+    return grid;
   }
   function syncVideoSel(node = root) {
-    for (const b of node.querySelectorAll('.pb-vid')) {
+    for (const b of node.querySelectorAll('.pb-vid[data-ref]')) {
       const on = b.dataset.ref === S.pick;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', String(on));
@@ -539,10 +641,46 @@
     pickVideo(ref);
     S.err = '';
     syncVideoSel();
-    const ta = root.querySelector('#pbCap');
-    if (ta && ta.value !== S.caption) { ta.value = S.caption; ta.dispatchEvent(new Event('input')); }
+    syncCaption();
     root.querySelector('.pb-err')?.remove();
     syncGo();
+  }
+  /** Vẽ lại riêng khối chú thích + hashtag (không vẽ lại cả màn; giữ ô đang gõ). */
+  function syncCaption() {
+    const cap = root.querySelector('.pb-cap');
+    if (!cap) return;
+    const f = document.activeElement && cap.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+    cap.replaceWith(captionSec());
+    if (f) root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus();
+  }
+
+  // ---- AI viết chú thích + hashtag ----
+  /**
+   * auto: true (tự gọi khi chọn video, ô hashtag trống): chỉ điền hashtag + chú thích nếu người dùng chưa sửa; lỗi chưa cấu hình AI thì báo nhẹ.
+   * auto: false (bấm "Viết bằng AI"): thay cả chú thích + hashtag.
+   */
+  async function writeAi(ref, { auto = false } = {}) {
+    if (!ref) { S.capErr = { text: t('pub.c.aiNeed') }; syncCaption(); return; }
+    if (S.capBusy) return;
+    const apply = (r) => {
+      if (S.pick !== ref) return;
+      if (!auto || !S.capEdited) { S.caption = r.caption; S.captionFor = ref; S.capEdited = !auto; }
+      if (!auto || !S.tags.trim()) S.tags = r.tags.join(', ');
+    };
+    if (S.aiCache[ref]) { apply(S.aiCache[ref]); if (!auto) S.capErr = null; syncCaption(); return; }
+    S.capBusy = ref; S.capErr = null; syncCaption();
+    try {
+      const r = await api('POST', '/api/publish/caption', { video: ref });
+      S.aiCache[ref] = r;
+      apply(r);
+    } catch (e) {
+      // tự gọi khi chọn video: chỉ báo lỗi nếu người dùng cần làm gì (chưa cấu hình / khoá sai); lỗi khác để nút "Viết bằng AI"
+      if (!auto || ['no_ai', 'ai_auth'].includes(e.code)) {
+        S.capErr = { text: hasKey('pub.c.aiErr.' + e.code) ? t('pub.c.aiErr.' + e.code) : errText(e), doctor: ['no_ai', 'ai_auth'].includes(e.code) };
+      }
+    }
+    S.capBusy = null;
+    syncCaption();
   }
 
   function accSec() {
@@ -551,10 +689,10 @@
     else if (S.accErr) box.append(el('p', 'pb-note pb-bad', errText(S.accErr), { role: 'alert' }));
     else if (!S.accounts.length) box.append(el('p', 'pb-note', t('pub.a.none')));
     else {
-      const grid = el('div', 'pb-accs');
+      const grid = el('div', 'pb-chips', null, { role: 'group', 'aria-label': t('pub.a.h') });
       for (const a of S.accounts) {
         const on = S.picked.has(a.id);
-        const lab = el('label', 'pb-acc' + (on ? ' on' : '') + (a.ok ? '' : ' off'));
+        const lab = el('label', 'pb-chip' + (on ? ' on' : '') + (a.ok ? '' : ' off'), null, { title: a.ok ? `${a.platformName} @${a.username}` : t('pub.a.reconnect') });
         const cb = el('input', null, null, { type: 'checkbox', disabled: !a.ok, 'data-f': 'a-' + a.id });
         cb.checked = on;
         cb.addEventListener('change', () => {
@@ -562,77 +700,99 @@
           S.note = ''; S.err = ''; render();
         });
         const av = el('span', 'pb-av', SHORT[a.platform] || a.platform.slice(0, 2).toUpperCase(), { 'aria-hidden': 'true' });
-        const txt = el('span', 'pb-acc-t');
-        txt.append(el('b', null, a.platformName), el('span', 'pb-micro', a.ok ? '@' + a.username : t('pub.a.reconnect')));
-        lab.append(cb, av, txt);
+        lab.append(cb, av, el('span', null, '@' + a.username));
         grid.append(lab);
       }
       box.append(grid);
+      const off = S.accounts.filter((a) => !a.ok);
+      if (off.length) box.append(micro(`${off.map((a) => `${a.platformName} @${a.username}`).join(', ')}: ${t('pub.a.reconnect').toLowerCase()}`));
     }
-    const row = el('div', 'pb-row');
+    const links = el('span', 'pb-sec-links');
     const rl = el('button', 'pb-link', t('pub.a.reload'), { type: 'button' });
     rl.addEventListener('click', async () => { S.accounts = null; render(); await loadAccounts(); render(); });
-    row.append(rl, el('a', 'pb-link', t('pub.a.manage'), { href: S.state.dashUrl, target: '_blank', rel: 'noopener' }));
-    box.append(row);
-    return section(t('pub.a.h'), t('pub.a.m'), box);
+    links.append(rl, el('a', 'pb-link', t('pub.a.manage'), { href: S.state.dashUrl, target: '_blank', rel: 'noopener' }));
+    return section(t('pub.a.h'), box, '', links);
   }
 
-  /** TikTok: mỗi tài khoản tự chọn ai được xem (KHÔNG có mặc định) + bình luận/duet/stitch (mặc định tắt, ô creator đã tắt thì khoá). */
+  /** TikTok: mỗi tài khoản 1 hàng: ai được xem (KHÔNG có mặc định) + bình luận/duet/stitch (mặc định tắt, ô creator đã tắt thì khoá) + ô đồng ý. */
   function ttSec() {
     const box = el('div', 'pb-tt');
     for (const a of pickedTikTok()) {
-      const blk = el('div', 'pb-ttacc');
+      const row = el('div', 'pb-ttrow');
+      row.append(el('b', 'pb-ttname', t('pub.tt.who', { u: a.username })));
       const L = S.limits[a.id];
-      if (!L || L.loading) { blk.append(el('p', 'pb-note', t('pub.tt.loading'))); box.append(blk); continue; }
+      if (!L || L.loading) { row.append(el('span', 'pb-micro', t('pub.tt.loading'))); box.append(row); continue; }
       if (L.err) {
-        blk.append(el('p', 'pb-note pb-bad', `${t('pub.tt.loadErr', { u: a.username })} ${errText(L.err)}`, { role: 'alert' }));
+        row.append(el('span', 'pb-micro pb-bad', `${t('pub.tt.loadErr', { u: a.username })} ${errText(L.err)}`, { role: 'alert' }));
         const r = el('button', 'pb-link', t('pub.tt.retry'), { type: 'button' });
         r.addEventListener('click', () => { delete S.limits[a.id]; loadLimits(a.id); render(); });
-        blk.append(r);
-        box.append(blk);
+        row.append(r);
+        box.append(row);
         continue;
       }
       const lim = L.data; const o = ttOpt(a.id);
-      const id = 'pbTT-' + a.id;
-      const sel = el('select', 'pb-in pb-sel', null, { id, 'data-f': 'tt-p-' + a.id, 'aria-describedby': id + '-m', required: true });
+      const sel = el('select', 'pb-in pb-sel' + (o.privacyLevel ? '' : ' empty'), null, { 'data-f': 'tt-p-' + a.id, 'aria-label': t('pub.tt.whoA', { u: a.username }), required: true });
       const ph = el('option', null, t('pub.tt.pick'), { value: '', disabled: true });
       sel.append(ph);
       for (const l of lim.privacyLevels) {
         const k = 'pub.tt.' + l.value;
-        sel.append(el('option', null, I.t(k) !== k ? t(k) : l.label, { value: l.value }));
+        sel.append(el('option', null, hasKey(k) ? t(k) : l.label, { value: l.value }));
       }
       sel.value = o.privacyLevel || '';
       if (!o.privacyLevel) ph.selected = true;
-      sel.addEventListener('change', () => { o.privacyLevel = sel.value; S.err = ''; root.querySelector('.pb-err')?.remove(); syncGo(); });
-      blk.append(el('label', 'pb-label', t('pub.tt.who', { u: a.username }), { for: id }), sel, el('p', 'pb-micro', t('pub.tt.whoM'), { id: id + '-m' }));
+      sel.addEventListener('change', () => { o.privacyLevel = sel.value; sel.classList.remove('empty'); S.err = ''; root.querySelector('.pb-err')?.remove(); syncGo(); });
+      row.append(sel);
       for (const [k, n] of [['allowComment', 'comment'], ['allowDuet', 'duet'], ['allowStitch', 'stitch']]) {
         const can = !!lim.interactions[n];
-        blk.append(check(`tt-${n}-${a.id}`, t('pub.tt.' + n), t(can ? 'pub.tt.optM' : 'pub.tt.offM'), can && o[k], (v) => { o[k] = v; }, !can));
+        row.append(check(`tt-${n}-${a.id}`, t('pub.tt.' + n), can && o[k], (v) => { o[k] = v; }, !can, can ? null : t('pub.tt.offM')));
       }
-      box.append(blk);
+      box.append(row);
     }
-    box.append(check('tt', t('pub.tt.consent'), t('pub.tt.m'), S.tt, (v) => { S.tt = v; S.err = ''; root.querySelector('.pb-err')?.remove(); syncGo(); }));
-    return section(t('pub.tt.h'), t('pub.tt.hm'), box, 'pb-ttsec');
+    box.append(check('tt', t('pub.tt.consent'), S.tt, (v) => { S.tt = v; S.err = ''; root.querySelector('.pb-err')?.remove(); syncGo(); }, false, null, 'pb-consent'));
+    return box;
   }
 
   function captionSec() {
-    const box = el('div');
+    const box = el('div', 'pb-cap');
     const max = S.state.captionMax || 2200;
-    const ta = el('textarea', 'pb-in pb-ta', null, { id: 'pbCap', rows: '6', maxlength: String(max), placeholder: t('pub.c.ph'), 'data-f': 'cap', 'aria-describedby': 'pbCapM', 'aria-label': t('pub.c.h') });
+    const h = el('div', 'pb-sec-h');
+    h.append(el('label', 'pb-h3', t('pub.c.h'), { for: 'pbCap' }));
+    const busy = !!S.capBusy;
+    const aiB = el('button', 'pb-sec-btn pb-aib', busy ? t('pub.c.aiBusy') : t('pub.c.ai'), { type: 'button', 'data-f': 'aiw', disabled: busy, 'aria-busy': busy ? 'true' : null });
+    aiB.addEventListener('click', () => writeAi(S.pick));
+    h.append(aiB);
+    box.append(h);
+    const ta = el('textarea', 'pb-in pb-ta', null, { id: 'pbCap', rows: '5', maxlength: String(max), placeholder: t('pub.c.ph'), 'data-f': 'cap', 'aria-describedby': 'pbCapM' });
     ta.value = S.caption;
-    const cnt = el('p', 'pb-micro', t('pub.c.m', { n: S.caption.length, max }), { id: 'pbCapM' });
-    ta.addEventListener('input', () => { S.caption = ta.value; cnt.textContent = t('pub.c.m', { n: ta.value.length, max }); });
-    const tl = el('label', 'pb-label', t('pub.tag.label'), { for: 'pbTags' });
-    const tg = el('input', 'pb-in', null, { id: 'pbTags', type: 'text', placeholder: t('pub.tag.ph'), 'data-f': 'tags', 'aria-describedby': 'pbTagsM' });
+    const cnt = el('span', 'pb-micro pb-count', t('pub.c.m', { n: S.caption.length, max }), { id: 'pbCapM' });
+    ta.addEventListener('input', () => { S.caption = ta.value; S.capEdited = true; cnt.textContent = t('pub.c.m', { n: ta.value.length, max }); });
+    box.append(ta);
+    const foot = el('div', 'pb-capfoot');
+    if (S.capErr) {
+      const m = el('p', 'pb-micro pb-bad', S.capErr.text, { role: 'alert' });
+      if (S.capErr.doctor && document.getElementById('doctorOpen')) {
+        const d = el('button', 'pb-link pb-inline', t('pub.c.aiOpen'), { type: 'button' });
+        d.addEventListener('click', () => document.getElementById('doctorOpen')?.click());
+        m.append(' ', d);
+      }
+      foot.append(m);
+    } else foot.append(el('span'));
+    foot.append(cnt);
+    box.append(foot);
+    const tg = el('input', 'pb-in', null, { id: 'pbTags', type: 'text', placeholder: t('pub.tag.ph'), 'data-f': 'tags' });
     tg.value = S.tags;
     tg.addEventListener('input', () => { S.tags = tg.value; });
-    box.append(ta, cnt, tl, tg, el('p', 'pb-micro', t('pub.tag.m'), { id: 'pbTagsM' }));
-    return section(t('pub.c.h'), '', box, 'pb-cap');
+    const tl = el('div', 'pb-field');
+    tl.append(el('label', 'pb-h3', t('pub.tag.label'), { for: 'pbTags' }), tg);
+    box.append(tl);
+    return box;
   }
 
   function whenSec() {
-    const box = el('div');
-    const seg = el('div', 'pb-seg', null, { role: 'radiogroup', 'aria-label': t('pub.w.h') });
+    const box = el('div', 'pb-field');
+    box.append(el('span', 'pb-h3', t('pub.w.h'), { id: 'pbWhenH' }));
+    const row = el('div', 'pb-whenrow');
+    const seg = el('div', 'pb-seg', null, { role: 'radiogroup', 'aria-labelledby': 'pbWhenH' });
     for (const k of ['now', 'at']) {
       const b = el('button', 'pb-segb' + (S.when === k ? ' on' : ''), t(k === 'now' ? 'pub.w.now' : 'pub.w.at'), { type: 'button', role: 'radio', 'aria-checked': String(S.when === k), 'data-f': 'w-' + k });
       b.addEventListener('click', () => {
@@ -642,25 +802,24 @@
       });
       seg.append(b);
     }
-    box.append(seg);
+    row.append(seg);
     if (S.when === 'at') {
-      const inp = el('input', 'pb-in', null, { type: 'datetime-local', min: localInput(new Date(Date.now() + 5 * 60_000)), 'data-f': 'at', 'aria-label': t('pub.w.at') });
+      const inp = el('input', 'pb-in pb-dt', null, { type: 'datetime-local', min: localInput(new Date(Date.now() + 5 * 60_000)), 'data-f': 'at', 'aria-label': t('pub.w.at') });
       inp.value = S.at;
       inp.addEventListener('input', () => { S.at = inp.value; syncGo(); });
-      box.append(inp);
+      row.append(inp);
     }
-    box.append(micro(t('pub.w.m')));
-    box.append(check('ai', t('pub.ai'), t('pub.ai.m'), S.ai, (v) => { S.ai = v; }));
-    return section(t('pub.w.h'), '', box);
+    row.append(check('ai', t('pub.ai'), S.ai, (v) => { S.ai = v; }));
+    box.append(row);
+    return box;
   }
-  function check(id, label, sub, val, onChange, disabled = false) {
-    const lab = el('label', 'pb-check' + (disabled ? ' off' : ''));
+  /** Ô tick nhỏ inline (không nền, không viền). tip: lý do bị khoá (title). */
+  function check(id, label, val, onChange, disabled = false, tip = null, cls = '') {
+    const lab = el('label', 'pb-check ' + cls + (disabled ? ' off' : ''), null, { title: tip });
     const cb = el('input', null, null, { type: 'checkbox', 'data-f': id, disabled });
     cb.checked = !!val;
     cb.addEventListener('change', () => onChange(cb.checked));
-    const tx = el('span');
-    tx.append(el('span', null, label), micro(sub));
-    lab.append(cb, tx);
+    lab.append(cb, el('span', null, label));
     return lab;
   }
   /** Việc còn thiếu trước khi đăng (mã câu), hoặc null khi đủ. Dùng chung cho dòng gợi ý dưới nút và lúc bấm. */
@@ -710,66 +869,89 @@
       const rec = await api('POST', '/api/publish', { video: S.pick, accountIds: [...S.picked], caption: S.caption, hashtags: S.tags, scheduledFor, tiktokConsent: S.tt, tiktok, aiLabel: S.ai });
       S.posts = S.posts.filter((p) => p.postId !== rec.postId);
       S.posts.unshift(rec);
-      // gửi xong: xoá form để bấm lại không đăng trùng; lưới video giữ nguyên (chỉ bỏ chọn)
+      // gửi xong: xoá form để bấm lại không đăng trùng; dải video giữ nguyên (chỉ bỏ chọn)
       Object.assign(S, blankForm());
       S.note = rec.again ? 'pub.go.again' : 'pub.go.done';
     } catch (e) { S.err = errText(e); }
     S.busy = false; render(); poll();
-    if (S.note) root.querySelector('.pb-res')?.scrollIntoView({ block: 'nearest' });
   }
 
   function resultsSec() {
     const box = el('div', 'pb-res');
-    if (!S.posts.length) { box.append(el('p', 'pb-note', t('pub.r.none'))); return section(t('pub.r.h'), t('pub.r.m'), box); }
+    if (!S.posts.length) { box.append(el('p', 'pb-micro', t('pub.r.none'))); return section(t('pub.r.h'), box, 'pb-ressec'); }
     const list = el('ul', 'pb-posts');
-    for (const p of S.posts.slice(0, 10)) list.append(postItem(p));
+    const shown = S.showAllPosts ? S.posts.slice(0, 30) : S.posts.slice(0, POSTS_SHOW);
+    for (const p of shown) list.append(postItem(p));
     box.append(list);
-    return section(t('pub.r.h'), t('pub.r.m'), box);
+    if (!S.showAllPosts && S.posts.length > POSTS_SHOW) {
+      const more = el('button', 'pb-link', t('pub.r.more', { n: S.posts.length - POSTS_SHOW }), { type: 'button' });
+      more.addEventListener('click', () => { S.showAllPosts = true; renderResults(); });
+      box.append(more);
+    }
+    return section(t('pub.r.h'), box, 'pb-ressec');
   }
   function renderResults() {
-    const old = root.querySelector('.pb-res')?.closest('.pb-sec');
+    const old = root.querySelector('.pb-ressec');
     if (old) old.replaceWith(resultsSec());
   }
   /** Gọi API cho 1 bài; lỗi hiện ngay dưới bài đó (không phải dưới nút Đăng). */
-  async function postAction(p, method, url, btn) {
+  async function postAction(p, method, url, btn, body) {
     btn.disabled = true;
-    try { replacePost(await api(method, url)); delete S.postErr[p.postId]; } catch (e) { S.postErr[p.postId] = errText(e); }
+    const id = p.postId || p.autoId;
+    try {
+      const r = await api(method, url, body);
+      if (p.autoError) await loadPosts(); else replacePost(r);
+      delete S.postErr[id];
+    } catch (e) { S.postErr[id] = errText(e); }
     renderResults(); poll();
   }
   function postItem(p) {
-    const li = el('li', 'pb-post', null, { 'data-post': p.postId });
+    const id = p.postId || p.autoId;
+    const li = el('li', 'pb-post', null, { 'data-post': id });
     const top = el('div', 'pb-post-h');
-    top.append(el('b', null, p.title || p.ref || p.postId), micro(p.scheduledFor ? t('pub.r.at', { t: fmtTime(p.scheduledFor) }) : fmtTime(p.createdAt)));
+    top.append(el('b', null, p.title || p.ref || id));
+    const when = p.scheduledFor ? t('pub.r.at', { t: fmtTime(p.scheduledFor) }) : fmtTime(p.createdAt);
+    top.append(el('span', 'pb-micro', (p.source === 'auto' ? t('pub.r.auto') + ' · ' : '') + when));
     li.append(top);
+    const enc = encodeURIComponent(id);
+    if (p.autoError) {
+      const row = el('div', 'pb-leg st-failed');
+      row.append(el('span', 'pb-leg-n', t('pub.r.autoFail')));
+      const r = el('button', 'pb-link', t('pub.r.retry'), { type: 'button' });
+      r.addEventListener('click', () => postAction(p, 'POST', '/api/publish/auto/run', r, { video: p.ref }));
+      row.append(r);
+      li.append(row, micro(hasKey('pub.err.' + p.code) ? t('pub.err.' + p.code) : I.srv(p.error || '')));
+      if (S.postErr[id]) li.append(el('p', 'pb-bad pb-micro', S.postErr[id], { role: 'alert' }));
+      return li;
+    }
+    // mỗi nền tảng 1 ô nhỏ nằm ngang; lỗi / bị giữ thì thêm dòng giải thích bên dưới
+    const legs = el('div', 'pb-legs');
+    const notes = [];
     for (const l of p.legs || []) {
-      const row = el('div', 'pb-leg st-' + l.state);
-      const name = el('span', 'pb-leg-n');
-      name.append(el('b', null, l.platformName || l.platform), micro(l.account ? '@' + l.account : ''));
-      const st = el('b', 'pb-leg-s', t('pub.st.' + l.state));
-      row.append(name, st);
-      if (l.url) row.append(el('a', 'pb-link', t('pub.r.view'), { href: l.url, target: '_blank', rel: 'noopener' }));
-      li.append(row);
-      if (l.held && l.state === 'pending') li.append(micro(t(l.held === 'tiktok_daily_cap' ? 'pub.r.heldCap' : 'pub.r.held')));
+      const draft = p.tiktokDraft && l.platform === 'tiktok' && l.state === 'published';
+      const row = el('span', 'pb-leg st-' + l.state, null, { title: l.account ? `${l.platformName || l.platform} @${l.account}` : null });
+      row.append(el('span', 'pb-leg-n', SHORT[l.platform] || l.platformName || l.platform), el('b', 'pb-leg-s', t(draft ? 'pub.st.draft' : 'pub.st.' + l.state)));
+      if (l.url) row.append(el('a', 'pb-link', t('pub.r.view'), { href: l.url, target: '_blank', rel: 'noopener', 'aria-label': `${t('pub.r.view')} ${l.platformName || l.platform}` }));
+      legs.append(row);
+      if (l.held && l.state === 'pending') notes.push(micro(t(l.held === 'tiktok_daily_cap' ? 'pub.r.heldCap' : 'pub.r.held')));
       if (l.state === 'failed') {
-        const f = el('div', 'pb-fix');
         const fix = I.t('pub.fix.' + (l.category || 'unknown'));
-        f.append(el('p', 'pb-fix-t', fix.startsWith('pub.fix.') ? I.srv(l.fix) : fix), micro(l.error || ''));
-        li.append(f);
+        notes.push(el('p', 'pb-fix-t', `${l.platformName || l.platform}: ${fix.startsWith('pub.fix.') ? I.srv(l.fix) : fix}`), micro(l.error || ''));
       }
     }
+    li.append(legs, ...notes);
     for (const w of p.warnings || []) li.append(micro(I.srv(w)));
-    if (S.postErr[p.postId]) li.append(el('p', 'pb-bad pb-micro pb-post-err', S.postErr[p.postId], { role: 'alert' }));
-    const acts = el('div', 'pb-row');
-    const enc = encodeURIComponent(p.postId);
+    if (S.postErr[id]) li.append(el('p', 'pb-bad pb-micro pb-post-err', S.postErr[id], { role: 'alert' }));
+    const acts = el('span', 'pb-acts');
     if ((p.legs || []).some((l) => l.state === 'failed')) {
-      const r = el('button', 'pb-sec-btn', t('pub.r.retry'), { type: 'button' });
+      const r = el('button', 'pb-link', t('pub.r.retry'), { type: 'button' });
       r.addEventListener('click', () => postAction(p, 'POST', `/api/publish/posts/${enc}/retry`, r));
       acts.append(r);
     }
     const u = el('button', 'pb-link', t('pub.r.refresh'), { type: 'button' });
     u.addEventListener('click', () => postAction(p, 'GET', `/api/publish/posts/${enc}`, u));
     acts.append(u);
-    li.append(acts);
+    top.append(acts);
     return li;
   }
 
@@ -787,7 +969,7 @@
   window.addEventListener('hashchange', () => { if (/^#publish\//.test(location.hash)) { openTab(); window.scrollTo(0, 0); } });
   window.addEventListener('lumreels:tab', (e) => {
     if (e.detail?.tab !== 'publish') { clearTimeout(S.timer); return; }
-    if (!S.loaded) load(); else poll();
+    if (!S.loaded) load(); else { loadPosts().then(() => { renderResults(); poll(); }); }
   });
   window.addEventListener('lumreels:lang', () => { if (S.loaded) { S.vidGrid = null; render(); } });
   if (!root.hidden) load();

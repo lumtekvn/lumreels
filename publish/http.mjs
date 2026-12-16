@@ -11,13 +11,22 @@
 //   GET    /api/publish/posts            lịch sử đăng trên máy này
 //   GET    /api/publish/posts/:id        hỏi lại trạng thái từng nền tảng
 //   POST   /api/publish/posts/:id/retry  đăng lại các nền tảng lỗi
+//   POST   /api/publish/caption  { video }   AI (nhà cung cấp đang cấu hình) viết chú thích + 3–6 hashtag → { caption, tags[], lang, engine }
+//   GET    /api/publish/auto                 cài đặt Tự động đăng { enabled, accountIds, when, time, aiLabel }
+//   POST   /api/publish/auto  { …cài đặt }   lưu cài đặt (mặc định tắt)
+//   POST   /api/publish/auto/run { video }   chạy lại Tự động đăng cho 1 video (nút Đăng lại của dòng lỗi)
 // Lỗi: { error: câu tiếng Việt, code } (giao diện dịch theo code). Không bao giờ trả khoá: chỉ 4 ký tự cuối.
 import { saveZernioKey, removeZernioKey, zernioKeyShapeOk } from '../generator/user-key.mjs';
 import { ZernioError, verifyKey, listAccounts, keyInfo, zernioBase, getPublishingLimits, ZERNIO_REF_URL, ZERNIO_KEYS_URL, ZERNIO_DASH_URL, LIMITS, CAPTION_MAX } from './zernio.mjs';
 import { listVideos, publishVideo, listPosts, refreshPost, retry } from './publish.mjs';
+import { writeCaption } from './caption-ai.mjs';
+import { readAuto, saveAuto, autoPost } from './auto.mjs';
 
 let lastCheck = null; // { hint, result }
 let lastKeyOp = 0;
+let captionBusy = false;
+/** Lỗi AI (caption-ai.mjs) → HTTP status. */
+const AI_STATUS = { no_ai: 409, ai_auth: 502, ai_error: 502, ai_format: 502 };
 const CRED_ERR = new Set(['cred_corrupt', 'cred_unreadable', 'restrict']);
 
 function sameApp(req, originOk) {
@@ -45,7 +54,7 @@ function state() {
   return {
     key, check: lastCheck && lastCheck.hint === key.hint ? lastCheck.result : null,
     refUrl: ZERNIO_REF_URL, keysUrl: ZERNIO_KEYS_URL, dashUrl: ZERNIO_DASH_URL,
-    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX,
+    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX, auto: readAuto(),
   };
 }
 /** { <accountId>: { privacyLevel, allowComment, allowDuet, allowStitch } } từ trình duyệt: chỉ giữ đúng dạng. */
@@ -121,6 +130,36 @@ export async function handlePublishRoute(req, res, p, { send, readBody, originOk
       }, { log: (l) => console.log(l) });
       console.log(`[publish] bài ${rec.postId}${rec.again ? ' (đã gửi trước đó, không đăng lại)' : ''}: ${rec.legs.map((l) => `${l.platform}=${l.state}`).join(', ')}`);
       send(res, rec.again ? 200 : 201, rec);
+      return true;
+    }
+    if (p === '/api/publish/caption' && req.method === 'POST') {
+      const b = await readBody(req, 4096);
+      if (captionBusy) { send(res, 429, { error: 'AI đang viết chú thích khác. Chờ xong rồi bấm lại.', code: 'caption_busy' }); return true; }
+      captionBusy = true;
+      try {
+        const r = await writeCaption(typeof b.video === 'string' ? b.video : '');
+        console.log(`[publish] AI viết chú thích cho ${r.ref} (${r.engine || '?'}, ${r.lang}, ${r.tags.length} hashtag)`);
+        send(res, 200, r);
+      } catch (e) {
+        if (e instanceof ZernioError) throw e;
+        console.log(`[publish] AI viết chú thích lỗi (${e?.code || 'error'}): ${String(e?.message || e).slice(0, 200)}`);
+        send(res, AI_STATUS[e?.code] || 500, { error: String(e?.message || e).slice(0, 300), code: e?.code || 'ai_error' });
+      } finally { captionBusy = false; }
+      return true;
+    }
+    if (p === '/api/publish/auto' && req.method === 'GET') { send(res, 200, readAuto()); return true; }
+    if (p === '/api/publish/auto' && req.method === 'POST') {
+      const b = await readBody(req, 4096);
+      const next = saveAuto(b && typeof b === 'object' ? b : {});
+      console.log(`[publish] Tự động đăng: ${next.enabled ? 'BẬT' : 'tắt'}, ${next.accountIds.length} tài khoản, ${next.when === 'at' ? 'giờ ' + next.time : 'đăng ngay'}`);
+      send(res, 200, next);
+      return true;
+    }
+    if (p === '/api/publish/auto/run' && req.method === 'POST') {
+      const b = await readBody(req, 4096);
+      const r = await autoPost(typeof b.video === 'string' ? b.video : '', { force: true, log: (l) => console.log(l) });
+      if (r.skipped) { send(res, 400, { error: 'Không thấy video này.', code: 'no_video' }); return true; }
+      send(res, r.error ? 200 : 201, r.record || r.error);
       return true;
     }
     m = /^\/api\/publish\/posts\/([\w-]{1,80})$/.exec(p);

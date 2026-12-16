@@ -162,6 +162,8 @@ function tiktokChoice(input, id) {
 async function checkTikTok(picked, input) {
   const out = {}; const warnings = [];
   for (const a of picked.filter((x) => x.platform === 'tiktok')) {
+    // Gửi vào hộp nháp TikTok (Creator Inbox): người dùng tự chọn ai xem + bấm đăng trong app TikTok → không chọn hộ gì ở đây
+    if (input.tiktokDraft === true) { out[a.id] = { draft: true }; continue; }
     const name = '@' + a.username;
     const c = tiktokChoice(input, a.id);
     if (!c.privacyLevel) throw new ZernioError('tiktok_privacy', { detail: name });
@@ -216,7 +218,8 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     if (picked.some((a) => !a)) throw new ZernioError('unknown_account');
     const bad = picked.find((a) => a.needsReconnect);
     if (bad) throw new ZernioError('need_reconnect', { detail: `${bad.platformName} @${bad.username}` });
-    if (picked.some((a) => a.platform === 'tiktok') && input.tiktokConsent !== true) throw new ZernioError('tiktok_consent');
+    const ttDraft = input.tiktokDraft === true;
+    if (picked.some((a) => a.platform === 'tiktok') && !ttDraft && input.tiktokConsent !== true) throw new ZernioError('tiktok_consent');
     const tt = await checkTikTok(picked, input);
     const limitWarn = checkLocalLimits(picked, when.ms);
     const caption = composeCaption(input.caption ?? v.caption ?? '', input.hashtags);
@@ -241,7 +244,7 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
     const idem = attempts > 1 ? `${base}-${attempts}` : base;
     const common = {
       base, idem, attempts, ref: v.ref || null, title, caption: caption.slice(0, 300), source: input.source || 'web',
-      createdAt: prev?.createdAt || new Date().toISOString(), scheduledFor: when.at || null,
+      createdAt: prev?.createdAt || new Date().toISOString(), scheduledFor: when.at || null, ...(ttDraft && picked.some((a) => a.platform === 'tiktok') ? { tiktokDraft: true } : {}),
       accounts: picked.map((a) => ({ id: a.id, platform: a.platform, username: a.username })),
     };
     upsertHistory({ ...common, postId: null, status: 'sending', legs: [], warnings: [] });
@@ -265,8 +268,25 @@ export async function publishVideo(input = {}, { log = () => {} } = {}) {
   } finally { busy = false; }
 }
 
-/** Bài đã gửi (bỏ bản ghi đang gửi chưa có mã bài). */
-export const listPosts = (limit = 30) => readHistory().filter((r) => r.postId).slice(0, limit);
+/** Bài đã gửi (bỏ bản ghi đang gửi chưa có mã bài) + lỗi của chế độ Tự động đăng (autoError). */
+export const listPosts = (limit = 30) => readHistory().filter((r) => r.postId || r.autoError).slice(0, limit);
+
+/**
+ * Ghi 1 lần Tự động đăng không thành (AI lỗi, Zernio từ chối…) vào lịch sử để hiện ở mục "Đã gửi".
+ * Cùng ref chỉ giữ 1 dòng lỗi mới nhất; đăng được rồi thì clearAutoError(ref).
+ */
+export function recordAutoError({ ref, title, error, code }) {
+  const list = readHistory().filter((r) => !(r.autoError && r.ref === ref));
+  list.unshift({ postId: null, autoId: 'auto-' + crypto.randomBytes(5).toString('hex'), ref, title: String(title || ref || '').slice(0, 100), source: 'auto', autoError: true,
+    status: 'failed', error: String(error || '').slice(0, 300), code: code || 'error', createdAt: new Date().toISOString(), legs: [], warnings: [] });
+  writeHistory(list);
+  return list[0];
+}
+export function clearAutoError(ref) {
+  const list = readHistory();
+  const keep = list.filter((r) => !(r.autoError && r.ref === ref));
+  if (keep.length !== list.length) writeHistory(keep);
+}
 
 /** Hỏi lại trạng thái 1 bài, cập nhật lịch sử. */
 export async function refreshPost(postId) {

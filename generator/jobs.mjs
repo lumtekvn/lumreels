@@ -348,6 +348,11 @@ export async function previewJob(id) {
   return preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), logTo(job), { restricted: jobRestricted(job), expect: jobDims(job) });
 }
 
+// Việc chạy sau khi 1 job render xong (vd. Tự động đăng, publish/auto.mjs). Không chờ, lỗi không làm hỏng job.
+const doneHooks = [];
+/** Đăng ký hàm fn(job) chạy mỗi khi 1 job render xong. Trả hàm huỷ đăng ký. */
+export function onJobDone(fn) { doneHooks.push(fn); return () => { const i = doneHooks.indexOf(fn); if (i >= 0) doneHooks.splice(i, 1); }; }
+
 /** Preview + render một job đã có scene/index.html. */
 export async function renderJob(id, { quality = 'looks', audio, claimed = false } = {}) {
   let job = readJob(id);
@@ -373,7 +378,9 @@ export async function renderJob(id, { quality = 'looks', audio, claimed = false 
     const output = { mp4: 'out.mp4', preview: 'preview.jpg', width: v.width, height: v.height, fps: v.r_frame_rate, duration: Number(rr.probe?.format?.duration) };
     const exported = exportOutput(job, log);
     if (exported) output.exported = exported;
-    return setStatus(job, 'done', { output });
+    const done = setStatus(job, 'done', { output });
+    for (const fn of doneHooks) { try { Promise.resolve(fn(done)).catch((e) => log('onJobDone lỗi: ' + (e?.message || e))); } catch (e) { log('onJobDone lỗi: ' + (e?.message || e)); } }
+    return done;
   } finally {
     if (!claimed) release(id);
   }

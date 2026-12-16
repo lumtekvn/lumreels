@@ -6,6 +6,7 @@
 //   publishNow → 202, các nhánh "pending" (như Zernio thật lúc bài chưa tới lượt); GET lần 1 → "processing", lần 2 → "published" + URL.
 //   Idempotency-Key trùng → trả lại đúng kết quả cũ (không tạo bài/upload mới). Cùng tài khoản + cùng chữ + cùng file trong 24 giờ
 //     với khoá khác → 409 duplicate_content.
+//   TikTok platformOptions.draft = true → hộp nháp (Creator Inbox): không cần privacyLevel/xác nhận; khi xong nhánh "published" không có URL.
 //   GET /accounts/{id}/publishing-limits: 2 tài khoản TikTok, acc_tt_2 đã tắt bình luận + stitch và không cho "công khai".
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -113,6 +114,7 @@ export async function startMockZernio({ port = 0 } = {}) {
         if (!acc) return err(404, 'not_found', `account ${d.accountId} not found`);
         if (d.platform === 'tiktok') {
           const o = d.platformOptions || {};
+          if (o.draft === true) continue; // hộp nháp: TikTok bỏ qua các cài đặt khác
           if (!(o.contentPreviewConfirmed && o.expressConsentGiven)) return err(400, 'invalid_field_value', 'TikTok requires contentPreviewConfirmed and expressConsentGiven');
           const L = TT_LIMITS[d.accountId];
           if (!L.levels.includes(o.privacyLevel)) return err(400, 'invalid_field_value', `privacyLevel must be one of ${L.levels.join(', ')}`);
@@ -160,6 +162,7 @@ export async function startMockZernio({ port = 0 } = {}) {
       if (l.status !== 'processing') continue;
       if (post._fail && l.platform === 'instagram') { l.status = 'failed'; l.error = { message: 'Media processing failed: video too short for Reels', category: 'user_content', source: 'user' }; continue; }
       l.status = 'published'; l.publishedAt = new Date().toISOString(); l.platformPostId = 'pp_' + l.accountId;
+      if (l.platform === 'tiktok' && post._body?.platforms?.find((d) => d.accountId === l.accountId)?.platformOptions?.draft === true) continue; // nằm trong hộp nháp, chưa có link
       l.platformPostUrl = l.platform === 'tiktok' ? `https://www.tiktok.com/@lumreels.demo/video/${post.id.slice(0, 10)}` : l.platform === 'youtube' ? `https://youtube.com/shorts/${post.id.slice(0, 11)}` : `https://www.instagram.com/reel/${post.id.slice(0, 11)}/`;
     }
     const st = post.platforms.map((l) => l.status);

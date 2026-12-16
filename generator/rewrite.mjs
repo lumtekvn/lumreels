@@ -98,10 +98,10 @@ export function resolveRewriteEngine(engine = process.env.REWRITE_ENGINE || 'aut
 
 const NO_AI = 'Chưa cấu hình AI: mở "Kiểm tra máy" để dán khoá Anthropic, hoặc cài Claude Code (lệnh claude / CLAUDE_BIN).';
 
-async function viaApi(prompt) {
+async function viaApi(prompt, maxTokens = 4000) {
   const llm = createLLM({ maxRetries: 1, timeoutMs: REWRITE_TIMEOUT_MS });
   const model = llm.models.rewrite; // Anthropic: REWRITE_MODEL || claude-haiku-5-5 (như cũ); nhà khác: model "viết lại" trong cài đặt
-  const msg = await llm.message({ model, maxTokens: 4000, content: prompt }); // 401/403: llm.mjs ghi nhận để Kiểm tra máy báo đúng ngay
+  const msg = await llm.message({ model, maxTokens, content: prompt }); // 401/403: llm.mjs ghi nhận để Kiểm tra máy báo đúng ngay
   if (msg.stop_reason === 'refusal') throw new Error(`${model} từ chối viết lại`);
   const text = textOf(msg);
   const u = msg.usage || {};
@@ -148,6 +148,25 @@ function viaClaude(prompt) {
     });
     p.stdin.end(prompt);
   });
+}
+
+/**
+ * Gọi AI đang cấu hình (cùng luật chọn với viết lại kịch bản: api → Claude Code) cho 1 prompt chữ, trả { text, engine, usage }.
+ * Dùng cho việc nhỏ khác (vd. chú thích + hashtag ở tab Đăng). Chưa cấu hình AI → Error code 'no_ai'.
+ */
+export async function aiText(prompt, { maxTokens = 1200 } = {}) {
+  const want = process.env.REWRITE_ENGINE || 'auto';
+  const engine = resolveRewriteEngine(REWRITE_ENGINES.includes(want) ? want : 'auto');
+  if (!engine) { const e = new Error(NO_AI); e.code = 'no_ai'; throw e; }
+  try {
+    const r = engine === 'api' ? await viaApi(prompt, maxTokens) : await viaClaude(prompt);
+    return { ...r, engine };
+  } catch (e) {
+    if (engine === 'api' && want === 'auto' && isAuthError(e) && findClaude()) return { ...(await viaClaude(prompt)), engine: 'claude' };
+    if (engine === 'api') { const x = new Error(errText(e)); x.code = isAuthError(e) ? 'ai_auth' : 'ai_error'; throw x; }
+    e.code ||= 'ai_error';
+    throw e;
+  }
 }
 
 /**

@@ -5,6 +5,7 @@
 //   - TikTok: đọc publishing-limits, chế độ hiển thị KHÔNG mặc định, tắt ô creator đã khoá; nhánh "pending" của bài đăng ngay = đang đăng
 //   - chống đăng trùng: Idempotency-Key cố định theo nội dung, ghi trước khi gửi; 409 duplicate_content; khoá zrk_; kiểm khoá trước khi lưu
 //   - REST /api/publish/* (router thật, server http tối giản): chặn origin lạ, không response nào chứa khoá
+//   - AI viết chú thích + hashtag (AI giả), TikTok hộp nháp (draft), Tự động đăng sau khi render xong (bật/tắt, chống trùng, lỗi, giờ cố định)
 //   node publish/test/zernio-check.mjs
 import fs from 'node:fs';
 import os from 'node:os';
@@ -235,6 +236,93 @@ const r6 = await P.publishVideo({ video, accountIds: ['acc_yt_1'] });
 const idemAfter = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
 ok(idemAfter === idemSlow && r6.postId && !P.readHistory().some((r) => r.idem === idemSlow && !r.postId), 'V2: bấm lại sau lỗi → dùng lại đúng khoá, bản ghi chờ được thay bằng bài', JSON.stringify({ idemAfter, idemSlow }));
 
+// ---- 6b. AI viết chú thích + hashtag (AI giả, không gọi nhà cung cấp thật) ----
+const CA = await import('../caption-ai.mjs');
+const briefVi = { ref: 'job/test-cap', text: 'Tiền nhỏ chạy bao xa?\nMỗi ngày để riêng một khoản nhỏ.', title: '', style: 'Gọn số liệu', lang: 'vi' };
+const prompts = [];
+const fakeAi = (answer) => async (prompt) => { prompts.push(prompt); return { text: answer, engine: 'fake' }; };
+let cap = await CA.writeCaption('job/test-cap', { brief: briefVi, ai: fakeAi('<caption>Tiền nhỏ chạy bao xa? #tietkiem\nThử 30 ngày — xem số dư.</caption>\n<tags>#Tiết kiệm, tài chính cá nhân, tietkiem, meo, a, x1, x2, x3</tags>') });
+ok(cap.caption === 'Tiền nhỏ chạy bao xa?\nThử 30 ngày, xem số dư.' && !/#/.test(cap.caption), 'CAP: tách <caption>, bỏ hashtag lạc trong chú thích, không em dash', JSON.stringify(cap.caption));
+ok(JSON.stringify(cap.tags) === '["tiếtkiệm","tàichínhcánhân","tietkiem","meo","x1","x2"]', 'CAP: 3–6 hashtag, bỏ #, dấu cách, trùng, tag 1 ký tự', JSON.stringify(cap.tags));
+ok(/Write in tiếng Việt/.test(prompts[0]) && prompts[0].includes('Tiền nhỏ chạy bao xa?') && /<<<VIDEO>>>/.test(prompts[0]) && /Gọn số liệu/.test(prompts[0]), 'CAP: prompt có chữ gốc + kiểu, đòi cùng ngôn ngữ (vi), nội dung bọc là DỮ LIỆU');
+await CA.writeCaption('edit/x', { brief: { ref: 'edit/x', text: '', title: 'How I save 10 dollars a day', style: '', lang: CA.langOf('How I save 10 dollars a day') }, ai: fakeAi('<caption>x</caption><tags>a1,b2,c3</tags>') });
+ok(/Write in English/.test(prompts.at(-1)) && CA.langOf('Tiết kiệm') === 'vi' && CA.langOf('Save money') === 'en', 'CAP: nội dung tiếng Anh → prompt đòi English');
+ex = await err(() => CA.writeCaption('job/test-cap', { brief: briefVi, ai: fakeAi('Xin lỗi, tôi không viết được') }));
+ok(ex?.code === 'ai_format', 'CAP: AI trả sai dạng → ai_format', ex?.code);
+ex = await err(() => CA.writeCaption('job/test-cap', { brief: briefVi, ai: async () => { const e = new Error('Chưa cấu hình AI'); e.code = 'no_ai'; throw e; } }));
+ok(ex?.code === 'no_ai' && /Chưa cấu hình AI/.test(ex.message), 'CAP: chưa cấu hình AI → lỗi no_ai rõ ràng', ex?.code);
+ok(CA.parseCaption('<caption>' + 'chữ '.repeat(200) + '</caption><tags>a1</tags>').caption.length <= CA.CAPTION_AI_MAX, 'CAP: chú thích AI ≤ 300 ký tự');
+process.env.LUMREELS_CAPTION_MOCK = '1';
+cap = await CA.writeCaption('job/test-cap', { brief: briefVi });
+ok(cap.engine === 'mock' && cap.caption.startsWith('Tiền nhỏ chạy bao xa?') && cap.tags.length >= 3, 'CAP: LUMREELS_CAPTION_MOCK=1 → câu mẫu, không gọi AI', JSON.stringify(cap));
+delete process.env.LUMREELS_CAPTION_MOCK;
+
+// ---- 6c. TikTok hộp nháp (draft) ----
+const nDraft = mock.state.posts.size;
+const dr = await P.publishVideo({ video: { ...video, ref: 'job/test-draft' }, accountIds: ['acc_tt_2', 'acc_yt_1'], caption: 'Bài nháp TikTok', tiktokDraft: true, aiLabel: true });
+const drBody = [...mock.state.posts.values()].at(-1)._body;
+const drTT = drBody.platforms.find((d) => d.platform === 'tiktok').platformOptions;
+ok(mock.state.posts.size === nDraft + 1 && JSON.stringify(drTT) === '{"draft":true,"videoMadeWithAi":true}', 'DRAFT: TikTok gửi { draft: true } (không privacyLevel, không tự xác nhận)', JSON.stringify(drTT));
+ok(!drBody.platforms.find((d) => d.platform === 'youtube').platformOptions.draft && drBody.publishNow === true, 'DRAFT: mạng khác vẫn đăng thẳng');
+ok(dr.tiktokDraft === true && P.readHistory()[0].tiktokDraft === true, 'DRAFT: lịch sử đánh dấu bài vào hộp nháp TikTok');
+await P.refreshPost(dr.postId);
+const drDone = await P.refreshPost(dr.postId);
+ok(drDone.tiktokDraft === true && drDone.legs.find((l) => l.platform === 'tiktok').url === null && /^https:/.test(drDone.legs.find((l) => l.platform === 'youtube').url), 'DRAFT: TikTok nằm trong hộp nháp (không link), YouTube có link', JSON.stringify(drDone.legs));
+ex = await err(() => P.publishVideo({ video, accountIds: ['acc_tt_1'], caption: 'không nháp' }));
+ok(ex?.code === 'tiktok_consent', 'DRAFT: đăng thường (không nháp) vẫn bắt xác nhận TikTok');
+
+// ---- 6d. Tự động đăng sau khi render xong ----
+const AU = await import('../auto.mjs');
+const J = await import('../../generator/jobs.mjs');
+ok(JSON.stringify(AU.readAuto()) === JSON.stringify(AU.AUTO_DEFAULT) && !fs.existsSync(AU.autoFile()), 'AUTO: mặc định TẮT, chưa có file cài đặt');
+const autoVid = (id) => ({ video: { file: vid, title: 'Auto ' + id, ref: 'job/' + id }, brief: { ...briefVi, ref: 'job/' + id, text: briefVi.text + ' ' + id } });
+let ar = await AU.autoOnJobDone({ id: 'auto-1' }, { log: () => {}, ...autoVid('auto-1'), ai: fakeAi('<caption>x</caption><tags>a1,b2,c3</tags>') });
+ok(ar === null, 'AUTO: tắt → render xong không đăng gì');
+const unhook = J.onJobDone(() => {});
+ok(typeof J.onJobDone === 'function' && typeof unhook === 'function', 'AUTO: generator/jobs.mjs có onJobDone (server gắn Tự động đăng vào đây)');
+unhook();
+const sv = AU.saveAuto({ enabled: true, accountIds: ['acc_tt_1', 'acc_yt_1', '../x'], when: 'now', aiLabel: true, time: '25:99', extra: 1 });
+ok(sv.enabled && JSON.stringify(sv.accountIds) === '["acc_tt_1","acc_yt_1"]' && sv.time === '19:00' && !('extra' in sv), 'AUTO: lưu cài đặt, lọc tài khoản/giờ sai', JSON.stringify(sv));
+const nAuto = mock.state.posts.size;
+let aiCalls = 0;
+const autoAi = async (prompt) => { aiCalls++; return { text: '<caption>Tiền nhỏ chạy bao xa?\nXem tới cuối.</caption><tags>tietkiem, taichinh, meohay</tags>', engine: 'fake' }; };
+ar = await AU.autoOnJobDone({ id: 'auto-1' }, { log: () => {}, ...autoVid('auto-1'), ai: autoAi });
+const auBody = [...mock.state.posts.values()].at(-1)._body;
+ok(ar?.record?.postId && mock.state.posts.size === nAuto + 1 && aiCalls === 1, 'AUTO: bật → render xong: AI viết chú thích 1 lần → đăng', JSON.stringify(ar));
+ok(auBody.content === 'Tiền nhỏ chạy bao xa?\nXem tới cuối.\n\n#tietkiem #taichinh #meohay' && JSON.stringify(auBody.platforms[0].platformOptions) === '{"draft":true,"videoMadeWithAi":true}' && auBody.platforms[1].platformOptions.containsSyntheticMedia === true,
+  'AUTO: chú thích + hashtag AI; TikTok vào hộp nháp, nhãn AI theo cài đặt', JSON.stringify(auBody));
+ok(ar.record.source === 'auto' && ar.record.tiktokDraft === true, 'AUTO: lịch sử ghi nguồn auto + hộp nháp');
+ar = await AU.autoOnJobDone({ id: 'auto-1' }, { log: () => {}, ...autoVid('auto-1'), ai: autoAi });
+ok(ar?.skipped === 'done' && mock.state.posts.size === nAuto + 1 && aiCalls === 1, 'AUTO: render lại cùng video → không đăng lần 2', JSON.stringify(ar));
+// lỗi: AI chưa cấu hình → ghi vào "Đã gửi", không đăng; sửa xong bấm Đăng lại (force) → đăng, xoá dòng lỗi
+ar = await AU.autoPost('job/auto-2', { log: () => {}, ...autoVid('auto-2'), ai: async () => { const e = new Error('Chưa cấu hình AI: mở "Kiểm tra máy"'); e.code = 'no_ai'; throw e; } });
+let autoErr = P.listPosts().find((x) => x.autoError && x.ref === 'job/auto-2');
+ok(ar.error && autoErr?.code === 'no_ai' && /Chưa cấu hình AI/.test(autoErr.error) && mock.state.posts.size === nAuto + 1, 'AUTO: AI lỗi → dòng lỗi ở "Đã gửi", không đăng', JSON.stringify(autoErr));
+ar = await AU.autoPost('job/auto-2', { force: true, log: () => {}, ...autoVid('auto-2'), ai: autoAi });
+ok(ar.record?.postId && !P.listPosts().some((x) => x.autoError && x.ref === 'job/auto-2'), 'AUTO: Đăng lại sau khi sửa → đăng được, bỏ dòng lỗi');
+// Zernio lỗi (429) → dòng lỗi; thử lại dùng đúng chú thích cũ (cùng Idempotency-Key)
+K.saveZernioKey(SLOW, Z.zernioBase().origin);
+ar = await AU.autoPost('job/auto-3', { log: () => {}, ...autoVid('auto-3'), ai: autoAi });
+const idemA = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+ok(ar.error?.code === 'rate_limited' && P.listPosts().some((x) => x.autoError && x.ref === 'job/auto-3'), 'AUTO: Zernio 429 → dòng lỗi ở "Đã gửi"', JSON.stringify(ar.error));
+K.saveZernioKey(GOOD, Z.zernioBase().origin);
+const calls3 = aiCalls;
+ar = await AU.autoPost('job/auto-3', { force: true, log: () => {}, ...autoVid('auto-3'), ai: autoAi });
+const idemB = [...mock.state.requests].reverse().find((r) => r.path === '/v2/posts').idem;
+ok(ar.record?.postId && idemA === idemB && aiCalls === calls3, 'AUTO: thử lại dùng chú thích đã lưu → cùng Idempotency-Key, không gọi AI lại', JSON.stringify({ idemA, idemB }));
+// giờ cố định
+const nx = new Date(AU.nextAt('07:30', Date.parse('2026-12-16T10:00:00')));
+ok(nx.getHours() === 7 && nx.getMinutes() === 30 && nx.getDate() === 17, 'AUTO: giờ cố định đã qua hôm nay → hôm sau', nx.toString());
+AU.saveAuto({ when: 'at', time: '23:59', accountIds: ['acc_yt_1'] });
+ar = await AU.autoPost('job/auto-4', { log: () => {}, ...autoVid('auto-4'), ai: autoAi, now: Date.now() });
+const b4 = [...mock.state.posts.values()].at(-1)._body;
+ok(ar.record?.status === 'scheduled' && b4.scheduledFor && !b4.publishNow && new Date(b4.scheduledFor).getHours() === 23, 'AUTO: giờ cố định → hẹn giờ', JSON.stringify({ s: b4.scheduledFor }));
+// 2 video xong cùng lúc → chạy lần lượt (không lỗi "đang đăng video khác")
+AU.saveAuto({ when: 'now' });
+const both = await Promise.all([AU.autoPost('job/auto-5', { log: () => {}, ...autoVid('auto-5'), ai: autoAi }), AU.autoPost('job/auto-6', { log: () => {}, ...autoVid('auto-6'), ai: autoAi })]);
+ok(both.every((x) => x.record?.postId), 'AUTO: 2 video xong cùng lúc → đăng lần lượt cả 2', JSON.stringify(both.map((x) => x.error?.code || 'ok')));
+ok(!leaks(fs.readFileSync(AU.autoFile(), 'utf8')), 'AUTO: file cài đặt không chứa khoá');
+
 // ---- 7. REST (router thật) ----
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 const readBody = (req) => new Promise((resolve, reject) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(c).toString() || '{}')); } catch { reject(new Error('JSON không hợp lệ')); } }); });
@@ -283,11 +371,24 @@ K.saveZernioKey(GOOD, Z.zernioBase().origin);
 r = await call('POST', '/api/publish', { video: 'job/khong-co-job-nay', accountIds: ['acc_yt_1'] });
 ok(r.status === 404 && r.j.code === 'no_video', 'POST /api/publish video không có → 404 no_video', JSON.stringify(r.j));
 r = await call('GET', '/api/publish/posts');
-ok(r.status === 200 && r.j.posts.length >= 3 && r.j.posts.every((x) => x.postId), 'GET /api/publish/posts (lịch sử, bỏ bản ghi đang gửi)');
+ok(r.status === 200 && r.j.posts.length >= 3 && r.j.posts.every((x) => x.postId || x.autoError), 'GET /api/publish/posts (lịch sử, bỏ bản ghi đang gửi)');
 r = await call('GET', '/api/publish/posts/' + rec.postId);
 ok(r.status === 200 && r.j.legs.length === 4, 'GET /api/publish/posts/:id');
 r = await call('GET', '/api/publish/videos');
 ok(r.status === 200 && Array.isArray(r.j.videos), 'GET /api/publish/videos');
+// caption + Tự động đăng qua REST
+r = await call('POST', '/api/publish/caption', { video: 'job/khong-co' }, { origin: 'https://evil.example' });
+ok(r.status === 403, 'CAP: POST /api/publish/caption origin lạ → 403');
+r = await call('POST', '/api/publish/caption', { video: 'job/khong-co-job-nay' });
+ok(r.status === 404 && r.j.code === 'no_video', 'CAP: POST /api/publish/caption video không có → 404', JSON.stringify(r.j));
+r = await call('POST', '/api/publish/auto', { enabled: false }, { 'sec-fetch-site': 'cross-site' });
+ok(r.status === 403 && AU.readAuto().enabled === true, 'AUTO: POST /api/publish/auto từ trang lạ → 403, không đổi');
+r = await call('POST', '/api/publish/auto', { enabled: false, accountIds: ['acc_ig_1'], when: 'at', time: '08:15', aiLabel: false });
+ok(r.status === 200 && r.j.enabled === false && r.j.time === '08:15' && AU.readAuto().accountIds[0] === 'acc_ig_1', 'AUTO: POST /api/publish/auto lưu cài đặt', JSON.stringify(r.j));
+r = await call('GET', '/api/publish/state');
+ok(r.j.auto && r.j.auto.enabled === false && r.j.auto.when === 'at', 'AUTO: /api/publish/state kèm cài đặt tự động');
+r = await call('GET', '/api/publish/posts');
+ok(r.j.posts.some((x) => x.source === 'auto' && x.tiktokDraft), 'AUTO: GET /api/publish/posts có bài tự đăng');
 await new Promise((x) => setTimeout(x, 1100));
 r = await call('DELETE', '/api/publish/key');
 ok(r.status === 200 && r.j.removed === true && r.j.key.present === false, 'DELETE key → xoá');
