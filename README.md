@@ -146,17 +146,17 @@ node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (def
 Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.com) (our partner; the first 2 connected accounts are free).
 
 1. Create a Zernio account, connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
-2. In the app open the **Publish** tab, paste the key, press *Save and check key*. The key stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
-3. Pick a video, tick accounts, edit the caption (prefilled from the script), post now or schedule, press **Publish**. Each platform shows publishing / published + link / failed + how to fix. Every finished video card also has a **Publish** button.
+2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
+3. Pick a video, tick accounts, for TikTok choose who can watch (no preset, as TikTok requires) and whether to allow comments, Duet and Stitch, edit the caption (prefilled from the script), post now or schedule, press **Publish**. The form clears after sending, and pressing Publish twice with the same content returns the first post instead of posting again. Each platform shows publishing / published + link / failed + how to fix. Every finished video card also has a **Publish** button.
 
 ```bash
 node cli.mjs publish-accounts
-node cli.mjs publish <jobId> --platforms tiktok,youtube --hashtags "money, tips" --consent --wait
+node cli.mjs publish <jobId> --platforms tiktok,youtube --hashtags "money, tips" --consent --privacy SELF_ONLY --wait
 node cli.mjs publish <jobId> --accounts <id> --at 2026-12-20T19:00     # schedule (local time)
 node cli.mjs publish-status <postId>
 ```
 
-MCP tools: `list_publish_accounts`, `publish_video`, `get_publish_status`. REST: `GET /api/publish/accounts`, `POST /api/publish`, `GET /api/publish/posts/:id`. TikTok needs `--consent` (you reviewed the video and agree to post). Zernio limits: 25 posts an hour per account, 15 TikTok videos a day. Try the tab without a key: `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio, nothing is posted).
+MCP tools: `list_publish_accounts`, `publish_video`, `get_publish_status`. REST: `GET /api/publish/accounts`, `POST /api/publish`, `GET /api/publish/posts/:id`. TikTok needs `--consent` (you reviewed the video and agree to post) and `--privacy` (who can watch, one of the levels `publish-accounts` lists for that account; `--comments`, `--duet`, `--stitch` are off unless you add them). MCP: `tiktokPrivacy`. Zernio limits: 25 posts an hour per account; 15 TikTok videos per rolling 24 hours (beyond that Zernio holds the post and publishes it when a slot frees). Try the tab without a key: `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio, nothing is posted).
 
 ## How it works
 

@@ -16,7 +16,7 @@
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
 //   node cli.mjs voices [--json]   ·   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"]   ·   voice-rename <id> "Tên"   ·   voice-rm <id>
-//   node cli.mjs publish <jobId|edit/<id>> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent] [--wait] [--json]
+//   node cli.mjs publish <jobId|edit/<id>> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent --privacy <mức>] [--wait] [--json]
 //   node cli.mjs publish-accounts [--json]  ·  publish-status <postId> [--json]  ·  publish-retry <postId>   (đăng qua Zernio, publish/)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -110,13 +110,16 @@ function usage() {
   draft-save <id> --slug <ten-ma> --name "Tên"   lưu thành mẫu "Của tôi": make --template local.mine/<ten-ma>
   draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)
   publish <jobId | edit/<editId>> --platforms tiktok,instagram,youtube | --accounts <id,id…>
-          [--caption "…" | --caption-file f] [--hashtags "tien, meo"] [--title "…"] [--at 2026-12-20T19:00] [--consent] [--ai-label] [--wait] [--json]
+          [--caption "…" | --caption-file f] [--hashtags "tien, meo"] [--title "…"] [--at 2026-12-20T19:00]
+          [--consent --privacy PUBLIC_TO_EVERYONE|MUTUAL_FOLLOW_FRIENDS|FOLLOWER_OF_CREATOR|SELF_ONLY [--comments] [--duet] [--stitch]] [--ai-label] [--wait] [--json]
                        đăng video đã dựng lên mạng xã hội qua Zernio (khoá: nhập trong app, tab Đăng, hoặc biến ZERNIO_API_KEY).
                        --platforms: mọi tài khoản đã kết nối của nền tảng đó · --accounts: đúng id (xem publish-accounts).
                        Không có --caption: lấy từ kịch bản của video. --at: hẹn giờ (giờ máy, hoặc ISO có múi giờ); không có = đăng ngay.
-                       --consent: BẮT BUỘC khi đăng TikTok (bạn đã xem lại video và đồng ý đăng). --wait: chờ tới khi có kết quả (≤ 5 phút).
-                       Giới hạn Zernio: 25 bài/giờ mỗi tài khoản, TikTok 15 video/ngày.
-  publish-accounts [--json]       tài khoản mạng xã hội đã kết nối trên Zernio (id, nền tảng, tên)
+                       TikTok BẮT BUỘC: --consent (bạn đã xem lại video và đồng ý đăng) + --privacy (ai được xem; không có mặc định,
+                       chỉ nhận mức tài khoản cho phép: xem publish-accounts). --comments/--duet/--stitch: cho bình luận/duet/stitch
+                       (mặc định tắt; ô creator đã tắt trong app TikTok thì luôn tắt). --wait: chờ tới khi có kết quả (≤ 5 phút).
+                       Giới hạn Zernio: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).
+  publish-accounts [--json]       tài khoản mạng xã hội đã kết nối trên Zernio (id, nền tảng, tên; TikTok: mức --privacy được chọn)
   publish-status <postId> [--json]   trạng thái từng nền tảng (đang đăng / đã đăng + link / lỗi + cách sửa)
   publish-retry <postId>          đăng lại các nền tảng bị lỗi`);
 }
@@ -305,9 +308,21 @@ async function publishCmd() {
   try {
     if (cmd === 'publish-accounts') {
       const list = await Z.listAccounts();
+      for (const a of list) {
+        if (a.platform !== 'tiktok' || !a.ok) continue;
+        try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: e.message }; }
+      }
       if (opt.json) out(list);
       else if (!list.length) console.log('Chưa kết nối tài khoản nào. Vào https://zernio.com kết nối TikTok / Instagram / YouTube.');
-      else for (const a of list) console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : '  (cần kết nối lại trên zernio.com)'}`);
+      else {
+        for (const a of list) {
+          console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : '  (cần kết nối lại trên zernio.com)'}`);
+          if (a.tiktok?.privacyLevels) {
+            const off = Object.entries(a.tiktok.interactions).filter(([, v]) => !v).map(([k]) => k);
+            console.log(`      --privacy: ${a.tiktok.privacyLevels.map((l) => l.value).join(' | ')}${off.length ? `   (đã tắt trong app TikTok: ${off.join(', ')})` : ''}`);
+          } else if (a.tiktok?.error) console.log(`      (không đọc được cài đặt TikTok: ${a.tiktok.error})`);
+        }
+      }
       return;
     }
     if (cmd === 'publish-status') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.refreshPost(pos[0])); return; }
@@ -328,7 +343,8 @@ async function publishCmd() {
     const caption = str('caption-file') ? fs.readFileSync(str('caption-file'), 'utf8') : str('caption');
     let r = await P.publishVideo({
       video: pos[0], accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
-      tiktokConsent: !!opt.consent, aiLabel: !!opt['ai-label'], source: 'cli',
+      tiktokConsent: !!opt.consent, tiktokPrivacy: str('privacy'), tiktokAllowComment: !!opt.comments, tiktokAllowDuet: !!opt.duet, tiktokAllowStitch: !!opt.stitch,
+      aiLabel: !!opt['ai-label'], source: 'cli',
     }, { log: opt.json ? () => {} : console.log });
     if (opt.wait && !at) {
       const t0 = Date.now();
@@ -340,7 +356,9 @@ async function publishCmd() {
     // exitCode thay vì process.exit: fetch còn giữ socket, thoát gấp trên Windows làm Node báo lỗi libuv
     process.exitCode = 1;
     if (opt.json) { out(e.toJSON ? e.toJSON() : { error: e.message }); return; }
-    console.error('Lỗi: ' + (e.code === 'tiktok_consent' ? 'TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.' : e.message));
+    const msg = e.code === 'tiktok_consent' ? 'TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.'
+      : e.code === 'tiktok_privacy' ? `${e.message} Thêm --privacy <mức> (mức được chọn: node cli.mjs publish-accounts).` : e.message;
+    console.error('Lỗi: ' + msg);
   }
 }
 

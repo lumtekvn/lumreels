@@ -543,14 +543,25 @@ server.registerTool('build_reels', {
 // ---- Đăng lên mạng xã hội qua Zernio (publish/) ------------------------------------------------------------------
 // Khoá Zernio: người dùng nhập trong app (tab Đăng) hoặc biến ZERNIO_API_KEY. Đăng là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo đăng.
 const loadPublish = async () => ({ Z: await import('../publish/zernio.mjs'), P: await import('../publish/publish.mjs') });
-const pubFail = (e) => fail(e?.code === 'tiktok_consent' ? 'TikTok bắt buộc người dùng xác nhận đã xem lại video và đồng ý đăng. Hỏi người dùng; đồng ý thì gọi lại với tiktokConsent=true. (mã: tiktok_consent)' : e?.code ? `${e.message} (mã: ${e.code})` : e.message);
+const pubFail = (e) => fail(
+  e?.code === 'tiktok_consent' ? 'TikTok bắt buộc người dùng xác nhận đã xem lại video và đồng ý đăng. Hỏi người dùng; đồng ý thì gọi lại với tiktokConsent=true. (mã: tiktok_consent)'
+    : e?.code === 'tiktok_privacy' ? `${e.message} Hỏi người dùng ai được xem (KHÔNG tự chọn): các mức tài khoản cho phép có trong list_publish_accounts (tiktok.privacyLevels), rồi gọi lại với tiktokPrivacy. (mã: tiktok_privacy)`
+      : e?.code ? `${e.message} (mã: ${e.code})` : e.message);
 
 server.registerTool('list_publish_accounts', {
   title: 'Tài khoản mạng xã hội (Zernio)',
-  description: 'Tài khoản TikTok / Instagram / YouTube / … người dùng đã kết nối trên zernio.com: id (dùng cho publish_video.accountIds), nền tảng, tên, ok=false nghĩa là cần kết nối lại. Không tốn lượt đăng.',
+  description: 'Tài khoản TikTok / Instagram / YouTube / … người dùng đã kết nối trên zernio.com: id (dùng cho publish_video.accountIds), nền tảng, tên, ok=false nghĩa là cần kết nối lại. TikTok kèm tiktok.privacyLevels (mức tiktokPrivacy được chọn) và tiktok.interactions (false = creator đã tắt bình luận/duet/stitch). Không tốn lượt đăng.',
   inputSchema: {},
 }, async () => {
-  try { const { Z } = await loadPublish(); return { content: [json({ key: Z.keyInfo(), accounts: await Z.listAccounts() })] }; } catch (e) { return pubFail(e); }
+  try {
+    const { Z } = await loadPublish();
+    const accounts = await Z.listAccounts();
+    for (const a of accounts) {
+      if (a.platform !== 'tiktok' || !a.ok) continue;
+      try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: e.message }; }
+    }
+    return { content: [json({ key: Z.keyInfo(), accounts })] };
+  } catch (e) { return pubFail(e); }
 });
 
 server.registerTool('publish_video', {
@@ -559,8 +570,9 @@ server.registerTool('publish_video', {
     'Đăng 1 video ĐÃ DỰNG XONG lên TikTok / Instagram Reels / YouTube Shorts / … qua Zernio: tải file lên, tạo bài, đăng ngay hoặc hẹn giờ.',
     'Đây là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo rõ đăng video nào, lên đâu, chú thích gì.',
     'video: "job/<jobId>" (dựng từ mẫu) hoặc "edit/<editId>". Chọn đích bằng accountIds (xem list_publish_accounts) hoặc platforms (mọi tài khoản dùng được của nền tảng đó).',
-    'caption bỏ trống: lấy từ kịch bản của video. TikTok bắt buộc tiktokConsent=true (người dùng đã xem lại video và đồng ý đăng).',
-    'Trả postId + trạng thái từng nền tảng; gọi get_publish_status để xem link bài / lỗi + cách sửa. Giới hạn: 25 bài/giờ mỗi tài khoản, TikTok 15 video/ngày.',
+    'caption bỏ trống: lấy từ kịch bản của video. TikTok bắt buộc tiktokConsent=true (người dùng đã xem lại video và đồng ý đăng)',
+    'VÀ tiktokPrivacy do NGƯỜI DÙNG chọn (không tự chọn hộ; mức được phép: list_publish_accounts). Bình luận/duet/stitch mặc định tắt, chỉ bật khi người dùng muốn.',
+    'Trả postId + trạng thái từng nền tảng; gọi get_publish_status để xem link bài / lỗi + cách sửa. Giới hạn: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).',
   ].join(' '),
   inputSchema: {
     video: z.string().regex(/^(?:(?:job|edit)[/:])?[\w-]{1,80}$/),
@@ -571,6 +583,10 @@ server.registerTool('publish_video', {
     title: z.string().max(100).optional().describe('tiêu đề (YouTube); mặc định dòng đầu chú thích'),
     scheduledFor: z.string().optional().describe('giờ hẹn ISO 8601 CÓ múi giờ, vd 2026-12-20T19:00:00+07:00; bỏ trống = đăng ngay'),
     tiktokConsent: z.boolean().optional(),
+    tiktokPrivacy: z.enum(['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY']).optional().describe('TikTok: ai được xem. Bắt buộc khi có TikTok; người dùng chọn'),
+    tiktokAllowComment: z.boolean().optional(),
+    tiktokAllowDuet: z.boolean().optional(),
+    tiktokAllowStitch: z.boolean().optional(),
     aiLabel: z.boolean().optional().describe('gắn nhãn nội dung làm bằng AI (TikTok / YouTube / Instagram)'),
   },
 }, async (a) => {
@@ -584,7 +600,9 @@ server.registerTool('publish_video', {
       if (missing.length) return fail(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio. Người dùng cần kết nối trên zernio.com (gọi list_publish_accounts để xem).`);
       ids = [...new Set([...ids, ...got.map((x) => x.id)])];
     }
-    const r = await P.publishVideo({ video: a.video, accountIds: ids, caption: a.caption, hashtags: a.hashtags, title: a.title, scheduledFor: a.scheduledFor, tiktokConsent: a.tiktokConsent === true, aiLabel: a.aiLabel === true, source: 'mcp' });
+    const r = await P.publishVideo({ video: a.video, accountIds: ids, caption: a.caption, hashtags: a.hashtags, title: a.title, scheduledFor: a.scheduledFor, tiktokConsent: a.tiktokConsent === true,
+      tiktokPrivacy: a.tiktokPrivacy, tiktokAllowComment: a.tiktokAllowComment === true, tiktokAllowDuet: a.tiktokAllowDuet === true, tiktokAllowStitch: a.tiktokAllowStitch === true,
+      aiLabel: a.aiLabel === true, source: 'mcp' });
     return { content: [json({ ...r, next: r.scheduledFor ? 'Đã hẹn giờ. Gọi get_publish_status sau giờ hẹn.' : 'Đang đăng. Gọi get_publish_status sau ~30 giây để lấy link / lỗi.' })] };
   } catch (e) { return pubFail(e); }
 });
@@ -596,7 +614,7 @@ server.registerTool('get_publish_status', {
 }, async ({ postId, retry }) => {
   try {
     const { P } = await loadPublish();
-    if (!postId) return { content: [json(P.readHistory().slice(0, 10))] };
+    if (!postId) return { content: [json(P.listPosts(10))] };
     return { content: [json(retry ? await P.retry(postId) : await P.refreshPost(postId))] };
   } catch (e) { return pubFail(e); }
 });
