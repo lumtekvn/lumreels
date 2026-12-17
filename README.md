@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-111?style=for-the-badge">
+  <a href="https://zernio.link/nam-nguyen"><img alt="Publish with Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
@@ -143,7 +144,7 @@ node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (def
 
 ## Publish with Zernio
 
-Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.com) (our partner; the first 2 connected accounts are free).
+Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our partner; the first 2 connected accounts are free).
 
 1. Create a Zernio account, connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
 2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).

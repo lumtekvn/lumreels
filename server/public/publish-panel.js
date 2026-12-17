@@ -453,7 +453,7 @@
     const tl = el('div', 'pb-head-t');
     tl.append(el('h2', 'pb-title', t('pub.h')));
     if (S.state?.mock) tl.append(el('span', 'pb-demo', t('pub.mock')));
-    else if (S.state && needKey()) tl.append(el('span', 'pb-micro', t('pub.by')));
+    else if (S.state) tl.append(el('a', 'pb-micro', t('pub.by'), { href: S.state.refUrl, target: '_blank', rel: 'noopener' }));
     h.append(tl);
     if (S.state && !needKey()) {
       const k = el('div', 'pb-key');

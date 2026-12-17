@@ -18,8 +18,8 @@ import { Readable } from 'node:stream';
 import { readZernioKey, keyHint, zernioKeyShapeOk } from '../generator/user-key.mjs';
 
 export const DEFAULT_BASE = 'https://api.zernio.com/v2';
-/** Link đăng ký Zernio. Đổi sang link giới thiệu (Dub) sau: chỉ sửa hằng này hoặc đặt biến môi trường ZERNIO_REF_URL. */
-export const ZERNIO_REF_URL = process.env.ZERNIO_REF_URL || 'https://zernio.com';
+/** Link đăng ký Zernio (link giới thiệu Dub của LumReels). Ghi đè được bằng biến môi trường ZERNIO_REF_URL. */
+export const ZERNIO_REF_URL = process.env.ZERNIO_REF_URL || 'https://zernio.link/nam-nguyen';
 export const ZERNIO_KEYS_URL = 'https://zernio.com/dashboard/api-keys';
 export const ZERNIO_DASH_URL = 'https://zernio.com/dashboard';
 /** Giới hạn của Zernio (docs/guides/rate-limits): 25 bài/giờ mỗi tài khoản; TikTok 15 video/ngày (UTC). */
