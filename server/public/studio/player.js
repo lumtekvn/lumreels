@@ -406,7 +406,7 @@ export class Player {
     if (on && this.frameReady && tt !== this.lastGfxT) { this.lastGfxT = tt; this.frame.contentWindow.postMessage({ type: 't', t: tt }, '*'); }
     // kính mờ dưới thẻ (như bước ghép: tem giá / sticker / thẻ ghim không có kính)
     const doc = this.ctx.store.doc; const k = this.k || 0.25;
-    const list = on && this.layerSrc === 'clean' ? doc.gfx.filter((g) => g.box && !['price_tag', 'sticker'].includes(g.type) && !g.data?.pin && tt >= g.at && tt < g.until) : [];
+    const list = on && this.layerSrc === 'clean' ? doc.gfx.filter((g) => g.box && !g.off && !['price_tag', 'sticker', 'callout'].includes(g.type) && !g.data?.pin && tt >= g.at && tt < g.until) : [];
     const key = list.map((g) => `${g.u}|${JSON.stringify(g.box)}`).join('#') + k;
     if (key !== this.lastGlass) {
       this.lastGlass = key;

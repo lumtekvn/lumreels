@@ -1,0 +1,38 @@
+# Copy this file to .github/workflows/release-video.yml in YOUR repository.
+# Every time you publish a release, LumReels reads the release notes, makes a short video
+# and attaches the MP4 to the release (and keeps it as a workflow artifact).
+#
+# One-time setup:
+#   1. Settings > Secrets and variables > Actions > New repository secret
+#      Name: ANTHROPIC_API_KEY   Value: your own key (https://console.anthropic.com/settings/keys)
+#      (Other providers: set llm-provider + llm-api-key instead, see action/action.yml.)
+#   2. Publish a release. The video shows up under the release assets after ~5-15 minutes.
+#
+# Cost: one AI call writes the scene (and one small call writes the brief), billed to YOUR key.
+name: Release video
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to make a video for (empty = latest)'
+        required: false
+
+permissions:
+  contents: write   # upload the MP4 to the release
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Pin a release tag of LumReels (for example @v0.7.0) once one includes the action.
+      - uses: lumtekvn/lumreels/action@main
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          tag: ${{ github.event.inputs.tag }}
+          ratio: '16:9'        # 9:16 for Reels/Shorts
+          duration: '15'
+          lang: 'en'

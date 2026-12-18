@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // CLI cho người và AI agent.
 //   node cli.mjs make --template 009[,045,062] --content <file|chuỗi> [--duration 8] [--ratio 9:16|16:9|4:3|3:4] [--mode manual|agent|claude|api|auto] [--at 2026-11-28T07:00] [--json]
+//   node cli.mjs make --starter chat|terminal|poster --title "…" --lines "dòng 1|dòng 2" --cta "…" [--lang vi|en] [--json]   (cảnh dựng sẵn: không AI, 0 đồng)
+//   node cli.mjs starters [--json]
 //   node cli.mjs rewrite --template 009 --content <file|chuỗi> [--duration 30] [--engine auto|api|claude] [--json]
 //   node cli.mjs run-due            (chạy các job hẹn giờ đã tới giờ — cho Windows Task Scheduler)
 //   node cli.mjs render <jobId> [--quality draft|looks|delivery] [--audio file]
@@ -15,12 +17,15 @@
 //   node cli.mjs pack inspect|install|list|rm|export …   (gói mẫu .lumpack, xem: node cli.mjs pack)
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
+//   node cli.mjs launch-video <link GitHub|owner/repo|URL|README.md|thư mục> [--release [tag]] [--notes <file|chữ>] [--template 056] [--duration 20] [--ratio 16:9] [--brief-only] [--out file.mp4] [--json]
+//   node cli.mjs wrapped [--year 2026] [--lang vi|en] [--hide projects,tokens] [--show-projects] [--duration 30] [--music upbeat|epic|retro-8bit|chill|none] [--stats] [--no-render] [--json]
 //   node cli.mjs voices [--json]   ·   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"]   ·   voice-rename <id> "Tên"   ·   voice-rm <id>
 import fs from 'node:fs';
 import path from 'node:path';
 import { createJob, createJobs, parseTemplateIds, MAX_BATCH, runJob, renderJob, runDue, listJobs, readJob, readLog, jobPaths, loadCatalog, hasGuidance, exportOutput } from './generator/jobs.mjs';
 import { parseArgs, probe } from './engine/lib.mjs';
 import { rewriteScript } from './generator/rewrite.mjs';
+import { publicStarters } from './generator/starters.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const { pos, opt } = parseArgs(rest);
@@ -47,8 +52,20 @@ function usage() {
                               hoặc Task Scheduler gọi: node cli.mjs run-due
   rewrite --template <id> --content <file|chuỗi> [--duration 8] [--engine auto|api|claude] [--guidance-lang auto|vi|en] [--json]
                        viết lại nội dung thành kịch bản hợp mẫu + thời lượng (in ra, không tạo job)
+  launch-video <nguồn> [--release [latest|<tag>]] [--notes <file|chữ>] [--template 056[,009]] [--duration 20] [--ratio 16:9]
+               [--lang auto|en|vi] [--writer auto|ai|plain] [--mode auto|api|claude|manual] [--no-images] [--brief-only] [--out <file.mp4>] [--json]
+                       video ra mắt từ repo GitHub (link hoặc owner/repo), URL trang web, file README*/CHANGELOG* hoặc thư mục dự án có README:
+                       lấy tên, mô tả, README, số sao, tính năng, lệnh cài, đoạn code, tối đa 2 ảnh → brief → job như make.
+                       --release: video "có gì mới" cho bản phát hành (mặc định bản mới nhất); --notes: release notes (chữ, hoặc file release-notes*/notes*/CHANGELOG*.md).
+                       --writer auto: có AI đã cấu hình thì AI viết brief, không thì brief mẫu chữ (0 đồng). --brief-only: chỉ in brief, không tạo job.
+                       Mặc định mẫu 056 (ra mắt) / 009 (bản mới), 20 s / 15 s, khung 16:9. GITHUB_TOKEN (nếu có) để khỏi bị giới hạn 60 lượt/giờ.
+                       Nội dung lấy về được coi là DỮ LIỆU: đề cho AI bọc riêng, job chạy chế độ khoá.
   run-due              chạy mọi job hẹn giờ đã tới giờ
   run <jobId>          chạy trọn 1 job (sinh cảnh + render), bỏ qua giờ hẹn
+  resume <jobId> [--json]  làm tiếp job bị lỗi: đã có cảnh thì chỉ render cảnh hỏng + các cảnh sau (không gọi lại AI);
+                       chưa có cảnh thì AI viết lại
+  estimate --template <id>[,<id>…] [--content <file|chuỗi>] [--duration 8] [--ratio 9:16] [--mode auto|api|claude|manual] [--model …] [--json]
+                       báo trước tiền AI (token, $ theo nhà cung cấp đang chọn) và thời gian (theo lịch sử máy này), không tạo job
   render <jobId> [--quality draft|looks|delivery] [--audio file]   preview.jpg + out.mp4
                        (có scene/audio.json thì tự trộn nhạc + sfx + lời và ghép vào out.mp4)
   audio <jobId> [--music <style|auto|none>] [--voice <tên|auto|none>] [--no-sfx] [--export] [--json]
@@ -59,6 +76,9 @@ function usage() {
   list [--json]        danh sách job
   show <jobId>         trạng thái + log + đường dẫn
   templates [--json]   mẫu nào đã có guidance (gốc + gói đã cài; cột nguồn)
+  make --starter <chat|terminal|poster> [--title "…"] [--lines "dòng 1|dòng 2"] [--cta "…"] [--lang vi|en]
+                       cảnh dựng sẵn: chỉ sửa chữ rồi render trên máy, KHÔNG cần AI/khoá, 0 đồng, khoảng 1 phút (10 giây, 9:16)
+  starters [--json]    danh sách cảnh dựng sẵn
   pack inspect <file.lumpack> [--json]             kiểm gói, in báo cáo, không cài
   pack install <file.lumpack> [--yes] [--replace]  cài (không --yes thì in báo cáo rồi hỏi)
   pack list [--json]  ·  pack rm <packId>
@@ -67,7 +87,8 @@ function usage() {
               --items <ref,ref…> | --all-templates | --all-styles | --mine   -o <file.lumpack>
                        ref: 009 · sach-gon · tac-gia.ten-goi/slug (ghi rõ template:… / style:… nếu trùng)
                        Gói lạ chạy ở chế độ khoá: AI chỉ đọc/ghi trong thư mục job. Mẫu gói dùng: make --template tac-gia.ten-goi/slug
-  edit <video> --style <id> [--ratio 9:16|16:9|4:3|3:4] [--music file] [--content "dặn thêm"] [--names "tên riêng, …"] [--target 45] [--draft] [--llm off] [--broll off|mine|free] [--json]
+  edit <video> --style <id> [--ratio 9:16|16:9|4:3|3:4] [--lang vi|en] [--music file] [--content "dặn thêm"] [--names "tên riêng, …"] [--target 45] [--draft] [--llm off] [--broll off|mine|free] [--motion auto|on|off] [--json]
+                       --lang: ngôn ngữ lời nói (vi mặc định, en = clip tiếng Anh). --motion: motion graphics tự chèn (số, danh sách, tên, từ khoá) — auto (mặc định) theo kiểu edit, kiểu không có đồ hoạ như sach-gon thì không chèn; on = bật cả kiểu đó; off = tắt
                        --broll mine: chèn cảnh trong kho của tôi (broll-lib/) ở chỗ lời nói khớp nhãn; free: thêm cảnh Pexels/Pixabay
                        cho chỗ trống (cần khoá lưu trong app). Mặc định off.
                        dựng lại video tự quay theo thẻ kiểu edit (edit-styles/<id>.md) → edits/<id>/out.mp4
@@ -92,6 +113,12 @@ function usage() {
   long-build <id> [--top 8 | --pick c07,c02] [--style <id>]   dựng reel (mỗi reel là 1 edit thường, mở được trong Studio)
   long-find <id> [--instruction "…"] [--count N]   chọn lại/tìm thêm đoạn, không quét lại
   long-resume <id>  ·  long-rm <id>  ·  longs [--json]
+  wrapped [--year 2026] [--lang vi|en] [--hide <mục,…>] [--show-projects] [--duration 30] [--music upbeat|epic|retro-8bit|chill|none]
+          [--quality draft|looks] [--stats] [--no-render] [--dir <thư mục log>] [--json]
+                       "Claude Code Wrapped": reel dọc tổng kết năm từ log Claude Code trên máy (~/.claude/projects), không dùng AI,
+                       không gửi gì ra mạng, không đưa nội dung tin nhắn hay đường dẫn lên video (dự án chỉ hiện tên thư mục cuối).
+                       --stats: chỉ in số liệu, không dựng · --hide: ẩn mục (volume, days, hours, projects, tools, models, tokens)
+                       tên dự án mặc định ẩn thành "Dự án A/B/C"; --show-projects: hiện tên thư mục thật · --duration: 10–90 giây (mặc định 30)
   voices [--json]                 liệt kê giọng có sẵn + "Giọng của tôi" (giọng nhân bản, id vc-…)
   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"] [--json]
                                   nhân bản giọng từ 1 file (wav/mp3/m4a/ogg/webm, 10 giây – 3 phút, ≤ 30 MB).
@@ -163,6 +190,41 @@ async function longCmd() {
     show(pos[0]);
     process.exit(r.failed.length ? 1 : 0);
   }
+}
+
+// ---- Claude Code Wrapped (wrapped/) ----
+async function wrappedCmd() {
+  const { collectStats, defaultLogDir, defaultYear } = await import('./wrapped/stats.mjs');
+  const { createWrappedJob } = await import('./wrapped/job.mjs');
+  const { normalizeOptions, fmtInt, fmtCompact } = await import('./wrapped/scene.mjs');
+  const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
+  const lang = str('lang') || (/^vi/i.test(process.env.LANG || Intl.DateTimeFormat().resolvedOptions().locale || '') ? 'vi' : 'en');
+  const options = normalizeOptions({ lang, hide: str('hide'), anonProjects: !opt['show-projects'], durationS: str('duration'), music: str('music') }); // sai thì báo trước khi đọc log
+  const dir = str('dir') ? path.resolve(str('dir')) : defaultLogDir();
+  const log = opt.json ? () => {} : console.log;
+  log(`đọc log Claude Code trên máy: ${dir} (không gửi gì ra mạng)…`);
+  const stats = await collectStats({ dir, year: str('year') ? Number(str('year')) : defaultYear() });
+  if (opt.stats) {
+    if (opt.json) return out(stats);
+    if (!stats.found || (!stats.prompts && !stats.replies)) { console.log(!stats.found ? `Không thấy log Claude Code ở ${dir}` : `Năm ${stats.year} chưa có hoạt động Claude Code nào trong ${dir}`); return; }
+    const L = options.lang;
+    console.log(`Claude Code ${stats.year}${stats.range.first ? ` · log có từ ${stats.range.first} đến ${stats.range.last}` : ''}`);
+    console.log(`  phiên ${fmtInt(stats.sessions, L)} · lời nhắn ${fmtInt(stats.prompts, L)} · câu trả lời ${fmtInt(stats.replies, L)} · agent con ${fmtInt(stats.subagents, L)}`);
+    console.log(`  ngày hoạt động ${stats.activeDays} · chuỗi dài nhất ${stats.longestStreak.days} ngày · giờ vàng ${stats.peakHour ?? '-'}h (${stats.persona || '-'})`);
+    console.log(`  dự án (${stats.projectCount}): ${stats.projects.map((p) => `${opt['show-projects'] ? p.name : '•'} ${p.prompts}`).join(', ') || '-'}`);
+    console.log(`  tool (${fmtInt(stats.toolUses, L)} lần): ${stats.tools.map((t) => `${t.name} ${t.count}`).join(', ') || '-'}`);
+    console.log(`  model: ${stats.models.map((m) => `${m.name} ${m.count}`).join(', ') || '-'}`);
+    console.log(`  token: ${stats.tokens.hasData ? fmtCompact(stats.tokens.total, L) + ` (Claude viết ra ${fmtCompact(stats.tokens.output, L)})` : 'không có'} · dòng code thêm/xoá: ${fmtInt(stats.linesAdded, L)}/${fmtInt(stats.linesRemoved, L)}`);
+    console.log(`  đã quét ${stats.scan.files}/${stats.scan.totalFiles} file, ${fmtInt(stats.scan.lines, L)} dòng (${stats.scan.badLines} dòng hỏng bỏ qua) trong ${(stats.scan.ms / 1000).toFixed(1)} s`);
+    return;
+  }
+  const job = createWrappedJob(stats, { ...options, source: 'cli' });
+  log(`job ${job.id}: ${job.wrapped.scenes} cảnh, ${job.durationS}s`);
+  if (opt['no-render']) { if (opt.json) out(job); else log(`chưa dựng. Dựng: node cli.mjs render ${job.id}`); return; }
+  const q = str('quality');
+  const done = await renderJob(job.id, q ? { quality: q } : {});
+  if (opt.json) out(done); else console.log(`job: ${done.id}  trạng thái: ${done.status}${done.error ? '  lỗi: ' + done.error : ''}${done.status === 'done' ? '\nvideo: ' + jobPaths(done.id).mp4 : ''}`);
+  process.exit(done.status === 'error' ? 1 : 0);
 }
 
 async function learnCmd() {
@@ -276,6 +338,50 @@ async function packCmd() {
   usage(); process.exit(2);
 }
 
+// ---- video ra mắt từ repo/URL/README (generator/repo-video.mjs) ----
+async function launchCmd() {
+  const RV = await import('./generator/repo-video.mjs');
+  const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
+  const kind = opt.release !== undefined || str('notes') ? 'release' : 'launch';
+  const tag = str('release') && str('release') !== 'latest' ? str('release') : str('tag');
+  if (!pos[0]) { usage(); process.exit(2); }
+  let notes;
+  try { notes = str('notes') ? RV.notesArg(str('notes')).trim() : undefined; } catch (e) { console.error('✗ ' + e.message); process.exit(1); }
+  const log = opt.json ? () => {} : console.log;
+  let r;
+  try {
+    r = await RV.makeLaunchVideo({
+      source: pos[0], kind, tag, notes: notes || undefined, templateIds: str('template'), durationS: str('duration'), ratio: str('ratio'), lang: str('lang'), writer: str('writer'),
+      mode: str('mode') || process.env.VIDEOAI_CLI_MODE || 'auto', model: str('model'), guidanceLang: str('guidance-lang'), from: 'cli',
+      audio: (({ music, voice, sfx }) => ({ music: music ?? 'auto', voice: voice ?? 'auto', sfx: sfx ?? true }))(audioOpts()),
+      images: !opt['no-images'], briefOnly: !!opt['brief-only'],
+    });
+  } catch (e) { if (opt.json) out({ ok: false, code: e.code || null, error: e.message }); else console.error('Lỗi: ' + e.message); process.exit(1); }
+  const f = r.facts;
+  log(`${f.name}${f.fullName ? ' (' + f.fullName + ')' : ''}${f.starsLabel ? ' · ★ ' + f.starsLabel : ''}${f.language ? ' · ' + f.language : ''}${f.release?.tag ? ' · bản ' + f.release.tag : ''}`);
+  log(`brief (${r.brief.engine === 'ai' ? 'AI viết' : 'mẫu chữ'}, ${r.brief.lang})${r.brief.warning ? ' · ' + r.brief.warning : ''}:\n${r.brief.content}\n`);
+  if (opt['brief-only']) { if (opt.json) out({ ok: true, facts: f, brief: r.brief }); process.exit(0); }
+  const outFile = str('out');
+  const results = [];
+  for (const job of r.jobs) {
+    const p = jobPaths(job.id);
+    log(`job ${job.id} · mẫu ${job.templateId} · ${job.durationS}s · ${job.aspect} · chạy khoá`);
+    const done = await runJob(job.id);
+    let copied = null;
+    if (done.status === 'done' && outFile && fs.existsSync(p.mp4)) {
+      copied = r.jobs.length > 1 ? outFile.replace(/(\.mp4)?$/i, `-${String(job.templateId).replace(/[^\w-]+/g, '-')}.mp4`) : outFile;
+      fs.mkdirSync(path.dirname(path.resolve(copied)), { recursive: true });
+      fs.copyFileSync(p.mp4, copied);
+    }
+    results.push({ jobId: job.id, templateId: job.templateId, status: done.status, error: done.error || null, mp4: fs.existsSync(p.mp4) && done.status === 'done' ? p.mp4 : null, out: copied ? path.resolve(copied) : null, prompt: p.prompt });
+    if (done.status === 'done') log(`  xong: ${copied ? path.resolve(copied) : p.mp4}`);
+    else if (done.status === 'waiting_agent') log(`  chờ agent: viết ${p.scene}\\index.html theo ${p.prompt} rồi: node cli.mjs render ${job.id}`);
+    else log(`  ${done.status}${done.error ? ': ' + done.error : ''}`);
+  }
+  if (opt.json) out({ ok: results.every((x) => x.status !== 'error'), facts: f, brief: r.brief, jobs: results });
+  process.exit(results.some((x) => x.status === 'error') ? 1 : 0);
+}
+
 const readContent = (c) => (fs.existsSync(c) && fs.statSync(c).isFile() ? fs.readFileSync(c, 'utf8') : c);
 
 try {
@@ -288,6 +394,37 @@ try {
       console.error(`\n(engine ${r.engine}${r.fallbackFrom ? ', sau khi ' + r.fallbackFrom : ''}${r.usage ? `, ${r.usage.inputTokens} token vào / ${r.usage.outputTokens} ra${r.usage.costUSD != null ? ` ≈ $${r.usage.costUSD}` : ''}` : ''})`);
     }
     process.exit(0);
+  } else if (cmd === 'starters') {
+    // cảnh dựng sẵn (không AI, 0 đồng): generator/starters.mjs
+    const list = publicStarters();
+    if (opt.json) out(list);
+    else {
+      for (const s of list) console.log(`${s.id.padEnd(10)} ${s.name.vi}  (${s.durationS}s, 9:16, theo mẫu ${s.templateId})\n           ${s.blurb.vi}`);
+      console.log('\nDựng: node cli.mjs make --starter <id> --title "…" --lines "dòng 1|dòng 2|dòng 3" --cta "…"   (bỏ trống = chữ mẫu)');
+    }
+    process.exit(0);
+  } else if (cmd === 'make' && opt.starter) {
+    // cảnh dựng sẵn: điền chữ rồi render luôn, không gọi AI
+    const str = (v) => (typeof v === 'string' ? v : undefined);
+    const fields = {};
+    if (str(opt.title) !== undefined) fields.title = opt.title;
+    if (str(opt.lines) !== undefined) fields.lines = readContent(opt.lines).split(/\r?\n|\|/);
+    if (str(opt.cta) !== undefined) fields.cta = opt.cta;
+    let job;
+    try {
+      job = createJob({ mode: 'starter', starter: { id: String(opt.starter), lang: opt.lang === 'en' ? 'en' : 'vi', fields }, runAt: opt.at, source: 'cli',
+        audio: (({ music, voice, sfx }) => ({ ...(music ? { music } : {}), ...(voice ? { voice } : {}), ...(sfx !== undefined ? { sfx } : {}) }))(audioOpts()) });
+    } catch (e) { console.error('Lỗi: ' + e.message); process.exit(2); }
+    const p = jobPaths(job.id);
+    const done = await runJob(job.id);
+    if (opt.json) out({ ...done, paths: p });
+    else {
+      console.log(`job: ${job.id}  trạng thái: ${done.status}  (cảnh dựng sẵn ${opt.starter}, không AI, 0 đồng)`);
+      if (done.status === 'done') console.log(`MP4: ${p.mp4}\nPreview: ${p.preview}`);
+      else if (done.status === 'scheduled') console.log(`Hẹn chạy lúc: ${new Date(done.runAt).toLocaleString('vi-VN')}`);
+      else if (done.error) console.log('Lỗi: ' + done.error);
+    }
+    process.exit(done.status === 'error' ? 1 : 0);
   } else if (cmd === 'make') {
     if (!opt.template || opt.template === true || !opt.content) { usage(); process.exit(2); }
     const content = readContent(String(opt.content));
@@ -313,6 +450,8 @@ try {
     }
     if (opt.json) out(jobs.length > 1 ? { jobs: results } : results[0]);
     process.exit(results.some((d) => d.status === 'error') ? 1 : 0);
+  } else if (cmd === 'launch-video') {
+    await launchCmd();
   } else if (cmd === 'broll-lib') {
     // kho cảnh của tôi: liệt kê · thêm file (CHÉP, không di chuyển file gốc) · đặt nhãn
     const B = await import('./edit/broll.mjs');
@@ -382,7 +521,8 @@ try {
       const job = await E.createEdit({ video: pos[0], style: typeof opt.style === 'string' ? opt.style : 'sach-gon', ratio: typeof opt.ratio === 'string' ? opt.ratio : undefined, music: typeof opt.music === 'string' ? opt.music : undefined,
         content: typeof opt.content === 'string' ? readContent(opt.content) : undefined, names: typeof opt.names === 'string' ? opt.names : undefined,
         draft: !!opt.draft, llm: opt.llm === 'off' ? 'off' : 'on', target: opt.target === undefined || opt.target === true ? undefined : opt.target,
-        broll: typeof opt.broll === 'string' ? opt.broll : undefined });
+        broll: typeof opt.broll === 'string' ? opt.broll : undefined, motion: typeof opt.motion === 'string' ? opt.motion : undefined,
+        lang: typeof opt.lang === 'string' ? opt.lang : undefined });
       r = await E.runEditJob(job.id, { log });
     } else if (cmd === 'edit-run') {
       if (!pos[0]) { usage(); process.exit(2); }
@@ -466,12 +606,32 @@ ${res.warnings.length} cảnh báo âm thanh (xem trên)` : ''}`);
       console.log('đã xoá giọng ' + pos[0]);
     }
     process.exit(0);
+  } else if (cmd === 'wrapped') {
+    await wrappedCmd();
   } else if (cmd === 'run') {
     // Chạy trọn 1 job (sinh cảnh theo chế độ + render). MCP dùng lệnh này ở tiến trình tách riêng.
     if (!pos[0]) { usage(); process.exit(2); }
     const done = await runJob(pos[0], { force: true });
     if (opt.json) out(done); else console.log(`job: ${done.id}  trạng thái: ${done.status}${done.error ? '  lỗi: ' + done.error : ''}`);
     process.exit(done.status === 'error' ? 1 : 0);
+  } else if (cmd === 'resume') {
+    if (!pos[0]) { usage(); process.exit(2); }
+    const { resumeJob } = await import('./generator/jobs.mjs');
+    const done = await resumeJob(pos[0]);
+    if (opt.json) out(done); else console.log(`job: ${done.id}  trạng thái: ${done.status}${done.error ? '  lỗi: ' + done.error : ''}`);
+    process.exit(done.status === 'error' ? 1 : 0);
+  } else if (cmd === 'estimate') {
+    if (!opt.template || opt.template === true) { usage(); process.exit(2); }
+    const { estimateJobs } = await import('./generator/estimate.mjs');
+    const est = estimateJobs({ templateIds: String(opt.template), content: typeof opt.content === 'string' ? readContent(opt.content) : '', durationS: opt.duration === true ? undefined : opt.duration,
+      aspect: typeof opt.ratio === 'string' ? opt.ratio : undefined, mode: typeof opt.mode === 'string' ? opt.mode : 'auto', model: typeof opt.model === 'string' ? opt.model : undefined,
+      guidanceLang: typeof opt['guidance-lang'] === 'string' ? opt['guidance-lang'] : undefined });
+    if (opt.json) out(est);
+    else {
+      for (const e of est.jobs || [est]) console.log(`${e.templateId}: ${e.summary}`);
+      if (est.total) console.log('Tổng: ' + est.summary);
+      if (est.queueAhead) console.log(`Đang có ${est.queueAhead} video chạy trước.`);
+    }
   } else if (cmd === 'run-due') {
     const res = await runDue({ log: (l) => console.log(l) });
     if (opt.json) out(res); else if (!res.length) console.log('Không có job hẹn giờ nào tới giờ.'); else for (const r of res) console.log(`${r.id}  ${r.status}${r.error ? '  ' + r.error : ''}`);

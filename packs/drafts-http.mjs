@@ -5,6 +5,10 @@
 //   PUT    /api/drafts/:id/text        {text} người dùng sửa tay guidance → kết quả kiểm
 //   POST   /api/drafts/:id/retest      dựng thử lại guidance hiện tại
 //   POST   /api/drafts/:id/save        {slug, name} → vào gói local.mine ("Của tôi")
+//   POST   /api/drafts/url             {url, consent, mode?: quick|ai, name?, note?, category?} "Làm lại từ video": link YouTube /
+//                                      TikTok / Instagram → tải nền (yt-dlp) → đo nhanh → 202 + nháp (packs/remake.mjs)
+//   POST   /api/drafts/:id/refine      nháp đo nhanh đã xong → làm kỹ bằng AI (lỗi thì giữ bản đo)
+//   multipart POST /api/drafts thêm trường mode=quick|ai: có mode → đo nhanh trước (0 đồng), không mode → quy trình AI cũ
 //   DELETE /api/drafts/:id             bỏ nháp (xoá video tham khảo)
 //   GET    /drafts/:id/(ref.<ext>|sheet.jpg|test-sheet.jpg|thumb.webp)    file xem nháp
 //   GET    /pack-thumbs/<packId>/<kind>-<slug>.webp                        ảnh đại diện mẫu của gói đã cài
@@ -13,16 +17,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { parseMultipart, originOk, sendAndClose } from '../edit/http.mjs';
+import { ytdlpStatus } from '../edit/ytdlp.mjs';
 import { draftsDir, DRAFT_ID_RE, validPackId, validSlug, thumbFile, KINDS } from './registry.mjs';
 import * as D from './drafts.mjs';
+import * as R from './remake.mjs';
 
 const httpErr = (code, msg) => Object.assign(new Error(msg), { code });
 let uploading = false;
 
 export function initDrafts() { D.markStaleDrafts(); }
 
+/** Test thay bộ tải link (không gọi mạng): setRemakeDownloader(fn(url, dir) → file). Chỉ dùng trong test. */
+const urlHooks = { download: null };
+export function setRemakeDownloader(fn) { urlHooks.download = fn; }
+
+function remakeInfo() {
+  let ytdlp = { installed: false };
+  try { ytdlp = ytdlpStatus(); } catch { /* chưa cài Edit */ }
+  return { modes: D.MODES, platforms: R.PLATFORMS, ytdlp: { installed: !!ytdlp.installed, ok: !!ytdlp.ok, needEdit: !!ytdlp.needEdit }, scanEstS: D.STEP_EST_S.scanning, fetchEstS: D.STEP_EST_S.fetching };
+}
+
 /** Chạy nháp nền. runTest: hàm (jobId) → Promise<job> đưa job dựng thử qua hàng đợi chung của server. */
-function startDraft(id, runTest, fn = D.runDraft) {
+function startDraft(id, runTest, fn = D.readDraft(id)?.mode ? R.runRemake : D.runDraft) {
   fn(id, { runTest, log: (l) => console.log(`[draft ${id}] ${l}`) }).catch((e) => console.error('[draft]', id, e.message));
 }
 
@@ -46,14 +62,23 @@ export async function handleDraftRoute(req, res, p, { send, readBody, serveFile,
   try {
     if (p === '/api/drafts') {
       if (req.method === 'GET') {
-        send(res, 200, { drafts: D.listDrafts().filter((d) => d.status !== 'discarded').map((d) => D.draftView(d)), active: D.activeDraft(), limits: { ...D.LIMITS, consent: D.CONSENT_TEXT }, engine: D.learnEngine() });
+        send(res, 200, { drafts: D.listDrafts().filter((d) => d.status !== 'discarded').map((d) => D.draftView(d)), active: D.activeDraft(), limits: { ...D.LIMITS, consent: D.CONSENT_TEXT }, engine: D.learnEngine(), remake: remakeInfo() });
         return true;
       }
       if (req.method === 'POST') { await createFromUpload(req, res, send, runTest); return true; }
       send(res, 405, { error: 'method' });
       return true;
     }
-    const m = /^\/api\/drafts\/([^/]+)(?:\/(text|retest|save))?$/.exec(p);
+    if (p === '/api/drafts/url') {
+      if (req.method !== 'POST') { send(res, 405, { error: 'method' }); return true; }
+      const body = await readBody(req, 8 * 1024);
+      const mode = D.MODES.includes(body.mode) ? body.mode : 'quick';
+      if (mode === 'ai' && !D.learnEngine()) throw httpErr(503, 'Chưa có AI để viết guidance (cài Claude Code hoặc đặt ANTHROPIC_API_KEY)');
+      const d = R.startFromUrl({ url: body.url, consent: body.consent, name: body.name, note: body.note, category: body.category, mode, runTest, log: (l) => console.log(`[remake] ${l}`), ...(urlHooks.download ? { download: urlHooks.download } : {}) });
+      send(res, 202, D.draftView(D.readDraft(d.id)));
+      return true;
+    }
+    const m = /^\/api\/drafts\/([^/]+)(?:\/(text|retest|save|refine))?$/.exec(p);
     if (!m || !DRAFT_ID_RE.test(m[1])) throw httpErr(400, 'id nháp không hợp lệ');
     const id = m[1];
     const d = D.readDraft(id);
@@ -70,6 +95,11 @@ export async function handleDraftRoute(req, res, p, { send, readBody, serveFile,
       if (D.activeDraft()) throw httpErr(429, 'Đang tạo 1 mẫu khác, chờ xong rồi thử tiếp');
       if (!['ready', 'error'].includes(d.status)) throw httpErr(409, 'nháp đang chạy hoặc đã lưu/bỏ');
       startDraft(id, runTest, D.retestDraft);
+      send(res, 202, D.draftView(D.readDraft(id)));
+      return true;
+    }
+    if (m[2] === 'refine' && req.method === 'POST') {
+      R.refineWithAI(id, { runTest, log: (l) => console.log(`[draft ${id}] ${l}`) }).catch((e) => console.error('[refine]', id, e.message));
       send(res, 202, D.draftView(D.readDraft(id)));
       return true;
     }
@@ -93,7 +123,9 @@ async function createFromUpload(req, res, send, runTest) {
   if (!Number.isFinite(len) || len <= 0) { sendAndClose(res, req, send, 411, { error: 'cần Content-Length (trình duyệt tự gửi)' }); return; }
   if (len > maxBody) { sendAndClose(res, req, send, 413, { error: 'Video quá nặng (tối đa 200 MB)' }); return; }
   if (D.activeDraft()) { sendAndClose(res, req, send, 429, { error: 'Đang tạo 1 mẫu khác, chờ xong rồi thử tiếp' }); return; }
-  if (!D.learnEngine()) { sendAndClose(res, req, send, 503, { error: 'Chưa có AI để viết guidance (cài Claude Code hoặc đặt ANTHROPIC_API_KEY)' }); return; }
+  // mode=quick (đo bằng máy) không cần AI. UI mới gửi ?mode= trên URL để biết trước khi nhận file; trường mode trong form là chính.
+  const urlMode = /[?&]mode=(quick|ai)\b/.exec(req.url || '')?.[1];
+  if (urlMode !== 'quick' && !D.learnEngine()) { sendAndClose(res, req, send, 503, { error: 'Chưa có AI để viết guidance (cài Claude Code hoặc đặt ANTHROPIC_API_KEY)' }); return; }
   if (uploading) { sendAndClose(res, req, send, 429, { error: 'Đang nhận 1 video khác, chờ xong rồi gửi tiếp' }); return; }
   uploading = true;
   const tmp = path.join(draftsDir(), '_upload-' + crypto.randomBytes(4).toString('hex'));
@@ -113,10 +145,13 @@ async function createFromUpload(req, res, send, runTest) {
       },
     });
     if (!files.video?.size) throw httpErr(400, 'Thiếu file video');
+    const mode = D.MODES.includes(fields.mode) ? fields.mode : urlMode;
+    if (mode !== 'quick' && !D.learnEngine()) throw httpErr(503, 'Chưa có AI để viết guidance (cài Claude Code hoặc đặt ANTHROPIC_API_KEY)');
     await files.video.done;
     const d = await D.prepareDraft({
       src: files.video.path, filename: files.video.filename, consent: fields.consent, kind: fields.kind || 'template',
       name: fields.name, from: fields.from, note: fields.note, category: fields.category, skipTest: ['1', 'true', 'on'].includes(fields.skipTest), move: true,
+      mode,
     });
     uploading = false;
     startDraft(d.id, runTest);

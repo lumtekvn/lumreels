@@ -184,6 +184,43 @@ export function removeBrollKey(provider) {
   return true;
 }
 
+// ---- khoá "cú AI trong cảnh" (generator/ai-shots.mjs): OpenRouter /videos + /images, cùng file, cùng cách siết quyền ----
+//   credentials.json: { aiKeys: { openrouter: { key, origin: 'https://openrouter.ai', savedAt } } }
+//   Chỉ gửi tới đúng origin đã lưu. Chưa nhập riêng mà đã có khoá OpenRouter làm nhà cung cấp LLM (llmKeys.openrouter,
+//   origin https://openrouter.ai) → dùng lại khoá đó (cùng tài khoản, cùng host).
+export const AI_KEY_ORIGIN = 'https://openrouter.ai';
+export const aiKeyShapeOk = (k) => typeof k === 'string' && /^[\x21-\x7e]{20,300}$/.test(k);
+/** { key, source: 'ai'|'llm' } hoặc null. Không bao giờ log/trả khoá ra ngoài module gọi API. */
+export function readAiKey() {
+  const all = readCred();
+  const e = all.aiKeys && typeof all.aiKeys === 'object' && Object.hasOwn(all.aiKeys, 'openrouter') ? all.aiKeys.openrouter : null;
+  if (e && aiKeyShapeOk(e.key) && e.origin === AI_KEY_ORIGIN) return { key: e.key, source: 'ai' };
+  const l = all.llmKeys && typeof all.llmKeys === 'object' && Object.hasOwn(all.llmKeys, 'openrouter') ? all.llmKeys.openrouter : null;
+  if (l && aiKeyShapeOk(l.key) && l.origin === AI_KEY_ORIGIN) return { key: l.key, source: 'llm' };
+  return null;
+}
+/** { saved, hint, source } — không bao giờ trả khoá. */
+export function aiKeyHint() {
+  const k = readAiKey();
+  return k ? { saved: true, hint: keyHint(k.key), source: k.source } : { saved: false, hint: null, source: null };
+}
+export function saveAiKey(key) {
+  const k = String(key || '').trim();
+  if (!aiKeyShapeOk(k)) throw Object.assign(new Error('Khoá không đúng dạng (20–300 ký tự, không có dấu cách)'), { code: 'shape' });
+  const data = readCred({ forWrite: true });
+  data.aiKeys = { ...(data.aiKeys || {}), openrouter: { key: k, origin: AI_KEY_ORIGIN, savedAt: new Date().toISOString() } };
+  return { hint: keyHint(k), restricted: writeCred(data) };
+}
+/** Xoá khoá cú AI đã nhập riêng (không đụng khoá LLM). */
+export function removeAiKey() {
+  const data = readCred({ forWrite: true });
+  if (!data.aiKeys || !Object.hasOwn(data.aiKeys, 'openrouter')) return false;
+  delete data.aiKeys.openrouter;
+  if (!Object.keys(data.aiKeys).length) delete data.aiKeys;
+  writeCred(data);
+  return true;
+}
+
 /** Khoá đã lưu trong app, hoặc null. */
 export function readUserKey() {
   const k = readCred().anthropicApiKey;

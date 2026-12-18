@@ -1,0 +1,49 @@
+# Kiểm tĩnh Style Hub cho PR đụng packs/community/.
+# Cổng chặn thật (QA N5): chạy script kiểm của NHÁNH GỐC, dữ liệu (packs/community/) lấy từ PR làm dữ liệu thuần.
+# Không bao giờ chạy mã trong PR: không checkout PR làm thư mục làm việc, không npm install, không node trên file của PR.
+# pull_request_target để file workflow + script lấy từ nhánh gốc (PR sửa workflow/script không có tác dụng ở đây).
+# Quyền tối thiểu, không dùng secret. Vẫn cần CODEOWNERS + branch protection (.github/CODEOWNERS).
+name: style-hub
+on:
+  pull_request_target:
+    paths: ['packs/community/**']
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout nhánh gốc (script kiểm đáng tin)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: PR nộp style chỉ được đụng packs/community/
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
+          cat "$RUNNER_TEMP/changed.txt"
+          if grep -v '^packs/community/' "$RUNNER_TEMP/changed.txt"; then
+            echo "::error::PR nộp style chỉ được sửa file trong packs/community/ (các file trên nằm ngoài)."; exit 1
+          fi
+      - name: Lấy packs/community/ của PR làm dữ liệu (không chạy gì)
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.clone_url }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pr"
+          git init -q "$RUNNER_TEMP/pr"
+          git -C "$RUNNER_TEMP/pr" fetch -q --depth=1 --no-tags "$HEAD_REPO" "$HEAD_SHA"
+          # chỉ lấy file thường của thư mục nộp; symlink/thư mục con bị check-hub từ chối
+          mkdir -p "$RUNNER_TEMP/pr-data"
+          git -C "$RUNNER_TEMP/pr" archive FETCH_HEAD packs/community | tar -x -C "$RUNNER_TEMP/pr-data"
+      - name: Kiểm bằng script của nhánh gốc
+        run: node scripts/check-hub.mjs "$RUNNER_TEMP/pr-data/packs/community"

@@ -226,7 +226,8 @@ window.gfxRender = gfxRender;
           id, video: files.video.path, sourceName: files.video.filename, style: fields.style, ratio: fields.ratio, music,
           musicName: files.music?.filename || (fields.musicStyle && fields.musicStyle !== 'none' ? `nhạc tổng hợp ${fields.musicStyle}` : null),
           content: fields.content, names: fields.names, draft: fields.draft === '1' || fields.draft === 'true', target: fields.target,
-          noMusic: fields.musicStyle === 'none' && !files.music?.size, broll: fields.broll,
+          noMusic: fields.musicStyle === 'none' && !files.music?.size, broll: fields.broll, motion: fields.motion,
+          lang: ['vi', 'en'].includes(fields.lang) ? fields.lang : undefined,
         });
         runEditJob(job.id).catch((e) => console.error('[edit]', job.id, e.message));
         send(res, 202, editView(job.id));

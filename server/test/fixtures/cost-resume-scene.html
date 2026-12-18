@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  #t { position:absolute; left:0; right:0; top:820px; text-align:center; font-family:'Be Vietnam Pro', sans-serif; font-weight:800; font-size:160px; color:#fff; }
+  #s { position:absolute; left:0; right:0; top:1040px; text-align:center; font-family:'Be Vietnam Pro', sans-serif; font-weight:600; font-size:64px; color:#fff; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-fps="30" data-width="1080" data-height="1920">
+  <div id="t">0</div>
+  <div id="s">Cảnh 1</div>
+</div>
+<script>
+  const COLORS = ['#076B87', '#7a3b00', '#2d6a2d'];
+  VideoScene.define({
+    duration: 6, fps: 30, width: 1080, height: 1920,
+    render(t) {
+      const k = Math.min(2, Math.floor(t / 2));
+      document.getElementById('root').style.background = COLORS[k];
+      document.getElementById('t').textContent = String(Math.round(t * 30));
+      document.getElementById('s').textContent = 'Cảnh ' + (k + 1);
+    },
+  });
+</script>
+</body>
+</html>

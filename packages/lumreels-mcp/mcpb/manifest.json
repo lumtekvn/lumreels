@@ -47,8 +47,20 @@
       "description": "Get the full guidance of one style plus the scene-authoring contract, so an agent can write the HTML scene."
     },
     {
+      "name": "make_video_free",
+      "description": "Make a 10-second vertical video from a ready-made scene with no AI and no API key ($0); omit starterId to list the scenes."
+    },
+    {
       "name": "create_video",
       "description": "Create a video job from a style and your text (one or many styles, now or scheduled)."
+    },
+    {
+      "name": "estimate_video",
+      "description": "Estimate AI tokens, cost and build time for a video before creating it (no job, no AI call)."
+    },
+    {
+      "name": "make_launch_video",
+      "description": "Make a launch or release video from a GitHub repo, a web page URL, or a local README/CHANGELOG (fetched text is treated as data, the job runs locked)."
     },
     {
       "name": "rewrite_script",
@@ -64,7 +76,11 @@
     },
     {
       "name": "render_job",
-      "description": "Render the job to MP4 (1080x1920 by default) and copy it to your output folder."
+      "description": "Render the job to MP4 (9:16 1080x1920 by default, or 16:9 / 4:3 / 3:4) and copy it to your output folder."
+    },
+    {
+      "name": "resume_job",
+      "description": "Resume a failed job: re-render only the failed part and later ones without a new AI call, or have the AI rewrite a broken scene."
     },
     {
       "name": "set_audio",
@@ -121,6 +137,18 @@
     {
       "name": "build_reels",
       "description": "Build reels from the chosen clips of a long video."
+    },
+    {
+      "name": "make_wrapped",
+      "description": "Make a \"Claude Code Wrapped\" year-in-review reel from the Claude Code logs on this machine, read locally, no AI."
+    },
+    {
+      "name": "seller_check",
+      "description": "Pre-export check of a Vietnamese shop video for TikTok Shop / Shopee: risky wording, product name in the voice-over, length, AI label. Warnings only."
+    },
+    {
+      "name": "make_seller_video",
+      "description": "Vertical Vietnamese shop video from real product photos/clips: Vietnamese voice says the product name, prices in words, AI label. No AI cost."
     }
   ],
   "tools_generated": false,

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<!-- Cảnh dựng sẵn "Áp phích Bauhaus" (LumReels starters/poster). Chữ lấy từ #lr-data, app điền khi tạo job. -->
+<script id="lr-data" type="application/json">{"title":"Làm video cần máy xịn?","lines":["Sai. Laptop văn phòng vẫn dựng được","Không cần biết dựng phim","Video đầu tiên không tốn tiền AI"],"cta":"Thử ngay hôm nay","lang":"vi","times":{"title":0.4,"lines":[2,3.6,5.2],"gap":1.6,"cta":7.6,"duration":10}}</script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#EFE6D2; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; background:#EFE6D2; color:#141414; }
+  .grain { position:absolute; inset:0; background-image: radial-gradient(rgba(0,0,0,.05) 1.5px, transparent 2px); background-size: 9px 9px; opacity:.6; }
+  .circle { position:absolute; width:560px; height:560px; border-radius:50%; background:#D6372B; left:640px; top:20px; }
+  .rect { position:absolute; width:300px; height:640px; background:#1F4E9C; left:-90px; top:1180px; }
+  .tri { position:absolute; width:420px; height:380px; background:#F2B705; left:760px; top:1240px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .beam { position:absolute; height:30px; background:#141414; left:0; top:250px; width:0; }
+  .content { position:absolute; left:72px; width:900px; top:300px; }
+  .title { font:900 130px/1.1 'Montserrat', sans-serif; text-transform:uppercase; letter-spacing:-.01em; padding-top:.15em; color:#141414; }
+  .pts { margin-top:56px; }
+  .pt { display:flex; gap:30px; align-items:flex-start; margin-bottom:34px; }
+  .num { width:104px; height:104px; flex:none; background:#141414; color:#F2B705; display:grid; place-items:center; font:900 54px/1 'Montserrat', sans-serif; }
+  .tx { font:700 54px/1.28 'Be Vietnam Pro', sans-serif; min-width:0; flex:1; padding-top:12px; background:rgba(239,230,210,.86); }
+  .band { position:absolute; left:-40px; right:-40px; top:1380px; height:180px; background:#D6372B; transform-origin:50% 50%; display:flex; align-items:center; justify-content:center; padding:0 110px; box-sizing:border-box; }
+  .band-t { font:900 70px/1.1 'Montserrat', sans-serif; color:#FFFFFF; text-transform:uppercase; text-align:center; padding-top:.12em; max-width:1000px; }
+  .stamp { position:absolute; width:180px; height:180px; border-radius:50%; border:10px solid #141414; left:850px; top:1190px; box-sizing:border-box; background:#F2B705; }
+  .stamp::after { content:''; position:absolute; left:50%; top:50%; width:70px; height:70px; margin:-35px 0 0 -35px; border-radius:50%; background:#141414; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-fps="30" data-width="1080" data-height="1920">
+  <div class="grain"></div>
+  <div class="circle" id="circle"></div>
+  <div class="rect" id="rect"></div>
+  <div class="tri" id="tri"></div>
+  <div class="beam" id="beam"></div>
+  <div class="content" id="content"><div class="title" id="title"></div><div class="pts" id="pts"></div></div>
+  <div class="band" id="band"><div class="band-t" id="bandT"></div></div>
+  <div class="stamp" id="stamp"></div>
+</div>
+<script>
+  const D = JSON.parse(document.getElementById('lr-data').textContent);
+  const T = D.times;
+  const V = VideoScene;
+  const $ = (id) => document.getElementById(id);
+  const pts = [];
+  const BOTTOM = 1340; // khối chữ không được đè băng đỏ
+
+  function fit(el, max, min, maxH) {
+    let s = max; el.style.fontSize = s + 'px';
+    while (s > min && (el.scrollWidth > el.clientWidth + 1 || (maxH && el.scrollHeight > maxH))) { s -= 2; el.style.fontSize = s + 'px'; }
+    return s;
+  }
+  function layout() {
+    // tít to trước, rồi hạ dần tít + chữ các ý tới khi cả khối nằm gọn trên băng đỏ
+    let ts = fit($('title'), 130, 64, 560), xs = 54;
+    const set = () => { $('title').style.fontSize = ts + 'px'; pts.forEach((p) => { p.tx.style.fontSize = xs + 'px'; }); };
+    set();
+    let guard = 0;
+    while ($('content').offsetTop + $('content').scrollHeight > BOTTOM && guard++ < 60) {
+      if (ts > 84) ts -= 4; else if (xs > 40) xs -= 2; else if (ts > 64) ts -= 4; else break;
+      set();
+    }
+    fit($('bandT'), 70, 40, 160);
+  }
+  VideoScene.define({
+    duration: 10, fps: 30, width: 1080, height: 1920,
+    setup() {
+      $('title').textContent = D.title;
+      D.lines.forEach((text, i) => {
+        const pt = document.createElement('div'); pt.className = 'pt';
+        const num = document.createElement('div'); num.className = 'num'; num.textContent = String(i + 1).padStart(2, '0');
+        const tx = document.createElement('div'); tx.className = 'tx'; tx.textContent = text;
+        pt.appendChild(num); pt.appendChild(tx); $('pts').appendChild(pt);
+        pts.push({ pt, num, tx });
+      });
+      $('bandT').textContent = D.cta;
+      layout();
+      return V.fontsReady().then(layout);
+    },
+    render(t) {
+      // hình khối vào, rồi trôi rất chậm (hàm của t)
+      const a = V.ease.outBack(V.prog(t, 0, 0.7));
+      $('circle').style.transform = `translate(${Math.sin(t * 0.6) * 14}px, ${Math.cos(t * 0.5) * 10}px) scale(${0.5 + 0.5 * a})`;
+      const b = V.ease.outCubic(V.prog(t, 0.15, 0.7));
+      $('rect').style.transform = `translateX(${(1 - b) * -320}px) rotate(${-6 + Math.sin(t * 0.4) * 2}deg)`;
+      const c = V.ease.outCubic(V.prog(t, 0.3, 0.7));
+      $('tri').style.transform = `translateY(${(1 - c) * 420}px) rotate(${Math.sin(t * 0.5) * 4}deg)`;
+      $('beam').style.width = (V.ease.outExpo(V.prog(t, T.title - 0.1, 0.6)) * 640) + 'px';
+      // tít: mở từ trái sang
+      const k = V.ease.outCubic(V.prog(t, T.title, 0.7));
+      $('title').style.clipPath = `inset(-20% ${(1 - k) * 100}% -20% 0)`;
+      $('title').style.transform = `translateX(${(1 - k) * -40}px)`;
+      // các ý trượt vào
+      pts.forEach((p, i) => {
+        const q = V.prog(t, T.lines[i], 0.45);
+        const e = V.ease.outCubic(q);
+        p.pt.style.opacity = e;
+        p.pt.style.transform = `translateX(${(1 - e) * -90}px)`;
+        const n = V.ease.outBack(V.prog(t, T.lines[i], 0.35));
+        p.num.style.transform = `scale(${q > 0 ? n : 0}) rotate(${(1 - n) * -90}deg)`;
+      });
+      // băng đỏ + dấu tròn chốt
+      const d = V.prog(t, T.cta, 0.4);
+      const de = V.ease.outBack(d);
+      $('band').style.opacity = d > 0 ? 1 : 0;
+      $('band').style.transform = `rotate(${-4 * de}deg) scaleX(${0.2 + 0.8 * V.ease.outCubic(d)})`;
+      $('bandT').style.opacity = V.ease.outCubic(V.prog(t, T.cta + 0.2, 0.3));
+      const s = V.prog(t, T.cta + 0.25, 0.3);
+      $('stamp').style.opacity = s > 0 ? 1 : 0;
+      $('stamp').style.transform = `scale(${s > 0 ? 1.8 - 0.8 * V.ease.outCubic(s) : 1.8}) rotate(${t * 20}deg)`;
+    },
+  });
+</script>
+</body>
+</html>

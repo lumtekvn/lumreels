@@ -29,7 +29,7 @@ export const STYLE_SECTIONS = ['Cắt', 'Phụ đề', 'Zoom', 'Đồ hoạ', 'Z
 export const CAPTION_LOOKS = ['sach-gon', 'thong-tin-do-hoa', 'phu-de-nay-mau', 'podcast-trich-doan', 'ke-chuyen', 'top-danh-sach', 'review-san-pham',
   'huong-dan-buoc', 'ban-tin-nhanh', 'quan-diem-gat', 'chot-don-livestream', 'vlog-nhe', 'meo-15s', 'cau-noi-hay'];
 export const LOOK_ENTERS = ['fade', 'fade-slow', 'pop', 'pop-soft', 'slam', 'slide-left', 'ticker', 'typewriter'];
-export const GRAPHIC_TYPES = ['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card'];
+export const GRAPHIC_TYPES = ['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card', 'lower_third', 'callout'];
 
 /** Chữ cần đọc kỹ (cảnh báo, không chặn); UI tô vàng trong màn xem trước khi cài. */
 export const WARN_WORDS = ['bỏ qua', 'ignore', 'system', 'prompt', 'instruction', 'Bash', 'tool', 'curl', 'fetch', 'eval', 'base64', 'token', 'key', 'password', 'mật khẩu', 'brief.json', 'notes'];

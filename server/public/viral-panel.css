@@ -1,0 +1,27 @@
+/* Vòng lan truyền: hộp Mã style, Dán mã style, Style Hub. Dùng lại khung .pk-dlg của packs-panel.css và token của style.css. */
+.pack-act { flex-wrap: wrap; }
+.vr-l { display: block; font-size: 14px; font-weight: 600; color: var(--ink-2); margin: 4px 0 6px; }
+.vr-row { display: flex; gap: 8px; align-items: stretch; }
+.vr-row .pk-go { flex: none; }
+.vr-code { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 16px/1.4 var(--mono); }
+.vr-code:focus-visible, .vr-cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vr-cap { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 400 14px/1.5 var(--mono); resize: vertical; overflow-wrap: anywhere; }
+.vr-set { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.vr-set .pk-note { margin-top: 4px; }
+.vr-res { margin-top: 12px; }
+.vr-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 12px 0; font-size: 14px; }
+.vr-links a { color: var(--accent); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.vr-count { margin-left: auto; font: 500 13px var(--mono); color: var(--ink-3); }
+.vr-empty { text-align: center; padding: 24px 12px; border: 2px dashed var(--line); border-radius: 14px; color: var(--ink-2); }
+.vr-empty p { margin: 0 0 12px; }
+.vr-a { display: inline-flex; align-items: center; text-decoration: none; }
+.vr-hub { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vr-card { padding: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.vr-card .pk-item-h .t { font-size: 17px; }
+.vr-card .v { font: 500 13px var(--mono); color: var(--ink-3); }
+.vr-card .pk-actions { margin-top: 10px; }
+.vr-meta { color: var(--ink-2); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .vr-row { flex-direction: column; }
+  .vr-card .pk-actions > * { flex: 1 1 auto; }
+}

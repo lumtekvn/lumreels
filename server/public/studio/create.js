@@ -17,12 +17,13 @@ function show(which) {
   $('main.layout').hidden = which !== 'tpl';
   $('#editTab').hidden = which !== 'edit';
   const lg = $('#longTab'); if (lg) lg.hidden = which !== 'long';
+  const sl = $('#sellerTab'); if (sl) sl.hidden = which !== 'seller';
   try { localStorage.setItem('lumreels.tab', which); } catch { /* bỏ qua */ }
   if (which === 'edit' && !S.opts && !S.noServer) init();
   if (which === 'edit' && location.hash !== '#edit' && !/^#\/edit\//.test(location.hash)) history.replaceState(null, '', '#edit');
   if (which === 'long' && !/^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', '#long');
   if (which !== 'long' && /^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : location.pathname + location.search);
-  if (which === 'tpl' && location.hash === '#edit') history.replaceState(null, '', location.pathname + location.search);
+  if ((which === 'tpl' || which === 'seller') && (location.hash === '#edit' || (which === 'seller' && /^#\/edit\//.test(location.hash)))) history.replaceState(null, '', location.pathname + location.search); // F5 thì về đúng tab đã nhớ
   window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab mở
 }
 tabs.forEach((x) => x.addEventListener('click', () => show(x.dataset.tab)));
@@ -59,8 +60,32 @@ async function init() {
   S.style = ls.get('lumreels.cr.style') || o.styles[0]?.id || null;
   if (!styleById(S.style)) S.style = o.styles[0]?.id || null;
   renderStyles(); renderMusic(); renderNames(); renderLen(); renderRatio(); renderClip(); setStep(1); loadList();
-  renderBroll(); loadBroll();
+  renderBroll(); loadBroll(); renderLang(); renderMotion();
 }
+
+// ---- ngôn ngữ lời nói (vi/en: whisper chép đúng tiếng) + motion graphics (tự chèn / tắt); nhớ lựa chọn lần trước ----
+const LANGS = [['vi', 'cr.lang.vi'], ['en', 'cr.lang.en']];
+const MOTIONS = [['auto', 'cr.mo.auto'], ['on', 'cr.mo.on'], ['off', 'cr.mo.off']];
+S.lang = ['vi', 'en'].includes(ls.get('lumreels.cr.lang')) ? ls.get('lumreels.cr.lang') : (window.I18N?.lang === 'en' ? 'en' : 'vi');
+S.motion = ['on', 'off'].includes(ls.get('lumreels.cr.motion')) ? ls.get('lumreels.cr.motion') : 'auto';
+const chips = (list, cur) => list.map(([v, key]) => el('button', 'chip' + (cur === v ? ' on' : ''), t(key), { type: 'button', role: 'radio', 'aria-checked': String(cur === v), 'data-v': v, tabindex: cur === v ? '0' : '-1' }));
+function renderLang() { const box = $('#crLang'); if (box) box.replaceChildren(...chips(LANGS, S.lang)); }
+function renderMotion() {
+  const box = $('#crMotion'); if (!box) return;
+  box.replaceChildren(...chips(MOTIONS, S.motion));
+  $('#crMotionHint').textContent = t('cr.moHint.' + S.motion);
+}
+/** Nhóm chip kiểu radio: bấm hoặc ←/→ đổi lựa chọn. */
+function wireRadio(sel, list, get, set) {
+  const box = $(sel); if (!box) return;
+  box.addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) set(b.dataset.v); });
+  box.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); const ids = list.map((x) => x[0]); set(ids[(ids.indexOf(get()) + d + ids.length) % ids.length]); box.querySelector('.chip.on')?.focus();
+  });
+}
+wireRadio('#crLang', LANGS, () => S.lang, (v) => { S.lang = v; ls.set('lumreels.cr.lang', v); renderLang(); });
+wireRadio('#crMotion', MOTIONS, () => S.motion, (v) => { S.motion = v; ls.set('lumreels.cr.motion', v); renderMotion(); });
 
 // ---- b-roll: Tắt · Chỉ cảnh của tôi · Của tôi + cảnh miễn phí (mặc định: có cảnh trong kho → Chỉ cảnh của tôi) ----
 const BR_MODES = [['off', 'cr.brOff'], ['mine', 'cr.brMine'], ['free', 'cr.brFree']];
@@ -327,6 +352,8 @@ $('#edGo').addEventListener('click', () => {
   fd.append('draft', $('#edDraft').checked ? '1' : '0');
   if (S.target != null) fd.append('target', String(S.target));
   fd.append('broll', S.broll || 'off');
+  fd.append('lang', S.lang || 'vi');
+  fd.append('motion', S.motion || 'auto');
   if (S.musicSel === 'none') fd.append('musicStyle', 'none');
   else if (S.musicSel !== 'style' && S.musicSel !== 'file') fd.append('musicStyle', S.musicSel);
   if (S.musicSel === 'file' && S.music) fd.append('music', S.music, S.music.name);
@@ -477,7 +504,7 @@ window.addEventListener('lumreels:lang', () => {
   if (S.noServer) $('#edSetupText').textContent = t('ed.noServer');
   else if (S.opts && !S.opts.ready) $('#edSetupText').textContent = t('ed.setupText');
   if (lastInstall) paintInstall(lastInstall);
-  if (S.opts) { const had = document.activeElement?.closest?.('#edStyles'); renderStyles(); renderMusic(); renderNames(); renderLen(); renderRatio(); renderBroll(); if (had) $('#edStyles .sty[aria-checked="true"]')?.focus(); }
+  if (S.opts) { const had = document.activeElement?.closest?.('#edStyles'); renderStyles(); renderMusic(); renderNames(); renderLen(); renderRatio(); renderBroll(); renderLang(); renderMotion(); if (had) $('#edStyles .sty[aria-checked="true"]')?.focus(); }
   renderClip(); refreshFoot();
   if (S.list) renderList();
   if (S.job && S.step === 3) paintBuild(S.job);
@@ -490,4 +517,5 @@ try { saved = localStorage.getItem('lumreels.tab') || 'tpl'; } catch { /* bỏ q
 if (location.hash === '#edit' || /^#\/edit\//.test(location.hash)) saved = 'edit';
 else if (/^#long(\/|$)/.test(location.hash)) saved = 'long';
 if (saved === 'long' && !$('#longTab')) saved = 'edit';
+if (saved === 'seller' && !$('#sellerTab')) saved = 'tpl';
 show(saved);

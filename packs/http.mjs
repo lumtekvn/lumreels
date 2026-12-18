@@ -10,7 +10,7 @@
 //   POST   /api/packs/export                       → {id, version, name, author, license, items:[ref]} → file .lumpack
 //   GET    /pack-thumbs/<packId>/<kind>-<slug>.webp   ảnh đại diện mục đã cài
 //   GET    /pack-preview/<fileSha256>/<kind>-<slug>.webp  ảnh của gói đang xem trước (chưa cài)
-// Không có đường nào tải gói từ mạng (thư viện là P5) và MCP không có tool cài: cài phải do người bấm.
+// Tải gói từ mạng chỉ có ở Style Hub (packs/viral-http.mjs, nguồn cố định, qua stageInspect); MCP không có tool cài: cài phải do người bấm.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,6 +31,16 @@ function prune() {
   const now = Date.now();
   for (const [k, v] of staged) if (now - v.at > STAGE_MS) staged.delete(k);
   while (staged.size > STAGE_MAX) staged.delete(staged.keys().next().value);
+}
+
+/**
+ * Đưa 1 gói đã đọc (readPack) vào hàng chờ cài, trả đúng dạng /api/packs/inspect. Dùng cho Style Hub (packs/viral-http.mjs):
+ * extraErrors (luật Hub) được gộp vào lỗi → không cài được. Cài vẫn phải qua POST /api/packs/install do người bấm.
+ */
+export function stageInspect(pack, { source = 'file', extraErrors = [], extraWarnings = [], hub = null } = {}) {
+  if (extraErrors.length || extraWarnings.length) pack = { ...pack, report: { errors: [...pack.report.errors, ...extraErrors], warnings: [...pack.report.warnings, ...extraWarnings] } };
+  if (pack.fileSha256) { staged.set(pack.fileSha256, { pack, at: Date.now(), source }); prune(); }
+  return { ...inspectView(pack), ...(hub ? { hub } : {}) };
 }
 
 /** Lỗi đọc gói → mã cho UI tự chọn chữ VI/EN: not-pack | engine | rejected. */
@@ -172,7 +182,7 @@ export async function handlePackRoute(req, res, p, { send, readBody, serveFile, 
       if (view.install.state === 'older') throw httpErr(409, `đã cài ${view.pack.id} ${view.install.installedVersion}, mới hơn bản này`, { errCode: 'older' });
       if (view.install.state === 'upgrade' && body.replace !== true) throw httpErr(409, `đã cài ${view.pack.id} ${view.install.installedVersion}; cài ${view.pack.version} cần xác nhận thay`, { errCode: 'upgrade' });
       let man;
-      try { man = installPack(st.pack, { source: 'file', replace: body.replace === true }); } catch (e) { throw httpErr(/đang cài/.test(e.message) ? 429 : 409, e.message); }
+      try { man = installPack(st.pack, { source: st.source || 'file', replace: body.replace === true }); } catch (e) { throw httpErr(/đang cài/.test(e.message) ? 429 : 409, e.message); }
       staged.delete(sha);
       console.log(`[packs] cài ${man.id} ${man.version} (${man.items.length} mục)`);
       send(res, 201, packSummary(man));

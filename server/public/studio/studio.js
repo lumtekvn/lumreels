@@ -281,7 +281,7 @@ class Studio {
     const v = this.store.view; const id = this.id;
     if (!v || v.readOnly) { this.player.setGfxScene(null); return; }
     const rows = (d) => Object.fromEntries(Object.entries(d || {}).map(([k, x]) => [k, Array.isArray(x) ? x.map((r, i) => ({ k: i, ...r })) : x]));
-    const list = this.store.doc.gfx.map((g) => ({ id: g.id, at: r2(g.at), until: r2(g.until), data: rows(g.data) }));
+    const list = this.store.doc.gfx.filter((g) => !g.off).map((g) => ({ id: g.id, at: r2(g.at), until: r2(g.until), data: rows(g.data) }));
     const key = JSON.stringify(list);
     if (key === this.gfxKey) return;
     this.gfxKey = key;
