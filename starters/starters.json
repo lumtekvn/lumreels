@@ -9,8 +9,8 @@
       "en": { "title": "Contact name", "lines": "Messages (one per line, alternating sides)", "cta": "Closing line" }
     },
     "defaults": {
-      "vi": { "title": "Mẹ", "lines": ["Con ơi lương về chưa?", "Về rồi mẹ ạ, 15 triệu", "Thế để dành được bao nhiêu?", "Dạ... còn 200 nghìn"], "cta": "Lương về 3 ngày là hết?" },
-      "en": { "title": "Mom", "lines": ["Did you get paid yet?", "Yes mom, $1,500", "So how much did you save?", "Uh... $20 left"], "cta": "Payday gone in 3 days?" }
+      "vi": { "title": "Minh", "lines": ["Tối nay quay video không?", "Quay chứ, mà chưa có ý tưởng", "Thử LumReels, gõ chữ là ra video", "Thật á? Để mình thử luôn!"], "cta": "Gõ chữ là có video, 0 đồng" },
+      "en": { "title": "Sam", "lines": ["Filming a video tonight?", "Sure, but I have zero ideas", "Try LumReels: type text, get a video", "Wait, really? Trying it now!"], "cta": "Type it, get a video. $0." }
     },
     "durationS": 10,
     "music": "playful",

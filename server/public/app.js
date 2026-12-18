@@ -300,6 +300,7 @@
     paintGlang();
     window.dispatchEvent(new Event('lumreels:picked'));
     updateWhen();
+    estStaleCount();
     updateGo();
   }
 
@@ -371,6 +372,17 @@
   function estBody() {
     const common = { content: $('#content').value, durationS: durS(), aspect: ratio, mode: $('#mode').value, model: $('#model').value, guidanceLang: glang };
     return picks.length > 1 ? { templateIds: picks.map((x) => x.id), ...common } : { templateId: picks[0]?.id, ...common };
+  }
+  /** Số video đổi (tắt Chọn nhiều mẫu, bỏ/thêm mẫu): thẻ ước cũ sai ngay ("2 video chạy lần lượt") → bỏ số cũ, hiện "đang ước", ước lại liền. */
+  function estStaleCount() {
+    if (!estLast) return;
+    const n = estLast.total ? estLast.count : 1;
+    if (n === picks.length) return;
+    estLast = null; estKey = '';
+    paintGoEst();
+    const box = $('#estBox');
+    if (picks.length && !box.hidden) box.innerHTML = `<p class="est-load">${esc(t('est.loading'))}</p>`;
+    // updateGo() ngay sau đó gọi scheduleEstimate()
   }
   function scheduleEstimate(delay = 500) {
     clearTimeout(estTimer);
@@ -596,7 +608,9 @@
       else {
         const d = document.createElement('div'); d.innerHTML = h.html.trim(); const el = d.firstChild; el.dataset.sig = h.sig;
         // tên mẫu có thể là chữ của gói (L9): chỉ textContent
-        const tt = el.querySelector('.tt'); if (tt) tt.textContent = t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
+        const tt = el.querySelector('.tt');
+        if (tt) tt.textContent = j.starter ? t('job.starterTpl', { name: (j.starterName && (j.starterName[I.lang] || j.starterName.vi)) || j.templateTitle || '' })
+          : t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
         frag.push(el);
       }
     });

@@ -23,7 +23,7 @@
 
 **Vì sao chọn LumReels**
 
-- **Nhạc không dính bản quyền.** 6 kiểu nhạc nền và ~30 tiếng động được tổng hợp ngay trên máy cho từng video: không mua bản quyền, không tải gì về.
+- **Nhạc không dính bản quyền.** 8 kiểu nhạc nền và ~30 tiếng động được tổng hợp ngay trên máy cho từng video: không mua bản quyền, không tải gì về.
 - **Giọng đọc chạy trên máy.** Giọng tiếng Việt (VieNeu) và tiếng Anh (Kokoro) được đọc ngay trên máy, không qua dịch vụ đám mây; edge-tts (cần mạng) chỉ là dự phòng.
 - **Cài một lệnh.** macOS / Linux một dòng lệnh, Windows bấm đúp một file.
 - **Dùng được model chạy trên máy.** Ollama hoặc LM Studio viết cảnh thay cho API trả phí, bên cạnh Claude, OpenRouter, DeepSeek, Gemini.
@@ -47,7 +47,7 @@ Không cắt ghép footage, không kho template kéo thả: AI đọc bản mô 
 |---|---|
 | 🎬 **Hơn 160 mẫu phong cách** | Faceless, quảng cáo, đa phong cách, văn hoá Việt: shader vũ trụ, 3D low-poly, giấy cắt, pixel 8-bit, risograph, terminal… Mỗi mẫu là một file mô tả bằng chữ (màu, font, bố cục, nhịp theo giây), không kèm video gốc. |
 | ✍️ **AI viết cảnh, không ghép template** | Claude viết cảnh mới cho từng nội dung, tự xem ảnh xem thử và sửa. Nút **Viết lại kịch bản** xếp chữ của bạn vào đúng ô của mẫu. |
-| 🔊 **Âm thanh trọn gói** | 6 kiểu nhạc nền, ~30 tiếng động gắn theo chuyển động, giọng đọc tiếng Việt (VieNeu) và tiếng Anh (Kokoro), đều chạy trên máy, dự phòng edge-tts; chuẩn −14 LUFS. Đổi nhạc/giọng không phải dựng lại hình. |
+| 🔊 **Âm thanh trọn gói** | 8 kiểu nhạc nền, ~30 tiếng động gắn theo chuyển động, giọng đọc tiếng Việt (VieNeu) và tiếng Anh (Kokoro), đều chạy trên máy, dự phòng edge-tts; chuẩn −14 LUFS. Đổi nhạc/giọng không phải dựng lại hình. |
 | 🧩 **Nhiều mẫu một lần** | Bật **Chọn nhiều mẫu**, chọn tối đa 12 mẫu, gõ nội dung một lần: mỗi mẫu ra 1 video (cả `POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
 | 🤖 **Cho AI agent gọi thẳng** | MCP server, CLI và REST. Claude, Codex hay agent bất kỳ: tạo video, gửi cảnh, xem thử, render, hẹn giờ, chép MP4 ra Google Drive. |
 | ⏱️ **3 giây tới 10 phút** | Gõ `90` hoặc `1:30`. Video dài tự chia cảnh, mỗi khung là hàm thuần theo thời gian nên render ổn định. |
@@ -165,7 +165,7 @@ Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu 
 
 **Kiểm tra máy** (`GET /api/doctor`) liệt kê Node, ffmpeg, Chrome, ổ đĩa trống, AI dựng cảnh (bắt buộc) và khoá API, Claude Code, giọng đọc, Git, Ollama (tuỳ chọn), mỗi mục có cách sửa. Màn này tự hiện khi máy còn thiếu cả công cụ dựng (Node, ffmpeg, Chrome, ổ đĩa).
 
-**Video đầu tiên 0 đồng.** Chỉ cần đủ công cụ dựng, không cần AI hay khoá, app hiện thẻ **Làm video đầu tiên** (và nút **Video 0 đồng** trên thanh trên) với các cảnh dựng sẵn: truyện tin nhắn, màn hình terminal, áp phích Bauhaus. Chọn cảnh, sửa tiêu đề, tối đa 4 dòng và câu chốt, khoảng 1 phút là có video dọc 9:16 dài 10 giây, có nhạc và tiếng động. Từ dòng lệnh: `node cli.mjs starters`, rồi `node cli.mjs make --starter chat --title "Mẹ" --lines "Lương về chưa con?|Về rồi mẹ" --cta "Lương về 3 ngày là hết?"`; từ agent: tool MCP `make_video_free`.
+**Video đầu tiên 0 đồng.** Chỉ cần đủ công cụ dựng, không cần AI hay khoá, app hiện thẻ **Làm video đầu tiên** (và nút **Video 0 đồng** trên thanh trên) với các cảnh dựng sẵn: truyện tin nhắn, màn hình terminal, áp phích Bauhaus. Chọn cảnh, sửa tiêu đề, tối đa 4 dòng và câu chốt, khoảng 1 phút là có video dọc 9:16 dài 10 giây, có nhạc và tiếng động. Từ dòng lệnh: `node cli.mjs starters`, rồi `node cli.mjs make --starter chat --title "Minh" --lines "Tối nay quay video không?|Quay chứ, mà chưa có ý tưởng" --cta "Gõ chữ là có video, 0 đồng"`; từ agent: tool MCP `make_video_free`.
 
 **AI miễn phí.** Muốn AI viết cảnh mới mà không trả tiền, Kiểm tra máy bày 3 đường cạnh nhau: Claude Code (gói Claude Pro/Max), khoá Anthropic (trả theo lượt), hoặc miễn phí: **Ollama** trên máy (tự dò `localhost:11434`, chọn model đã cài) hay model `:free` của **OpenRouter** (khoá miễn phí, khoảng 50 lượt/ngày). Model miễn phí viết cảnh yếu hơn Claude; cảnh lỗi thì bấm dựng lại hoặc dùng cảnh dựng sẵn.
 

@@ -32,7 +32,7 @@ import { handleDraftRoute, initDrafts } from '../packs/drafts-http.mjs';
 import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
-import { publicStarters, STARTERS_DIR } from '../generator/starters.mjs';
+import { publicStarters, getStarter, STARTERS_DIR } from '../generator/starters.mjs';
 import { handleAiShotsRoute } from './ai-shots-http.mjs';
 import { handleWrappedRoute, initWrapped } from '../wrapped/http.mjs';
 import { handleSellerRoute } from './seller-http.mjs';
@@ -223,6 +223,8 @@ function jobView(job, withLog = false, shareCfg = null) {
   const v = {
     ...job,
     templateTitle: templateName(job.templateId) || job.templateTitle,
+    // video dựng sẵn: thẻ ghi tên cảnh (vi + en), không ghi "Mẫu 007" vì không dựng từ mẫu AI
+    ...(job.starter?.id ? { starterName: getStarter(job.starter.id)?.name || null } : {}),
     queued: queue.length,
     versions: listVersions(job.id).map((v) => ({ ...v, url: `/jobs/${job.id}/${v.file}` })),
     audioBusy: audioBusy(job.id),

@@ -66,7 +66,10 @@ async function init() {
 // ---- ngôn ngữ lời nói (vi/en: whisper chép đúng tiếng) + motion graphics (tự chèn / tắt); nhớ lựa chọn lần trước ----
 const LANGS = [['vi', 'cr.lang.vi'], ['en', 'cr.lang.en']];
 const MOTIONS = [['auto', 'cr.mo.auto'], ['on', 'cr.mo.on'], ['off', 'cr.mo.off']];
-S.lang = ['vi', 'en'].includes(ls.get('lumreels.cr.lang')) ? ls.get('lumreels.cr.lang') : (window.I18N?.lang === 'en' ? 'en' : 'vi');
+// ngôn ngữ lời nói: người dùng đã chọn thì nhớ; chưa chọn lần nào thì theo ngôn ngữ giao diện (đổi VI/EN là đổi theo)
+const uiLang = () => (window.I18N?.lang === 'en' ? 'en' : 'vi');
+let langPicked = ['vi', 'en'].includes(ls.get('lumreels.cr.lang'));
+S.lang = langPicked ? ls.get('lumreels.cr.lang') : uiLang();
 S.motion = ['on', 'off'].includes(ls.get('lumreels.cr.motion')) ? ls.get('lumreels.cr.motion') : 'auto';
 const chips = (list, cur) => list.map(([v, key]) => el('button', 'chip' + (cur === v ? ' on' : ''), t(key), { type: 'button', role: 'radio', 'aria-checked': String(cur === v), 'data-v': v, tabindex: cur === v ? '0' : '-1' }));
 function renderLang() { const box = $('#crLang'); if (box) box.replaceChildren(...chips(LANGS, S.lang)); }
@@ -84,7 +87,7 @@ function wireRadio(sel, list, get, set) {
     e.preventDefault(); const ids = list.map((x) => x[0]); set(ids[(ids.indexOf(get()) + d + ids.length) % ids.length]); box.querySelector('.chip.on')?.focus();
   });
 }
-wireRadio('#crLang', LANGS, () => S.lang, (v) => { S.lang = v; ls.set('lumreels.cr.lang', v); renderLang(); });
+wireRadio('#crLang', LANGS, () => S.lang, (v) => { S.lang = v; langPicked = true; ls.set('lumreels.cr.lang', v); renderLang(); });
 wireRadio('#crMotion', MOTIONS, () => S.motion, (v) => { S.motion = v; ls.set('lumreels.cr.motion', v); renderMotion(); });
 
 // ---- b-roll: Tắt · Chỉ cảnh của tôi · Của tôi + cảnh miễn phí (mặc định: có cảnh trong kho → Chỉ cảnh của tôi) ----
@@ -501,6 +504,7 @@ $('#edInstall').addEventListener('click', async () => {
 
 // ---- đổi VI/EN: vẽ lại phần JS sinh ----
 window.addEventListener('lumreels:lang', () => {
+  if (!langPicked) S.lang = uiLang();
   if (S.noServer) $('#edSetupText').textContent = t('ed.noServer');
   else if (S.opts && !S.opts.ready) $('#edSetupText').textContent = t('ed.setupText');
   if (lastInstall) paintInstall(lastInstall);

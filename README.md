@@ -23,7 +23,7 @@
 
 **Why LumReels**
 
-- **Music with no copyright claims.** 6 music styles and ~30 sound effects are synthesized on your computer for each video: nothing licensed, nothing to download.
+- **Music with no copyright claims.** 8 music styles and ~30 sound effects are synthesized on your computer for each video: nothing licensed, nothing to download.
 - **Voices that run on your computer.** English (Kokoro) and Vietnamese (VieNeu) voice-overs are generated on your computer, not by a cloud service; edge-tts (online) is only a fallback.
 - **One-command install.** One line on macOS / Linux, one double-click on Windows.
 - **Local AI models if you want them.** Ollama or LM Studio can write the scenes instead of a paid API, alongside Claude, OpenRouter, DeepSeek and Gemini.
@@ -47,7 +47,7 @@ No stock footage and no drag-and-drop templates. The AI reads a written descript
 |---|---|
 | 🎬 **160+ styles** | Faceless explainers, ads, mixed-media and Vietnamese culture: cosmic shaders, low-poly 3D, paper cut-outs, 8-bit pixel art, risograph, terminal UIs… Each style is a text file (palette, fonts, layout, beat-by-beat timing), not a video. |
 | ✍️ **AI writes the scene** | Claude writes a fresh scene for every piece of content, then checks its own preview frames and fixes what it sees. A **Rewrite script** button fits your text into the style's slots. |
-| 🔊 **Sound included** | 6 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Vietnamese voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
+| 🔊 **Sound included** | 8 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Vietnamese voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
 | 🧩 **Many styles at once** | Turn on **Pick multiple**, choose up to 12 styles, type your content once: one video per style (also `POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
 | 🤖 **Built for AI agents** | MCP server, CLI and REST. Claude, Codex or any agent can create a video, submit a scene, preview, render, schedule, and drop the MP4 into a Google Drive folder. |
 | ⏱️ **3 seconds to 10 minutes** | Type `90` or `1:30`. Long videos are split into scenes, and every frame is a pure function of time, so renders are deterministic. |
@@ -165,7 +165,7 @@ If the Anthropic key is wrong or revoked (401/403) and Claude Code is available,
 
 **System check** (`GET /api/doctor`) lists Node, ffmpeg, Chrome, free disk space, an AI scene writer (required) and the API key, Claude Code, voices, Git, Ollama (optional), each with a fix. It opens by itself when even the render tools (Node, ffmpeg, Chrome, disk) are missing.
 
-**Your first video costs $0.** As soon as the render tools are there, with no AI and no key, a **Make your first video** card (also the **$0 video** button in the top bar) offers ready-made scenes: a text-message story, a terminal screen and a Bauhaus poster. Pick one, edit the title, up to 4 lines and the closing line, and in about a minute you get a 10-second vertical 9:16 video with music and sound effects. Same from the terminal: `node cli.mjs starters`, then `node cli.mjs make --starter chat --title "Mom" --lines 'Did you get paid?|Yes, $1,500' --cta "Payday gone in 3 days?"`; from an agent: the MCP tool `make_video_free`.
+**Your first video costs $0.** As soon as the render tools are there, with no AI and no key, a **Make your first video** card (also the **$0 video** button in the top bar) offers ready-made scenes: a text-message story, a terminal screen and a Bauhaus poster. Pick one, edit the title, up to 4 lines and the closing line, and in about a minute you get a 10-second vertical 9:16 video with music and sound effects. Same from the terminal: `node cli.mjs starters`, then `node cli.mjs make --starter chat --title "Sam" --lines 'Filming a video tonight?|Sure, but I have zero ideas' --cta "Type it, get a video. $0."`; from an agent: the MCP tool `make_video_free`.
 
 **Free AI.** To let AI write new scenes without paying, System check lists three paths side by side: Claude Code (your Claude Pro/Max plan), an Anthropic key (pay per use), or free: **Ollama** on your machine (detected at `localhost:11434`, pick an installed model) or **OpenRouter** `:free` models (free key, about 50 requests a day). Free models write weaker scenes than Claude; if a scene fails, rebuild it or use a ready-made scene.
 

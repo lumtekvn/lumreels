@@ -16,6 +16,8 @@
     for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
     return el;
   }
+  // mã style và dấu ~ hiện bằng font mono: font giao diện (Be Vietnam Pro) vẽ ~ gần như gạch ngang, dễ đọc nhầm LR1-045-30
+  const withMono = (text) => String(text).split(/(LR1~[A-Za-z0-9.:/_~-]+|~)/).map((p, i) => (i % 2 ? h('code', { class: 'vr-mono', text: p }) : p)).filter((p) => p !== '');
   const btn = (cls, text, on, attrs = {}) => h('button', { class: cls, text, on: { click: on }, attrs: { type: 'button', ...attrs } });
   async function api(url, opts = {}) {
     const r = await fetch(url, opts);
@@ -66,7 +68,8 @@
       kids.push(h('label', { class: 'vr-l', text: t('vr.codeL'), attrs: { for: 'vrCodeOut' } }), h('div', { class: 'vr-row' }, out, cb),
         h('p', { class: 'pk-note', text: t('vr.codeWhy'), attrs: { id: 'vrCodeWhy' } }));
     } else {
-      kids.push(h('div', { class: 'pk-warn', text: t('vr.codeLocal'), attrs: { role: 'status' } }));
+      const why = sh.codeReason === 'starter' || shareJob.starter ? 'vr.codeStarter' : sh.codeReason === 'template' ? 'vr.codeNone' : 'vr.codeLocal';
+      kids.push(h('div', { class: 'pk-warn', text: t(why), attrs: { role: 'status' } }));
     }
     // cài đặt: dòng "Made with LumReels" (mặc định tắt)
     const sw = h('input', { attrs: { type: 'checkbox', role: 'switch', id: 'vrMadeWith', 'aria-describedby': 'vrMadeWithHint' } });
@@ -130,7 +133,7 @@
     bodyOf(d).replaceChildren(
       h('label', { class: 'vr-l', text: t('vr.pasteL'), attrs: { for: 'vrCodeIn' } }),
       h('div', { class: 'vr-row' }, input, go),
-      h('p', { class: 'pk-note', text: t('vr.pasteHint'), attrs: { id: 'vrCodeHint' } }), res);
+      h('p', { class: 'pk-note', attrs: { id: 'vrCodeHint' } }, withMono(t('vr.pasteHint'))), res);
     if (!d.open) d.showModal();
     input.focus();
     if (prefill) go.click();
@@ -143,10 +146,10 @@
       const r = await api('/api/viral/decode?code=' + encodeURIComponent(code.trim()));
       res.replaceChildren(decodedView(r, code));
     } catch (e) {
-      res.replaceChildren(h('div', { class: 'pk-err', text: t('vr.badCode', { e: e.message }), attrs: { role: 'alert' } }));
+      res.replaceChildren(h('div', { class: 'pk-err', attrs: { role: 'alert' } }, withMono(t('vr.badCode', { e: e.message }))));
     } finally { go.disabled = false; }
   }
-  function input0(res) { res.replaceChildren(h('div', { class: 'pk-err', text: t('vr.badCode', { e: 'LR1~045~30' }), attrs: { role: 'alert' } })); }
+  function input0(res) { res.replaceChildren(h('div', { class: 'pk-err', attrs: { role: 'alert' } }, withMono(t('vr.badCode', { e: 'LR1~045~30' })))); }
   function decodedView(r, code) {
     const c = r.config;
     const dflt = t('vr.default');

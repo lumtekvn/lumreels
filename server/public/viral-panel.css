@@ -4,6 +4,7 @@
 .vr-row { display: flex; gap: 8px; align-items: stretch; }
 .vr-row .pk-go { flex: none; }
 .vr-code { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 16px/1.4 var(--mono); }
+.vr-mono { font: 600 0.95em/1 var(--mono); letter-spacing: 0; }
 .vr-code:focus-visible, .vr-cap:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .vr-cap { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 400 14px/1.5 var(--mono); resize: vertical; overflow-wrap: anywhere; }
 .vr-set { margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
