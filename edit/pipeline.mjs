@@ -20,8 +20,9 @@ import {
   loadStyle, wordList, propose, compileEdl, parseNames, proposeRevision, applyOverrides, applyExtraCuts, outputCutToSource,
   callClaude, parseProposal, repairCuts, maxSecRequest,
 } from './planner.mjs';
-import { selectSegments, planGraphics, layoutGraphics, fillUnits, figureList, checkFigures, dropLowFigures } from './graphics.mjs';
+import { selectSegments, planGraphics, layoutGraphics, fillUnits, figureList, checkFigures, dropLowFigures, SOLID, allowedTypes } from './graphics.mjs';
 import { fmtVi } from './numbers.mjs';
+import { pickMotion } from './motion.mjs';
 import { validateEdl, toOutputNearest, outputDuration, timelineOf, inKeep, OUT, SAFE, captionFloor, withFrame, frameOf } from './edl.mjs';
 import { writeCaptionScene, writeGraphicScene, renderCaptionLayer, captionTop, LAYER, LAYERS, layerInput } from './captions-hf.mjs';
 import { buildEditMix } from './audio.mjs';
@@ -78,7 +79,7 @@ async function editVideoIn(video, opts) {
   try {
     if (!fs.existsSync(video)) throw new Error(`không thấy video ${video}`);
     if (opts.music && !fs.existsSync(opts.music)) throw new Error(`không thấy file nhạc ${opts.music}`);
-    const style = { ...loadStyle(opts.style || 'sach-gon'), sfxNames: SFX_NAMES };
+    const style = { ...loadStyle(opts.style || 'sach-gon'), sfxNames: SFX_NAMES, lang: opts.lang === 'en' ? 'en' : 'vi' };
     const names = parseNames(opts.names);
     log(`edit ${id}: ${path.basename(video)} · khung ${OUT.ratio} (${OUT.width}×${OUT.height}) · kiểu ${style.id}${opts.draft ? ' · bản nháp (phụ đề PIL)' : ''}${opts.music ? ' · nhạc ' + path.basename(opts.music) : ''}${names.length ? ' · tên riêng: ' + names.join(', ') : ''}`);
 
@@ -112,6 +113,9 @@ async function editVideoIn(video, opts) {
     const target = keepRange ? null : Number(opts.target) > 0 ? Math.round(Number(opts.target)) : Number(style.target) > 0 ? Math.round(style.target) : null;
     if (!(Number(opts.target) > 0) && target) log(`  độ dài theo kiểu: ${target} s${style.maxSec ? ` (trần ${style.maxSec} s)` : ''}`);
     const llmOn = (opts.llm || 'on') !== 'off' && !opts.keepAll;
+    // motion: auto (mặc định) = chỉ bật khi kiểu edit có đồ hoạ (style.graphics); on = bật cả kiểu không có đồ hoạ; off = tắt
+    const motionMode = ['on', 'off'].includes(opts.motion) ? opts.motion : 'auto';
+    const motionOn = motionMode !== 'off' && (motionMode === 'on' || !!style.graphics) && !opts.keepAll && treat?.graphics !== 'off';
     // reel từ clip dài: tìm chữ đầu/cuối của đoạn trong lời chép lại theo NỘI DUNG (alignRange, mốc 2 lần chép lệch nhau);
     // chữ ngoài [đầu, cuối] → bỏ sẵn (propose/compileEdl hiểu "exclude" như đoạn không dùng của --target)
     let selection = null;
@@ -146,6 +150,18 @@ async function editVideoIn(video, opts) {
         const fc = await checkGraphicNumbers({ graphics: gp.graphics, words, proxy: ing.proxy.file, dir, log, warnings: p.warnings, env: pyLang });
         p.graphics = fc.graphics; p.figures = fc.figures; p.units = fc.units;
       }
+      // motion graphics tự chọn từ lời (không cần LLM): số có đơn vị, danh sách đếm, tên riêng, từ khoá → 3–6 đồ hoạ,
+      // không chồng lên đồ hoạ LLM vừa lập. Tắt: --motion off / treat.graphics off.
+      if (motionOn) {
+        pg(90, 'motion graphics');
+        const dropped = new Set(selection?.exclude || []);
+        for (const d of p.proposal.drop) for (let i = d.from; i <= d.to; i++) dropped.add(i);
+        if (style.cutFillers) for (const w of words) if (style.hesitations.has(wordKey(w.w))) dropped.add(w.i);
+        const mo = pickMotion({ words, dropped, lang: opts.lang === 'en' ? 'en' : 'vi', names, taken: p.graphics || [], types: allowedTypes(style) });
+        p.graphics = [...(p.graphics || []), ...mo.items].sort((a, b) => a.at - b.at);
+        p.motion = mo.picked;
+        log(`  motion graphics (${mo.candidates} ứng viên): ${mo.picked.map((m) => `${m.type}@${m.at}s "${m.why}"`).join(', ') || 'không có chỗ hợp'}`);
+      }
       return p;
     });
     fs.writeFileSync(path.join(dir, 'proposal.json'), JSON.stringify({ ...plan, words: words.map((w) => `${w.i}:${w.w}${w.unsure ? '?' : ''}`) }, null, 1));
@@ -162,7 +178,7 @@ async function editVideoIn(video, opts) {
       version: 1, style: style.id, ratio: OUT.ratio, music, content: opts.content || '', names,
       draft: !!opts.draft, llm: opts.llm || 'on', proposal: plan.proposal, overrides: {}, extraCuts: [], revisions: [],
       target, segments: selection?.segments || null, exclude: selection ? [...selection.exclude] : [], graphics: plan.graphics || [],
-      figures: plan.figures || [], units: plan.units || [], cutRepairs: [],
+      figures: plan.figures || [], units: plan.units || [], cutRepairs: [], motion: plan.motion || [],
       ...(opts.keepAll ? { keepAll: true, reel: opts.reel || null, musicGainDb: Number.isFinite(opts.musicGainDb) ? opts.musicGainDb : null } : {}),
       // lưu để mọi lần dựng lại EDL (sửa bằng lời, chỉnh tay) giữ đúng cách xử lý của reel từ clip dài
       ...(keepRange ? { keepRange } : {}), ...(treat ? { treat } : {}), ...(pyLang.FX_LANG ? { lang: pyLang.FX_LANG } : {}),
@@ -305,7 +321,7 @@ async function buildEdl({ id, dir, ing, analysis, words, style, state, checks, w
   checks.units = state.units || [];
   if (state.cutRepairs?.length) checks.cutRepairs = state.cutRepairs;
   let edl = compileEdl({ id, ingestRes: ing, analysis, words, proposal: state.proposal, style: st, music: state.music, draft: state.draft,
-    exclude: state.exclude || [], graphics: state.graphics || [], restore: state.cutRepairs || [] });
+    exclude: state.exclude || [], graphics: state.graphics || [], restore: state.cutRepairs || [], lang: state.lang || null });
   const gw = edl._warnings || []; delete edl._warnings;
   if (state.keepAll) edl = keepWhole(edl, ing, state);
   if (state.treat) edl = applyTreat(edl, state.treat, ing, state.keepRange);
@@ -435,7 +451,7 @@ export function glassItems(edl) {
   const tl = timelineOf(edl); const out = [];
   for (const g of edl.graphics || []) {
     const b = g.box;
-    if (!b || ['price_tag', 'sticker'].includes(g.type) || g.data?.pin) continue;
+    if (!b || SOLID.has(g.type) || g.data?.pin) continue;
     const x0 = Math.max(0, Math.round(b.x)); const y0 = Math.max(0, Math.round(b.y));
     const x1 = Math.min(OUT.width, Math.round(b.x + b.w)); const y1 = Math.min(OUT.height, Math.round(b.y + b.h));
     if (x1 - x0 < 8 || y1 - y0 < 8) continue;
@@ -705,7 +721,7 @@ async function reviseEditIn(id, instruction, opts) {
     const analysis = readJson(path.join(dir, 'analysis.json'));
     const curEdl = readJson(path.join(dir, 'edl.json'));
     if (!state || !ing || !analysis || !curEdl) throw new Error('bản dựng này chưa xong lần đầu (thiếu state/ingest/analysis/edl)');
-    const style = { ...loadStyle(state.style), sfxNames: SFX_NAMES, hesitations: new Set(analysis.hesitations || []) };
+    const style = { ...loadStyle(state.style), sfxNames: SFX_NAMES, hesitations: new Set(analysis.hesitations || []), lang: state.lang === 'en' ? 'en' : 'vi' };
     const words = wordList(analysis);
     const n = (state.revisions?.length || 0) + 1;
     log(`sửa lần ${n}: "${instruction}"`);

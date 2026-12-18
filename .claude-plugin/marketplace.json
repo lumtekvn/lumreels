@@ -1,0 +1,20 @@
+{
+  "name": "lumreels",
+  "description": "LumReels: turn text into a finished video with your coding agent.",
+  "owner": {
+    "name": "Lumtek",
+    "url": "https://reels.lumtek.net"
+  },
+  "plugins": [
+    {
+      "name": "lumreels",
+      "source": "./",
+      "description": "Make a video from one sentence: 160+ styles, royalty-free music, local voice-over, rendered on your own computer. Adds /lumreels:make-video and the LumReels MCP server.",
+      "homepage": "https://reels.lumtek.net",
+      "category": "productivity",
+      "license": "MIT",
+      "keywords": ["video", "reels", "shorts", "mcp"],
+      "skills": ["./skills/make-video"]
+    }
+  ]
+}

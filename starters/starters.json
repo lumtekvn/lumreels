@@ -1,0 +1,56 @@
+[
+  {
+    "id": "chat",
+    "templateId": "007",
+    "name": { "vi": "Truyện tin nhắn", "en": "Text-message story" },
+    "blurb": { "vi": "Khung chat, tin nhắn bật lần lượt, câu chốt hiện to ở cuối.", "en": "A chat thread, messages pop in one by one, a big punchline at the end." },
+    "labels": {
+      "vi": { "title": "Tên người nhắn", "lines": "Tin nhắn (mỗi dòng 1 tin, xen kẽ 2 bên)", "cta": "Câu chốt cuối video" },
+      "en": { "title": "Contact name", "lines": "Messages (one per line, alternating sides)", "cta": "Closing line" }
+    },
+    "defaults": {
+      "vi": { "title": "Minh", "lines": ["Tối nay quay video không?", "Quay chứ, mà chưa có ý tưởng", "Thử LumReels, gõ chữ là ra video", "Thật á? Để mình thử luôn!"], "cta": "Gõ chữ là có video, 0 đồng" },
+      "en": { "title": "Sam", "lines": ["Filming a video tonight?", "Sure, but I have zero ideas", "Try LumReels: type text, get a video", "Wait, really? Trying it now!"], "cta": "Type it, get a video. $0." }
+    },
+    "durationS": 10,
+    "music": "playful",
+    "timing": { "title": 0.3, "first": 1.6, "tail": 1.0, "maxGap": 1.6, "cta": 7.6 },
+    "sfx": { "title": "swoosh", "linePre": "typing", "linePreLead": 0.75, "line": "pop", "ctaRiser": false, "cta": "impact" }
+  },
+  {
+    "id": "terminal",
+    "templateId": "009",
+    "name": { "vi": "Màn hình terminal", "en": "Terminal screen" },
+    "blurb": { "vi": "Chữ xanh gõ từng dòng, tích xong từng việc, kết bằng khung sáng.", "en": "Green text typed line by line, each item ticked, ends on a glowing box." },
+    "labels": {
+      "vi": { "title": "Lệnh / tiêu đề", "lines": "Các dòng (mỗi dòng 1 việc)", "cta": "Kết quả cuối" },
+      "en": { "title": "Command / title", "lines": "Lines (one item per line)", "cta": "Final result" }
+    },
+    "defaults": {
+      "vi": { "title": "lumreels make --free", "lines": ["Chọn một cảnh dựng sẵn", "Sửa tiêu đề và vài dòng chữ", "Render ngay trên máy, không cần AI", "Có video sau khoảng 1 phút"], "cta": "0 đồng. Không cần khoá API." },
+      "en": { "title": "lumreels make --free", "lines": ["Pick a ready-made scene", "Edit the title and a few lines", "Render on your computer, no AI", "Video ready in about a minute"], "cta": "$0. No API key needed." }
+    },
+    "durationS": 10,
+    "music": "upbeat",
+    "timing": { "title": 0.3, "first": 1.9, "tail": 1.0, "maxGap": 1.5, "cta": 7.8 },
+    "sfx": { "title": "typing", "line": "tick", "ctaRiser": true, "cta": "success" }
+  },
+  {
+    "id": "poster",
+    "templateId": "042",
+    "name": { "vi": "Áp phích Bauhaus", "en": "Bauhaus poster" },
+    "blurb": { "vi": "Hình khối đỏ, xanh, vàng; tít đen to; các ý đánh số; băng đỏ chốt cuối.", "en": "Red, blue and yellow shapes, a big black headline, numbered points, a red closing band." },
+    "labels": {
+      "vi": { "title": "Tiêu đề lớn", "lines": "Các ý (mỗi dòng 1 ý)", "cta": "Câu chốt trên băng đỏ" },
+      "en": { "title": "Headline", "lines": "Points (one per line)", "cta": "Closing line on the red band" }
+    },
+    "defaults": {
+      "vi": { "title": "Làm video cần máy xịn?", "lines": ["Sai. Laptop văn phòng vẫn dựng được", "Không cần biết dựng phim", "Video đầu tiên không tốn tiền AI"], "cta": "Thử ngay hôm nay" },
+      "en": { "title": "Need a beast PC for video?", "lines": ["Wrong. An office laptop renders fine", "No editing skills needed", "Your first video costs no AI money"], "cta": "Try it today" }
+    },
+    "durationS": 10,
+    "music": "upbeat",
+    "timing": { "title": 0.4, "first": 2.0, "tail": 1.0, "maxGap": 1.6, "cta": 7.6 },
+    "sfx": { "title": "whoosh", "line": "swipe", "ctaRiser": false, "cta": "stamp" }
+  }
+]

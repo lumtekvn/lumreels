@@ -247,6 +247,7 @@ export function manualView(edl, state, { lookNames = {}, uploads = {} } = {}) {
     graphics: (edl.graphics || []).map((g) => ({
       id: g.id, type: g.type, at: r2(toOutputNearest(tl, g.start)), until: r2(toOutputNearest(tl, g.end)),
       title: g.data?.title || g.data?.label || g.data?.text || '', data: gfxFields(g.data), box: g.box || null, estimate: !!g.estimate,
+      ...(g.data?.src === 'motion' ? { auto: true } : {}), // motion graphics tự chọn từ lời (edit/motion.mjs)
     })),
   };
 }

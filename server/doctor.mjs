@@ -18,6 +18,7 @@ import { publicLlm, saveProvider, removeProviderKey, testConnection, activeProvi
 import { ttsAvailable } from '../engine/audio/prefs.mjs';
 import { findChrome } from '../engine/fontcheck.mjs';
 import { stripSecrets } from '../engine/sandbox.mjs';
+import { publicStarters } from '../generator/starters.mjs';
 
 export const MIN_NODE = 22;
 export const MIN_FREE_GB = 2; // dưới mức này: thiếu (bắt buộc); dưới 5 GB: cảnh báo
@@ -176,6 +177,8 @@ export async function doctor({ refresh = false, deep = true } = {}) {
   };
   const { cur: _cur, ...llmRow } = llm;
   const items = [node, ffmpeg, chrome, disk, ai, llmRow, apikey, claude, voice, git, ollama];
+  // Dựng được video từ cảnh dựng sẵn (không AI): chỉ cần Node, ffmpeg, Chrome, ổ đĩa. requiredOk vẫn tính cả AI (viết cảnh mới).
+  const renderOk = [node, ffmpeg, chrome, disk].every((i) => i.status !== 'missing');
   let jobsCount = 0; let videosCount = 0;
   try {
     const jobs = listJobs();
@@ -185,6 +188,8 @@ export async function doctor({ refresh = false, deep = true } = {}) {
   return {
     platform: process.platform,
     requiredOk: items.filter((i) => i.level === 'required').every((i) => i.status !== 'missing'),
+    renderOk,
+    starters: (() => { try { return publicStarters().length; } catch { return 0; } })(),
     items,
     key: { ...keyInfo(), check: apikey.check || null },
     llm: publicLlm(),
@@ -224,6 +229,10 @@ function sameApp(req, originOk) {
 export async function handleDoctorRoute(req, res, p, url, { send, readBody, originOk }) {
   if (!p.startsWith('/api/doctor')) return false;
   if (originOk && !sameApp(req, originOk)) { send(res, 403, { error: 'origin không hợp lệ' }); return true; }
+  if (p === '/api/doctor/free' && req.method === 'GET') {
+    send(res, 200, await freeOptions({ refresh: url.searchParams.get('refresh') === '1' }));
+    return true;
+  }
   if (p === '/api/doctor' && req.method === 'GET') {
     send(res, 200, await doctorCached({ refresh: url.searchParams.get('refresh') === '1', deep: url.searchParams.get('deep') !== '0' }));
     return true;
@@ -315,3 +324,48 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
 }
 let lastLlmOp = 0;
 const CRED_ERR = new Set(['cred_corrupt', 'cred_unreadable', 'restrict']); // lỗi file khoá: báo lên UI, không ghi đè
+
+// ---- Đường AI miễn phí cho màn đầu: Ollama trên máy + model :free của OpenRouter ----
+// GET /api/doctor/free → { ollama: { running, version, models[] }, openrouter: { models: [{ id, name, ctx }], error, at } }
+// Không gửi khoá đi đâu: Ollama hỏi /api/tags trên máy; OpenRouter hỏi danh sách model công khai (không cần khoá, không tốn tiền).
+const OR_MODELS_URL = 'https://openrouter.ai/api/v1/models';
+const OR_TTL = 6 * 3600 * 1000;
+let orCache = null; // { at, models, error }
+async function ollamaModels() {
+  for (const host of ['127.0.0.1', 'localhost']) {
+    try {
+      const r = await fetch(`http://${host}:11434/api/tags`, { signal: AbortSignal.timeout(1200) });
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => ({}));
+      const models = (Array.isArray(j.models) ? j.models : []).map((m) => String(m?.name || m?.model || '')).filter((n) => /^[\w.:/@~+-]{1,200}$/.test(n)).slice(0, 50);
+      let version = null;
+      try { const v = await fetch(`http://${host}:11434/api/version`, { signal: AbortSignal.timeout(800) }); version = (await v.json()).version || null; } catch { /* bỏ qua */ }
+      return { running: true, version: version ? 'v' + String(version).slice(0, 20) : null, models };
+    } catch { /* chưa chạy */ }
+  }
+  return { running: false, version: null, models: [] };
+}
+/** Model miễn phí trên OpenRouter (id kết thúc ":free"), ngữ cảnh dài trước. Cache 6 giờ. */
+async function openrouterFree({ refresh = false } = {}) {
+  if (!refresh && orCache && Date.now() - orCache.at < OR_TTL) return orCache;
+  try {
+    const r = await fetch(OR_MODELS_URL, { signal: AbortSignal.timeout(6000), headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const models = (Array.isArray(j.data) ? j.data : [])
+      .filter((m) => m && typeof m.id === 'string' && /^[\w.:/@~+-]{1,200}$/.test(m.id) && m.id !== 'openrouter/auto')
+      .filter((m) => m.id.endsWith(':free')) // chỉ bản :free (model giá 0 khác có thể tính theo lượt, vd model nhạc)
+      .filter((m) => !Array.isArray(m.architecture?.output_modalities) || m.architecture.output_modalities.includes('text'))
+      .map((m) => ({ id: m.id, name: String(m.name || m.id).slice(0, 80), ctx: Number(m.context_length) || 0 }))
+      .sort((a, b) => b.ctx - a.ctx)
+      .slice(0, 30);
+    orCache = { at: Date.now(), models, error: null };
+  } catch (e) {
+    orCache = { at: Date.now() - OR_TTL + 60_000, models: orCache?.models || [], error: String(e.message || e).slice(0, 120) }; // lỗi: thử lại sau 1 phút
+  }
+  return orCache;
+}
+export async function freeOptions({ refresh = false } = {}) {
+  const [ollama, or] = await Promise.all([ollamaModels(), openrouterFree({ refresh })]);
+  return { ollama, openrouter: { models: or.models, error: or.error, at: new Date(or.at).toISOString() } };
+}

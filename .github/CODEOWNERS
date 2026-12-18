@@ -1,0 +1,5 @@
+# Mọi thay đổi ở các đường dưới đây cần chủ repo duyệt (bật "Require review from Code Owners" trong branch protection của main).
+# Style Hub: gói cộng đồng là dữ liệu không tin cậy; bộ kiểm và workflow không được để PR tự sửa mà không ai xem.
+/packs/        @lumtekvn
+/scripts/      @lumtekvn
+/.github/      @lumtekvn

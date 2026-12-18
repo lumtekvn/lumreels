@@ -131,6 +131,13 @@
       }
     },
     attachVoices,
+    /** Đặt lựa chọn của form dựng (Remix / mã style): {music, voice, sfx}. Giá trị không có trong danh sách thì về "theo mẫu". */
+    set: async (cur = {}) => {
+      if (!mount) return;
+      await optsP;
+      renderMount({ music: cur.music || 'auto', voice: cur.voice || 'auto', sfx: cur.sfx !== false });
+      for (const k of ['music', 'voice']) { const sel = $(`[data-ap="${k}"]`, mount); if (sel && !sel.value) sel.value = 'auto'; }
+    },
   };
 
   // ---------- (2) mỗi video đã dựng ----------

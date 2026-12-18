@@ -1,6 +1,7 @@
 // Đồng bộ gói lumreels-mcp với app ở gốc repo, chạy mỗi lần ra bản app mới (trước npm publish / mcp-publisher publish):
 //   node packages/lumreels-mcp/scripts/sync.mjs
-// 1. version = version của app (package.json gốc) → package.json gói, mcpb/manifest.json, server.json.
+// 1. version = version của app (package.json gốc) → package.json gói, mcpb/manifest.json, server.json,
+//    và manifest plugin ở gốc repo (.claude-plugin/plugin.json, .codex-plugin/plugin.json, gemini-extension.json).
 // 2. tools.json = ảnh chụp tools/list của mcp/server.mjs thật (qua client MCP SDK) → server dự phòng và manifest MCPB.
 // 3. dist/lumreels-mcp-<v>.mcpb (zip tất định) + SHA-256 → server.json (gói mcpb trỏ GitHub Release v<v>).
 // Cần node_modules của app (npm install ở gốc). Không đụng .env, không mạng.
@@ -25,14 +26,16 @@ const TOOLS_EN = {
   list_templates: 'List the vertical video styles (built-in and installed packs), filter by category, source or keyword.',
   get_template: 'Get the full guidance of one style plus the scene-authoring contract, so an agent can write the HTML scene.',
   create_video: 'Create a video job from a style and your text (one or many styles, now or scheduled).',
+  make_launch_video: 'Make a launch or release video from a GitHub repo, a web page URL, or a local README/CHANGELOG (fetched text is treated as data, the job runs locked).',
   rewrite_script: 'Rewrite raw text into a script that fits a style\'s content slots, character limits and duration.',
   submit_scene: 'Submit the HTML scene (and audio plan) an agent wrote for a job.',
   preview_job: 'Render a 16-frame contact sheet of a job so the agent can look at it and fix the scene.',
-  render_job: 'Render the job to MP4 (1080x1920 by default) and copy it to your output folder.',
+  render_job: 'Render the job to MP4 (9:16 1080x1920 by default, or 16:9 / 4:3 / 3:4) and copy it to your output folder.',
   set_audio: 'Change music, voice-over or sound effects of a rendered video without re-rendering the picture.',
   get_job: 'Status, errors, MP4/preview paths, API cost and recent log of one job.',
   list_jobs: 'List the most recent jobs.',
   list_voices: 'List voice-over voices you can use (preset voices and your own cloned voices).',
+  make_video_free: 'Make a 10-second vertical video from a ready-made scene with no AI and no API key ($0); omit starterId to list the scenes.',
   list_packs: 'List installed .lumpack style packs and their items.',
   inspect_pack: 'Check a .lumpack file without installing it and report errors, warnings and items.',
   edit_video: 'Edit your own talking-head clip in a chosen style: cut pauses and retakes, captions, zooms, 9:16 reframe, music.',
@@ -43,6 +46,11 @@ const TOOLS_EN = {
   cut_long_video: 'Scan a long video (podcast, livestream, up to 4 hours) and pick the moments that work as standalone reels.',
   get_long: 'Progress of a long-video scan and its scored clip list.',
   build_reels: 'Build reels from the chosen clips of a long video.',
+  make_wrapped: 'Make a "Claude Code Wrapped" year-in-review reel from the Claude Code logs on this machine, read locally, no AI.',
+  estimate_video: 'Estimate AI tokens, cost and build time for a video before creating it (no job, no AI call).',
+  resume_job: 'Resume a failed job: re-render only the failed part and later ones without a new AI call, or have the AI rewrite a broken scene.',
+  seller_check: 'Pre-export check of a Vietnamese shop video for TikTok Shop / Shopee: risky wording, product name in the voice-over, length, AI label. Warnings only.',
+  make_seller_video: 'Vertical Vietnamese shop video from real product photos/clips: Vietnamese voice says the product name, prices in words, AI label. No AI cost.',
 };
 
 // 1. version
@@ -62,6 +70,16 @@ const keep = ['name', 'title', 'description', 'inputSchema', 'outputSchema', 'an
 const snap = tools.map((t) => Object.fromEntries(keep.filter((k) => t[k] !== undefined).map((k) => [k, t[k]])));
 writeJson(path.join(PKG, 'tools.json'), { appVersion: version, tools: snap });
 console.log(`tools.json: ${snap.length} tools`);
+
+// 2b. Plugin/extension cho agent (Claude Code, Codex, Gemini CLI) ở gốc repo: cùng version với app.
+for (const rel of ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', 'gemini-extension.json']) {
+  const f = path.join(ROOT, rel);
+  if (!fs.existsSync(f)) continue;
+  const m = readJson(f);
+  m.version = version;
+  writeJson(f, m);
+}
+console.log('plugin manifests: version ' + version);
 
 // 3. MCPB
 const manifestFile = path.join(PKG, 'mcpb', 'manifest.json');

@@ -1,0 +1,178 @@
+name: 'LumReels release video'
+description: 'Turn release notes (or a README) into a short MP4 with LumReels, then attach it to the GitHub release.'
+author: 'Lumtek'
+branding:
+  icon: 'film'
+  color: 'yellow'
+
+# Usage: see docs/examples/lumreels-release-video.yml
+# The AI key comes from a secret YOU create (Settings > Secrets and variables > Actions). It is passed to the
+# LumReels CLI as an environment variable only, never written to a file or printed.
+
+inputs:
+  anthropic-api-key:
+    description: 'Anthropic API key, from a repository secret (for example secrets.ANTHROPIC_API_KEY). Leave empty if you use llm-provider + llm-api-key.'
+    required: false
+    default: ''
+  llm-provider:
+    description: 'Use another AI provider instead of Anthropic: openrouter | deepseek | gemini | custom. Empty = Anthropic.'
+    required: false
+    default: ''
+  llm-api-key:
+    description: 'API key for llm-provider, from a repository secret.'
+    required: false
+    default: ''
+  llm-model:
+    description: 'Model id for llm-provider (writes the scenes and the brief).'
+    required: false
+    default: ''
+  llm-base-url:
+    description: 'Base URL, only for llm-provider custom (https only).'
+    required: false
+    default: ''
+  repo:
+    description: 'owner/repo to read the name, description, stars and README from. Default: this repository.'
+    required: false
+    default: '${{ github.repository }}'
+  kind:
+    description: 'release = "what is new in vX.Y" from the release notes (default). launch = launch video from the README.'
+    required: false
+    default: 'release'
+  tag:
+    description: 'Release tag. Default: the release that started this workflow, otherwise the latest release.'
+    required: false
+    default: ''
+  notes:
+    description: 'Release notes text. Default: the body of the release that started this workflow.'
+    required: false
+    default: ''
+  template:
+    description: 'One LumReels template id (node cli.mjs templates). Empty = 009 for release, 056 for launch.'
+    required: false
+    default: ''
+  duration:
+    description: 'Video length in seconds (3 to 600).'
+    required: false
+    default: '15'
+  ratio:
+    description: '16:9 (README, X, LinkedIn) | 9:16 (Reels, Shorts, TikTok) | 4:3 | 3:4'
+    required: false
+    default: '16:9'
+  lang:
+    description: 'Language of the text on screen: auto | en | vi'
+    required: false
+    default: 'auto'
+  music:
+    description: 'auto | none | a LumReels music style'
+    required: false
+    default: 'auto'
+  voice:
+    description: 'none (default, no voice-over) | auto | a voice name'
+    required: false
+    default: 'none'
+  upload:
+    description: 'true = attach the MP4 to the release (needs permissions: contents: write). The MP4 is always kept as a workflow artifact too.'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'Token used to read the repo (rate limit) and upload the release asset.'
+    required: false
+    default: '${{ github.token }}'
+  node-version:
+    description: 'Node.js version (LumReels needs 22 or newer).'
+    required: false
+    default: '22'
+
+outputs:
+  video:
+    description: 'Path of the MP4 on the runner.'
+    value: '${{ steps.make.outputs.video }}'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '${{ inputs.node-version }}'
+
+    - name: Install LumReels
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH/.."
+        npm ci --omit=dev --no-audit --no-fund
+        if ! command -v ffmpeg >/dev/null 2>&1; then
+          if command -v apt-get >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          elif command -v brew >/dev/null 2>&1; then brew install ffmpeg
+          else echo "::error::ffmpeg is missing on this runner"; exit 1; fi
+        fi
+
+    - name: Make the video
+      id: make
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: '${{ inputs.anthropic-api-key }}'
+        LLM_PROVIDER: '${{ inputs.llm-provider }}'
+        LLM_API_KEY: '${{ inputs.llm-api-key }}'
+        LLM_GEN_MODEL: '${{ inputs.llm-model }}'
+        LLM_REWRITE_MODEL: '${{ inputs.llm-model }}'
+        LLM_BASE_URL: '${{ inputs.llm-base-url }}'
+        GITHUB_TOKEN: '${{ inputs.github-token }}'
+        LR_REPO: '${{ inputs.repo }}'
+        LR_KIND: '${{ inputs.kind }}'
+        LR_TAG: '${{ inputs.tag || github.event.release.tag_name }}'
+        LR_NOTES: '${{ inputs.notes || github.event.release.body }}'
+        LR_TEMPLATE: '${{ inputs.template }}'
+        LR_DURATION: '${{ inputs.duration }}'
+        LR_RATIO: '${{ inputs.ratio }}'
+        LR_LANG: '${{ inputs.lang }}'
+        LR_MUSIC: '${{ inputs.music }}'
+        LR_VOICE: '${{ inputs.voice }}'
+        LUMREELS_SKIP_UPDATE: '1'
+        LUMREELS_HOME: '${{ runner.temp }}/lumreels-home'
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH/.."
+        if [ -z "$ANTHROPIC_API_KEY" ] && [ -z "$LLM_API_KEY" ]; then
+          echo "::error::Add anthropic-api-key (or llm-provider + llm-api-key) from a repository secret."
+          exit 1
+        fi
+        [ -n "$LLM_PROVIDER" ] || unset LLM_PROVIDER LLM_API_KEY LLM_GEN_MODEL LLM_REWRITE_MODEL LLM_BASE_URL
+        out="$RUNNER_TEMP/lumreels-out"
+        mkdir -p "$out"
+        name=$(printf '%s' "${LR_REPO##*/}-${LR_TAG:-$LR_KIND}" | tr -c 'A-Za-z0-9._-' '-')
+        video="$out/$name.mp4"
+        args=(launch-video "$LR_REPO" --mode api --ratio "$LR_RATIO" --lang "$LR_LANG" --music "$LR_MUSIC" --voice "$LR_VOICE" --out "$video")
+        if [ "$LR_KIND" = "release" ]; then
+          if [ -n "$LR_NOTES" ]; then
+            printf '%s' "$LR_NOTES" > "$out/release-notes.md"
+            args+=(--notes "$out/release-notes.md")
+          fi
+          args+=(--release "${LR_TAG:-latest}")
+        fi
+        if [ -n "$LR_TEMPLATE" ]; then args+=(--template "$LR_TEMPLATE"); fi
+        if [ -n "$LR_DURATION" ]; then args+=(--duration "$LR_DURATION"); fi
+        node cli.mjs "${args[@]}"
+        if [ ! -f "$video" ]; then
+          echo "::error::LumReels did not produce a video (see the log above)."
+          exit 1
+        fi
+        echo "video=$video" >> "$GITHUB_OUTPUT"
+
+    - name: Attach the video to the release
+      if: ${{ inputs.upload == 'true' && (inputs.tag != '' || github.event.release.tag_name != '') }}
+      shell: bash
+      env:
+        GH_TOKEN: '${{ inputs.github-token }}'
+        LR_REPO: '${{ inputs.repo }}'
+        LR_TAG: '${{ inputs.tag || github.event.release.tag_name }}'
+        VIDEO: '${{ steps.make.outputs.video }}'
+      run: gh release upload "$LR_TAG" "$VIDEO" --clobber --repo "$LR_REPO"
+
+    - name: Keep the video as a workflow artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: lumreels-video
+        path: '${{ steps.make.outputs.video }}'
+        if-no-files-found: warn

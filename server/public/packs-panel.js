@@ -406,5 +406,12 @@
     if (mine.dlg?.open) renderMine();
     for (const d of [imp.dlg, mine.dlg]) if (d) I.apply(d);
   });
-  window.LumPacks = { openImport, openMine };
+  /** Mở hộp xem trước với kết quả kiểm có sẵn (Style Hub: viral-panel.js gọi POST /api/hub/inspect). Cài vẫn do người bấm. */
+  function openView(view) {
+    importDialog();
+    imp.view = view; imp.done = null; imp.replace = false;
+    renderImport(view ? 'preview' : 'pick');
+    if (!imp.dlg.open) imp.dlg.showModal();
+  }
+  window.LumPacks = { openImport, openMine, openView };
 })();

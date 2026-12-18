@@ -18,7 +18,7 @@ function toDoc(v) {
     music: { source: v.music.on ? 'keep' : 'none', gainDb: v.music.gainDb, duck: !!v.music.duck, fadeOut: v.music.fadeOut, start: v.music.start || 0 },
     voice: { gainDb: v.voice.gainDb }, sfx: { on: !!v.sfx.on },
     zooms: v.zooms.map((z) => ({ u: nid('z'), n: z.n, at: z.at, dur: z.dur, scale: z.scale, kind: z.kind })),
-    gfx: v.graphics.map((g) => ({ u: 'g:' + g.id, id: g.id, type: g.type, at: g.at, until: g.until, data: JSON.parse(JSON.stringify(g.data || {})), box: g.box, estimate: !!g.estimate })),
+    gfx: v.graphics.map((g) => ({ u: 'g:' + g.id, id: g.id, type: g.type, at: g.at, until: g.until, data: JSON.parse(JSON.stringify(g.data || {})), box: g.box, estimate: !!g.estimate, auto: !!g.auto, off: false })),
     // b-roll: cảnh phủ toàn khung (giây bản ra); file = tên trong kho (mine) hoặc edits/<id>/broll/ (pexels/pixabay)
     broll: (v.broll || []).map((b) => ({ u: nid('b'), start: b.start, end: b.end, source: b.source, file: b.file, word: b.word || '', credit: b.credit || null, url: b.url || null, thumb: b.thumb || null, kind: b.kind || 'video' })),
   };
@@ -160,9 +160,11 @@ export class Store {
       if (Object.keys(s).length > 1) zs.push(s);
     }
     if (zr.length || zs.length || za.length) p.zooms = { ...(zr.length ? { remove: zr } : {}), ...(zs.length ? { set: zs } : {}), ...(za.length ? { add: za } : {}) };
-    const gr = o.gfx.filter((g) => !c.gfx.some((x) => x.id === g.id)).map((g) => g.id);
+    // đồ hoạ tắt (công tắc trong danh sách) = bỏ khi lưu; trước khi lưu bật lại được
+    const gr = o.gfx.filter((g) => !c.gfx.some((x) => x.id === g.id && !x.off)).map((g) => g.id);
     const gs = [];
     for (const g of c.gfx) {
+      if (g.off) continue;
       const og = o.gfx.find((x) => x.id === g.id); if (!og) continue;
       const s = { id: g.id };
       if (!eqT(og.at, g.at)) s.start = r2(g.at);

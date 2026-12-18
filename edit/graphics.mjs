@@ -8,7 +8,11 @@
 import { extractNumbers, numbersInText, spokenMatch, fmtVi, unitAfter, unitOf, sameUnit, quantityText } from './numbers.mjs';
 import { toOutputNearest, inKeep, timelineOf, outputDuration, hookDur, OUT, SAFE } from './edl.mjs';
 
-export const GRAPHIC_TYPES = ['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card'];
+export const GRAPHIC_TYPES = ['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card', 'lower_third', 'callout'];
+/** Đồ hoạ đặc (không có thẻ kính mờ phía sau): tem giá, sticker, callout. */
+export const SOLID = new Set(['price_tag', 'sticker', 'callout']);
+/** Đồ hoạ mặc định khi kiểu edit không có khối "graphics" (motion graphics tự chọn, edit/motion.mjs). */
+export const DEFAULT_GFX = Object.freeze({ accent: '#FCE802', perMinute: [3, 6], zoom: 0, sfxBig: 'whoosh', sfxSmall: 'pop', sfxStamp: 'pop', sfxTick: 'tick', sfxGainDb: -14 });
 export const BIG = new Set(['bar_chart', 'compare', 'spec_table', 'checklist', 'line_chart', 'title_card']);
 export const MIN_GRAPHIC = 1.5;   // giây bản ra
 export const HOLD = 0.7;          // giữ thêm sau chữ cuối của đồ hoạ
@@ -35,6 +39,8 @@ export function baseSize(g) {
     case 'counter': return { w: W_SMALL, h: d.label ? 250 : 190 };
     case 'price_tag': return { w: W_SMALL, h: 220 + (d.label ? 50 : 0) + (d.old != null ? 56 : 0) };
     case 'sticker': return { w: Math.min(W_BIG, 100 + [...d.text].length * 42), h: 130 };
+    case 'lower_third': return { w: W_SMALL, h: d.kicker ? 168 : 124 };
+    case 'callout': return { w: Math.min(W_BIG, 110 + [...String(d.label || '')].length * 34), h: 132 };
     case 'title_card': return { w: W_BIG, h: d.kicker ? 270 : 210 };
     case 'bar_chart': return { w: W_BIG, h: hdr + 60 + 380 };
     case 'line_chart': return { w: W_BIG, h: hdr + 60 + 340 };
@@ -72,7 +78,7 @@ function linesWithIndex(words, { exclude = null, showSec = true } = {}) {
 }
 
 export function buildSelectPrompt({ words, target, style, content, names, duration, errors, previous }) {
-  return `Mày là biên tập viên short dọc tiếng Việt (TikTok/Reels/Shorts). Video nguồn người dùng tự quay dài ${(duration / 60).toFixed(1)} phút.
+  return `Mày là biên tập viên short dọc ${style?.lang === 'en' ? 'tiếng Anh' : 'tiếng Việt'} (TikTok/Reels/Shorts). Video nguồn người dùng tự quay dài ${(duration / 60).toFixed(1)} phút.
 Nhiệm vụ: chọn các đoạn HAY NHẤT để ghép thành 1 short khoảng ${target} giây (sau khi rút khoảng lặng), giữ nguyên thứ tự thời gian.
 Chỉ trả về MỘT khối JSON.
 
@@ -176,7 +182,7 @@ function engineNotes(style) {
 export function buildGraphicsPrompt({ words, exclude, style, content, names, errors, previous }) {
   const g = style.graphics;
   const types = allowedTypes(style);
-  return `Mày là designer đồ hoạ thông tin cho short dọc tiếng Việt.
+  return `Mày là designer đồ hoạ thông tin cho short dọc ${style?.lang === 'en' ? 'tiếng Anh (nhãn viết tiếng Anh, số kiểu 1,234.5)' : 'tiếng Việt'}.
 Đọc lời chép (chỉ phần được giữ) và lập kế hoạch đồ hoạ bảng biểu hiện đúng lúc người nói nói tới.
 Chỉ trả về MỘT khối JSON.
 
@@ -203,6 +209,8 @@ ${[
     ['spec_table', "spec_table: bảng thông số, dòng nổi lên theo chữ. {\"type\":\"spec_table\",\"at\":i,\"until\":j,\"title\":\"<≤ 30>\",\"unit\":\"<đơn vị chung của các ô số, tuỳ chọn>\",\"rows\":[{\"label\":\"<≤ 14>\",\"value\":\"<≤ 14>\",\"word\":i}]} (1–6 dòng)"],
     ['checklist', "checklist: các ý tick dần. {\"type\":\"checklist\",\"at\":i,\"until\":j,\"title\":\"<≤ 30, tuỳ chọn>\",\"items\":[{\"text\":\"<≤ 30>\",\"word\":i,\"ok\":true|false}]} (2–5 ý)"],
     ['title_card', "title_card: thẻ chương khi chuyển ý lớn. {\"type\":\"title_card\",\"at\":i,\"until\":j,\"kicker\":\"<≤ 20, tuỳ chọn>\",\"title\":\"<≤ 28>\"}"],
+    ['lower_third', "lower_third: thanh tên ở góc dưới khi người nói nhắc tên người/thương hiệu. {\"type\":\"lower_third\",\"at\":i,\"until\":j,\"title\":\"<tên ≤ 30>\",\"kicker\":\"<vai trò ≤ 20, tuỳ chọn>\"}"],
+    ['callout', "callout: nhãn từ khoá nổi lên khi người nói nhấn 1 ý/khái niệm. {\"type\":\"callout\",\"at\":i,\"until\":j,\"label\":\"<≤ 26 ký tự, lấy từ lời>\"}"],
   ].filter(([t]) => types.includes(t)).map(([, l]) => '- ' + l).join('\n')}
 Mọi loại nhận thêm "estimate": true nếu có số KHÔNG được nói thẳng mà mày suy ra (đồ hoạ sẽ ghi "ước tính"). Hạn chế dùng.
 
@@ -266,6 +274,8 @@ export function checkGraphics(plan, words, usable, spoken, types = GRAPHIC_TYPES
       }
       case 'sticker': d.text = textOk(g.text, 'text', 16); break;
       case 'title_card': d.kicker = textOk(g.kicker, 'kicker', 20, { need: false }); d.title = textOk(g.title, 'title', 28); break;
+      case 'lower_third': d.title = textOk(g.title, 'title', 30); d.kicker = textOk(g.kicker, 'kicker', 20, { need: false }); break;
+      case 'callout': d.label = textOk(g.label, 'label', 26); break;
       case 'bar_chart': case 'line_chart': {
         const arr = g.type === 'bar_chart' ? g.items : g.points;
         const [lo, hi] = g.type === 'bar_chart' ? [2, 5] : [3, 7];
@@ -568,7 +578,7 @@ export function wordStart(keep, w) {
   return k ? Math.min(Math.max(w.s, k.start), k.end) : w.s;
 }
 
-export function compileGraphics({ plan, words, keep, style }) {
+export function compileGraphics({ plan, words, keep, style, lang = null }) {
   const warnings = []; const gs = [];
   const byI = new Map(words.map((w) => [w.i, w]));
   const outEnd = outputDuration(keep);
@@ -581,6 +591,7 @@ export function compileGraphics({ plan, words, keep, style }) {
     for (const arr of [data.items, data.points, data.rows]) if (Array.isArray(arr)) for (const it of arr) { it.at = t(it.word); delete it.word; }
     const a0 = wordStart(keep, wa);
     data.at = +a0.toFixed(3);
+    if (lang === 'en') data.nf = 'en'; // số kiểu Anh: 1,234.5
     gs.push({ id: `g${n + 1}`, type: p.type, start: +Math.max(0, a0 - 0.05).toFixed(3), end: +(wu.e + HOLD).toFixed(3), estimate: !!p.estimate, data, box: null, face: null, squeeze: null });
   });
   // ghim tiêu đề (pinFirst): title_card đầu tiên hiện suốt clip ở mép trên → bỏ trần 14 s; đồ hoạ lớn khác sẽ chồng nó nên bỏ
@@ -610,11 +621,11 @@ export function compileGraphics({ plan, words, keep, style }) {
     out.push(g);
   }
   // zoom nhẹ khi vào đồ hoạ lớn, tiếng động khi vào
-  const gz = style.graphics;
+  const gz = { ...DEFAULT_GFX, ...(style.graphics || {}) };
   const zooms = out.filter((g) => BIG.has(g.type) && gz.zoom).map((g) => ({ at: g.data.at, dur: +Math.min(8, Math.max(0.6, Math.min(2.4, g.outEnd - g.outStart))).toFixed(3), scale: gz.zoom, kind: 'push' }));
   const sfx = [];
   for (const g of out) {
-    const name = BIG.has(g.type) ? gz.sfxBig : ['price_tag', 'sticker'].includes(g.type) ? gz.sfxStamp : gz.sfxSmall;
+    const name = BIG.has(g.type) ? gz.sfxBig : SOLID.has(g.type) ? gz.sfxStamp : gz.sfxSmall;
     if (name) sfx.push({ at: g.data.at, name, gainDb: gz.sfxGainDb });
     if (g.type === 'checklist' && gz.sfxTick) for (const it of g.data.items) if (it.at > g.data.at + 0.2) sfx.push({ at: it.at, name: gz.sfxTick, gainDb: gz.sfxGainDb - 4 });
   }
@@ -689,7 +700,8 @@ export function layoutGraphics(graphics, keep, faces, captionTop, { stepTracker 
       let best = null;
       for (const [a, b] of bands) {
         const s = Math.min(1, (b - a) / h, (X1 - X0) / w);
-        if (!best || s > best.s + 1e-6) best = { a, b, s };
+        // lower-third: dải thấp nhất còn đủ cỡ (≥ 0,9× cỡ tốt nhất) — thanh tên nằm 1/3 dưới, trên phụ đề
+        if (!best || s > best.s + 1e-6 || (g.type === 'lower_third' && s >= Math.min(1, best.s) * 0.9 && a > best.a)) best = { a, b, s };
       }
       if (wide) {
         // khung ngang: thêm cột trái/phải của mặt (cả chiều cao vùng an toàn) — mặt thường ở giữa, trên/dưới mặt không đủ cao
@@ -729,6 +741,7 @@ export function layoutGraphics(graphics, keep, faces, captionTop, { stepTracker 
     } else if (face && best.b <= face[1] + 1) y = Math.round(best.b - bh);
     else if (face && best.a >= face[3] - 1) y = Math.round(best.a);
     else y = Math.round((best.a + best.b - bh) / 2);
+    if (g.type === 'lower_third' && !best.col) { x = X0 + 8; if (!(face && best.b <= face[1] + 1)) y = Math.round(best.b - bh); } // thanh tên: lề trái, sát đáy dải
     const box = { x, y, w: bw, h: bh, scale: s };
     g.box = box; g.face = face; g.squeeze = squeeze;
     placed.push({ o0, o1, box, squeeze: squeeze || inherited });
@@ -765,12 +778,22 @@ export function graphicsErrors(edl) {
 
 // ---- 3. vẽ (HyperFrames, render(t) thuần) -------------------------------------------------------------------------------
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Định dạng số theo ngôn ngữ edit: Việt 1.234,5 · Anh 1,234.5. */
+export function fmtNum(v, en = false) {
+  if (!en) return fmtVi(v);
+  if (!Number.isFinite(v)) return String(v);
+  const dec = Number.isInteger(v) ? 0 : Math.min(2, (String(v).split('.')[1] || '').length);
+  const [i, f] = Math.abs(v).toFixed(dec).split('.');
+  return (v < 0 ? '\u2212' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (f ? '.' + f : '');
+}
 const decimalsOf = (v) => (Number.isInteger(v) ? 0 : Math.min(2, (String(v).split('.')[1] || '').length));
 
 /** HTML tĩnh của 1 đồ hoạ (cỡ gốc). Phần chuyển động do GFX_RUNTIME đặt theo t. */
 function graphicHtml(g, k) {
   const d = g.data; const { w, h } = baseSize(g);
-  const est = g.estimate ? '<div class="est">ước tính</div>' : '';
+  const en = d.nf === 'en';
+  const fmtVi = (v) => fmtNum(v, en);
+  const est = g.estimate ? `<div class="est">${en ? 'estimate' : 'ước tính'}</div>` : '';
   const htxt = (d.title || '') + (d.unit ? ` · ${d.unit}` : '');
   const head = d.title || d.unit ? `<div class="hdr" style="font-size:${fitSize(htxt, w - 220, 40, 24) || 24}px">${esc(d.title || '')}${d.unit ? `<span class="u">${d.title ? ' · ' : ''}${esc(d.unit)}</span>` : ''}</div>` : '';
   const inner = w - 64;
@@ -786,6 +809,8 @@ function graphicHtml(g, k) {
       body = `<div class="tag">${d.label ? `<div class="lbl dark">${esc(d.label)}</div>` : ''}${d.old != null ? `<div class="old num">${fmtVi(d.old)} ${esc(d.suffix)}</div>` : ''}<div class="num big dark" style="font-size:${big || 44}px">${esc(d.prefix)}${fmtVi(d.value)}<span class="suf">${/^[%°]/.test(d.suffix) ? "" : " "}${esc(d.suffix)}</span></div><div class="hole"></div></div>`;
       break;
     }
+    case 'lower_third': body = `<div class="lt-bar"></div><div class="lt-name" style="font-size:${fitSize(d.title, w - 90, 54, 30) || 30}px">${esc(d.title)}</div>${d.kicker ? `<div class="lt-role" style="font-size:${fitSize(d.kicker, w - 90, 30, 20) || 20}px">${esc(d.kicker)}</div>` : ''}`; break;
+    case 'callout': body = `<div class="co" style="font-size:${fitSize(d.label, w - 76, 56, 30) || 30}px"><span class="co-t">${esc(d.label)}</span><i class="co-u"></i></div>`; break;
     case 'sticker': body = `<div class="stk" style="font-size:${fitSize(d.text.toUpperCase(), w - 70, 62, 36, { upper: true }) || 36}px">${esc(d.text.toUpperCase())}</div>`; break;
     case 'title_card': body = `<div class="bar"></div>${d.kicker ? `<div class="kick">${esc(d.kicker)}</div>` : ''}<div class="ttl" style="font-size:${fitSize(d.title, inner - 30, 70, 40, { lines: 1 }) || 40}px">${esc(d.title)}</div>`; break;
     case 'bar_chart': {
@@ -821,7 +846,7 @@ function graphicHtml(g, k) {
     default: break;
   }
   const b = g.box;
-  const solid = ['price_tag', 'sticker'].includes(g.type);
+  const solid = SOLID.has(g.type);
   return `<div class="gw" id="g${k}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px${d.pin ? ';transform-origin:50% 0' : ''}"><div class="g ${g.type}${solid ? ' solid' : ''}" style="width:${w}px;height:${h}px;transform:scale(${b.scale})">${est}${body}</div></div>`;
 }
 
@@ -852,7 +877,7 @@ export function graphicsScene(edl, { accent: accentIn = DEFAULT_ACCENT, stepTrac
     const d = g.data;
     const items = (d.items || d.points || d.rows || []).map((it) => tt(it.at));
     const pts = g._pts || null; delete g._pts;
-    return { type: g.type, t0: tt(g.start), t1: tt(g.end), at: tt(d.at ?? g.start), items, pts, pin: !!d.pin };
+    return { type: g.type, t0: tt(g.start), t1: tt(g.end), at: tt(d.at ?? g.start), items, pts, pin: !!d.pin, en: d.nf === 'en' };
   });
   const css = `
   .gw { position:absolute; visibility:hidden; opacity:0; transform-origin:50% 50%; }
@@ -907,6 +932,14 @@ export function graphicsScene(edl, { accent: accentIn = DEFAULT_ACCENT, stepTrac
   .tag .hole { position:absolute; left:26px; top:50%; width:26px; height:26px; margin-top:-13px; border-radius:50%; background:rgba(0,0,0,.55); }
   .tag .old { color:#111; opacity:.6; font-size:36px; text-decoration:line-through; text-decoration-thickness:4px; }
   .tag .suf { color:#111; }
+  .g.lower_third { padding:22px 30px 22px 44px; display:flex; flex-direction:column; justify-content:center; }
+  .lower_third .lt-bar { position:absolute; left:0; top:0; bottom:0; width:12px; background:${accent}; transform-origin:50% 100%; }
+  .lower_third .lt-name { font-weight:800; line-height:1.1; white-space:nowrap; }
+  .lower_third .lt-role { color:${accent}; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin-top:8px; white-space:nowrap; }
+  .co { position:relative; display:inline-block; background:#fff; color:#111; font-weight:800; padding:24px 38px 30px; border-radius:26px; white-space:nowrap; line-height:1.05;
+        box-shadow:0 16px 40px rgba(0,0,0,.40); }
+  .co::after { content:''; position:absolute; left:56px; bottom:-22px; border:14px solid transparent; border-top:14px solid #fff; border-left:18px solid #fff; }
+  .co .co-u { position:absolute; left:38px; right:38px; bottom:16px; height:10px; border-radius:6px; background:${accent}; transform-origin:0 50%; transform:scaleX(0); }
   .stk { display:inline-block; background:${accent}; color:#111; font-weight:800; padding:22px 36px; border-radius:22px; white-space:nowrap; line-height:1.1; box-shadow:0 16px 40px rgba(0,0,0,.42); border:5px solid #111; }`;
   const stepCss = steps ? `
   #stepbar { position:absolute; left:0; width:${OUT.width}px; display:flex; align-items:center; justify-content:center; gap:0; opacity:0; }
@@ -927,15 +960,18 @@ function gfxRender(t, G) {
   var prog = function (t, a, d) { return clamp((t - a) / d); };
   var outCubic = function (x) { return 1 - Math.pow(1 - x, 3); };
   var outBack = function (x) { var c = 1.9, c3 = c + 1; return 1 + c3 * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
-  var fmt = function (v, dec) { var s = Math.abs(v).toFixed(dec).split('.'); return (v < 0 ? '\u2212' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (s[1] ? ',' + s[1] : ''); };
+  var fmtVN = function (v, dec) { var s = Math.abs(v).toFixed(dec).split('.'); return (v < 0 ? '\u2212' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (s[1] ? ',' + s[1] : ''); };
+  var fmtEN = function (v, dec) { var s = Math.abs(v).toFixed(dec).split('.'); return (v < 0 ? '\u2212' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (s[1] ? '.' + s[1] : ''); };
   for (var k = 0; k < G.length; k++) {
-    var g = G[k], el = document.getElementById('g' + k);
+    var g = G[k], el = document.getElementById('g' + k), fmt = g.en ? fmtEN : fmtVN;
     if (!(t >= g.t0 && t < g.t1)) { el.style.visibility = 'hidden'; el.style.opacity = 0; continue; }
     el.style.visibility = 'visible';
     var u = t - g.t0, stamp = g.type === 'price_tag' || g.type === 'sticker';
     var a = Math.min(prog(t, g.t0, 0.15), clamp((g.t1 - t) / ${LEAVE}));
     var s, rot = 0;
     if (stamp) { var q = prog(t, g.t0, 0.26); s = q < 1 ? 1.65 - 0.65 * outCubic(q) - Math.sin(q * Math.PI) * 0.04 : 1; rot = g.type === 'sticker' ? -5 : -3; }
+    else if (g.type === 'callout') { s = 0.55 + 0.45 * outBack(prog(t, g.t0, 0.3)); rot = -2 * (1 - prog(t, g.t0, 0.3)); }
+    else if (g.type === 'lower_third') s = 1;
     else s = 0.86 + 0.14 * outBack(prog(t, g.t0, ${ENTER}));
     s *= 1 - 0.04 * (1 - clamp((g.t1 - t) / ${LEAVE}));
     if (g.pin) s *= 1 - 0.2 * outCubic(prog(t, g.t0 + 3, 0.4)); // thẻ ghim: 3 s đầu cỡ thật, rồi thu về 0,8
@@ -984,6 +1020,13 @@ function gfxRender(t, G) {
       el.querySelector('.line').setAttribute('d', d);
       el.querySelector('.area').setAttribute('d', last ? ar + ' L' + last[0].toFixed(1) + ' ' + base + ' Z' : '');
     }
+    if (g.type === 'lower_third') {
+      var kl = outCubic(prog(t, g.t0, 0.4)), kn = outCubic(prog(t, g.t0 + 0.12, 0.4));
+      el.querySelector('.lt-bar').style.transform = 'scaleY(' + kl.toFixed(3) + ')';
+      var nm = el.querySelector('.lt-name'); nm.style.transform = 'translateX(' + (-(1 - kn) * 60).toFixed(1) + 'px)'; nm.style.opacity = kn;
+      var rl = el.querySelector('.lt-role'); if (rl) rl.style.opacity = outCubic(prog(t, g.t0 + 0.3, 0.35));
+    }
+    if (g.type === 'callout') el.querySelector('.co-u').style.transform = 'scaleX(' + outCubic(prog(t, g.t0 + 0.2, 0.45)).toFixed(3) + ')';
     if (g.type === 'title_card') {
       var kc = outCubic(prog(t, g.t0, 0.45));
       el.querySelector('.bar').style.transform = 'scaleY(' + kc.toFixed(3) + ')';

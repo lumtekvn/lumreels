@@ -3,7 +3,9 @@
 // và định dạng số kiểu Việt (1.234.567 · 12,99).
 
 const DIGIT = { 'không': 0, 'một': 1, 'mốt': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'lăm': 5, 'nhăm': 5, 'sáu': 6, 'bảy': 7, 'bẩy': 7, 'tám': 8, 'chín': 9 };
-const MULT = { 'nghìn': 1e3, 'ngàn': 1e3, 'k': 1e3, 'triệu': 1e6, 'tr': 1e6, 'củ': 1e6, 'tỷ': 1e9, 'tỉ': 1e9 };
+const MULT = { 'nghìn': 1e3, 'ngàn': 1e3, 'k': 1e3, 'triệu': 1e6, 'tr': 1e6, 'củ': 1e6, 'tỷ': 1e9, 'tỉ': 1e9,
+  // tiếng Anh (Edit nhận clip tiếng Anh): "5 million", "2 billion", "300 thousand"
+  'thousand': 1e3, 'million': 1e6, 'billion': 1e9 };
 const norm = (w) => String(w).toLowerCase().normalize('NFC').replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%]+$/gu, '');
 
 /** "12.990.000" → 12990000 · "12,99" → 12.99 · "1.5" → 1.5 · "4060" → 4060. null nếu không phải số. */
@@ -110,6 +112,10 @@ const UNITS = new Map([
   ['%', '%'], ['gb', 'GB'], ['g', 'GB'], ['tb', 'TB'], ['mb', 'MB'], ['ghz', 'GHz'], ['mhz', 'MHz'], ['hz', 'Hz'], ['fps', 'FPS'],
   ['w', 'W'], ['oát', 'W'], ['mah', 'mAh'], ['inch', 'inch'], ['nm', 'nm'], ['bit', 'bit'], ['nhân', 'nhân'], ['luồng', 'luồng'],
   ['năm', 'năm'], ['tháng', 'tháng'], ['tuần', 'tuần'], ['ngày', 'ngày'], ['giờ', 'giờ'], ['phút', 'phút'], ['giây', 'giây'], ['lần', 'lần'], ['độ', '°'],
+  // tiếng Anh
+  ['percent', '%'], ['dollars', 'USD'], ['dollar', 'USD'], ['bucks', 'USD'], ['thousand', 'thousand'], ['million', 'million'], ['billion', 'billion'],
+  ['hours', 'hours'], ['hour', 'hour'], ['minutes', 'minutes'], ['minute', 'minute'], ['seconds', 'seconds'], ['days', 'days'], ['day', 'day'],
+  ['weeks', 'weeks'], ['week', 'week'], ['months', 'months'], ['month', 'month'], ['years', 'years'], ['year', 'year'], ['times', 'times'],
 ]);
 const normU = (w) => String(w).toLowerCase().normalize('NFC').replace(/^[^\p{L}\p{N}%$]+|[^\p{L}\p{N}%$]+$/gu, '');
 /** Đơn vị hiển thị của 1 chữ ("triệu", "GB", "%"…) hoặc null. */
