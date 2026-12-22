@@ -29,6 +29,23 @@
 
 Sau đó dán key Anthropic, hoặc dùng Claude Code hay model chạy trên máy, rồi làm video đầu tiên. Xem mọi mẫu có tiếng ở **[reels.lumtek.net](https://reels.lumtek.net)** · [Chi tiết cài đặt](#cài-đặt)
 
+<p align="center">
+  <br>
+  <a href="https://zernio.link/nam-nguyen">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/img/partners/zernio-logo-white.svg">
+      <img src="docs/img/partners/zernio-logo-primary.svg" alt="Zernio" height="32">
+    </picture>
+  </a>
+  <br><br>
+</p>
+
+<p align="center">
+  <b>Đối tác đăng bài: Zernio.</b> Đăng video đã dựng từ tab <b>Đăng</b> lên TikTok, YouTube, Facebook, X và nền tảng khác. Bọn mình đã đăng thử cả bốn qua LumReels.<br>
+  2 tài khoản kết nối đầu tiên miễn phí. Đăng lên X tính phí riêng theo từng lần gọi API, trừ vào số dư Zernio của bạn.<br>
+  <sub>Link Zernio trong README này là link giới thiệu (affiliate): Lumtek nhận hoa hồng nếu bạn trả phí qua link. Cách cài: <a href="#đăng-qua-zernio">Đăng qua Zernio</a>.</sub>
+</p>
+
 ---
 
 ## Làm được gì

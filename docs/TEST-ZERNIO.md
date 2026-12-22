@@ -1,10 +1,10 @@
 # Test LumReels + Zernio publishing
 
-This guide is for the Zernio team. It installs the test build from the branch `feat/zernio-tester` and posts one video through your Zernio account. It takes about 15 minutes, most of it the install.
+This guide is for the Zernio team. It installs LumReels from the `main` branch (Zernio publishing is merged there; the latest release tag may not include it yet) and posts one video through your Zernio account. It takes about 15 minutes, most of it the install.
 
 **No AI key is needed for this flow.** You bring your own video file, so nothing is generated. Only the **Write with AI** button next to the caption needs an AI provider (set in *System check*); skip it and type the caption yourself.
 
-## 1. Install the test build
+## 1. Install LumReels from `main`
 
 ### Windows 10/11
 
@@ -13,26 +13,26 @@ This guide is for the Zernio team. It installs the test build from the branch `f
 3. Open **cmd** in that folder (type `cmd` in the Explorer address bar and press Enter), then run:
 
    ```bat
-   LumReels-Setup.cmd -Ref feat/zernio-tester
+   LumReels-Setup.cmd -Ref main
    ```
 
-   The `.cmd` passes `-Ref` straight to `install.ps1`. It installs what is missing (Node 22+, ffmpeg, Google Chrome, Git) through `winget`, clones the repo into `%LOCALAPPDATA%\LumReels\app` on the branch `feat/zernio-tester`, runs `npm install`, adds a **LumReels** shortcut and opens the app at http://127.0.0.1:4400.
-4. To update later, run the same command again. Always keep `-Ref feat/zernio-tester` when you re-run the installer from the release zip, otherwise it moves the install to the release tag, which does not have this test build.
+   The `.cmd` passes `-Ref` straight to `install.ps1`. It installs what is missing (Node 22+, ffmpeg, Google Chrome, Git) through `winget`, clones the repo into `%LOCALAPPDATA%\LumReels\app` on the branch `main`, runs `npm install`, adds a **LumReels** shortcut and opens the app at http://127.0.0.1:4400.
+4. To update later, run the same command again. Keep `-Ref main` every time you re-run the installer: without `-Ref` it moves the install to the latest release tag, which may not include Zernio publishing yet.
 
 ### macOS / Linux
 
 You need **Node 22+**, **ffmpeg**, **Google Chrome** and **git** (macOS: `brew install node ffmpeg git` and Chrome from google.com/chrome).
 
 ```bash
-git clone -b feat/zernio-tester https://github.com/lumtekvn/lumreels.git
+git clone -b main https://github.com/lumtekvn/lumreels.git
 cd lumreels
 npm install
 npm start        # opens http://127.0.0.1:4400
 ```
 
-### Updates stay on the test branch
+### Updates follow `main`
 
-`npm start` checks GitHub before starting, and the app shows a banner when there is something new. Both follow the branch you installed from: they only report and pull new commits of `feat/zernio-tester`, never `main` or a release tag. To update: quit the app, run `npm start` in the app folder (Windows: `%LOCALAPPDATA%\LumReels\app`), answer `Y`.
+`npm start` checks GitHub before starting, and the app shows a banner when there is something new. Both follow the branch you installed from: they only report and pull new commits of `main`, never a release tag. To update: quit the app, run `npm start` in the app folder (Windows: `%LOCALAPPDATA%\LumReels\app`), answer `Y`.
 
 ## 2. Publish one video
 

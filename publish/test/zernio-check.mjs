@@ -682,7 +682,7 @@ ok(!leaks(fs.readFileSync(P.historyFile(), 'utf8')), 'lịch sử đăng không 
       const capCalls = []; const autoPosts = [];
       let n = 0;
       const state = { key: { present: true, usable: true, hint: '…a1a1', source: 'app' }, check: { valid: true }, mock: true, limits: {}, captionMax: 2200, textMax: { twitter: 280 },
-        // đã chọn sẵn tài khoản (chưa có tài khoản thì công tắc chỉ mở khung chọn, xem bản zernio-tester)
+        // đã chọn sẵn tài khoản (chưa có tài khoản thì công tắc chỉ mở khung chọn tài khoản, không bật)
         auto: { enabled: false, accountIds: ['acc_yt_1'], when: 'now', time: '19:00', aiLabel: false }, dashUrl: 'https://zernio.com/dashboard', refUrl: 'https://zernio.com', keysUrl: 'https://zernio.com' };
       const vids = ['a', 'b'].map((x) => ({ ref: 'job/' + x, title: 'Video ' + x.toUpperCase(), caption: 'Kịch bản ' + x.toUpperCase(), mp4: '/x.mp4', poster: null, createdAt: '2026-12-16T00:00:00Z' }));
       const accs = [{ id: 'acc_yt_1', platform: 'youtube', platformName: 'YouTube', username: 'kenh', ok: true }];

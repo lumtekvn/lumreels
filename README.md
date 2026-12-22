@@ -29,6 +29,23 @@
 
 Then paste an Anthropic key, or use Claude Code or a local model, and make your first video. Watch every style with sound on **[reels.lumtek.net](https://reels.lumtek.net)** · [Install details](#install)
 
+<p align="center">
+  <br>
+  <a href="https://zernio.link/nam-nguyen">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/img/partners/zernio-logo-white.svg">
+      <img src="docs/img/partners/zernio-logo-primary.svg" alt="Zernio" height="32">
+    </picture>
+  </a>
+  <br><br>
+</p>
+
+<p align="center">
+  <b>Publishing partner: Zernio.</b> Post finished videos from the <b>Publish</b> tab to TikTok, YouTube, Facebook, X and more. We test-posted to all four through LumReels.<br>
+  The first 2 connected accounts are free. Posting to X is billed separately, per API call, from your Zernio balance.<br>
+  <sub>Zernio links in this README are affiliate links: Lumtek earns a commission if you subscribe through them. Setup: <a href="#publish-with-zernio">Publish with Zernio</a>.</sub>
+</p>
+
 ---
 
 ## What it does
