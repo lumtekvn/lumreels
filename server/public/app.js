@@ -143,7 +143,9 @@
     const tx = box.querySelector('.ub-text');
     tx.textContent = '';
     // u.changes[0] là tiêu đề commit (dữ liệu git), giữ nguyên
-    tx.append(t('update.text', { n: u.behind, first: u.changes && u.changes[0] ? u.changes[0] : '' }));
+    // cài từ nhánh thử (không phải main): ghi rõ tên nhánh để người dùng biết cập nhật vẫn ở nhánh đó
+    const branch = u.branch && !['main', 'master'].includes(u.branch) ? u.branch : '';
+    tx.append(t('update.text', { n: u.behind, branch, first: u.changes && u.changes[0] ? u.changes[0] : '' }));
     const c = document.createElement('code'); c.textContent = 'npm start';
     tx.append(c, t('update.after'));
   }
@@ -663,6 +665,7 @@
         ${j.status === 'waiting_agent' ? `<div class="cmd">${esc(t('job.agent', { prompt: j.paths?.prompt, scene: j.paths?.scene, id: j.id }))}</div>` : ''}
         <div class="links">
           ${j.links?.mp4 ? `<a href="${j.links.mp4}" download>${esc(t('job.mp4'))}</a>` : ''}
+          ${j.status === 'done' && j.links?.mp4 ? `<button type="button" class="to-publish" data-publish="job/${j.id}">${esc(t('job.publish'))}</button>` : ''}
           ${j.links?.preview ? `<a href="${j.links.preview}" target="_blank" rel="noopener">${esc(t('job.preview'))}</a>` : ''}
           <a href="${j.links?.prompt}" target="_blank" rel="noopener">Prompt</a>
           ${j.links?.brief ? `<a href="${j.links.brief}" target="_blank" rel="noopener">Brief</a>` : ''}

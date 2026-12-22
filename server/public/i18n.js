@@ -14,7 +14,7 @@
     'lang.en': 'Tiếng Anh (EN)',
 
     'update.hide': 'Ẩn thông báo',
-    'update.text': (v) => `Có ${v.n} cập nhật mới cho LumReels${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Tắt app rồi chạy lại `,
+    'update.text': (v) => `Có ${v.n} cập nhật mới cho LumReels${v.branch ? ` (nhánh ${v.branch})` : ''}${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Tắt app rồi chạy lại `,
     'update.after': ' để cập nhật.',
 
     'star.text': 'Thấy LumReels hữu ích? Một sao trên GitHub giúp người khác tìm ra nó.',
@@ -26,6 +26,7 @@
     'tabs.tpl': 'Dựng từ mẫu',
     'tabs.edit': 'Edit video của bạn',
     'tabs.long': 'Cắt clip dài',
+    'tabs.publish': 'Đăng',
     'tabs.new': 'MỚI',
 
     'pick.h': 'Chọn mẫu',
@@ -356,6 +357,7 @@
     'job.errTail': '. Xem log, sửa cảnh rồi bấm Render lại.',
     'job.agent': 'Agent đọc: {prompt}\nViết: {scene}\nRồi chạy: node cli.mjs render {id}',
     'job.mp4': 'Tải MP4',
+    'job.publish': 'Đăng',
     'job.preview': 'Preview 16 khung',
     'job.rerender': 'Render lại',
     'job.render': 'Render',
@@ -1551,7 +1553,7 @@
     'lang.en': 'English (EN)',
 
     'update.hide': 'Dismiss',
-    'update.text': (v) => `${v.n} new update${S(v.n)} for LumReels${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Quit the app and run `,
+    'update.text': (v) => `${v.n} new update${S(v.n)} for LumReels${v.branch ? ` (branch ${v.branch})` : ''}${v.first ? ` (${v.first}${v.n > 1 ? ', …' : ''})` : ''}. Quit the app and run `,
     'update.after': ' to update.',
 
     'star.text': 'Enjoying LumReels? A star on GitHub helps others find it.',
@@ -1563,6 +1565,7 @@
     'tabs.tpl': 'From a template',
     'tabs.edit': 'Edit your video',
     'tabs.long': 'Long video to reels',
+    'tabs.publish': 'Publish',
     'tabs.new': 'NEW',
 
     'pick.h': 'Pick a template',
@@ -1893,6 +1896,7 @@
     'job.errTail': '. Check the log, fix the scenes, then hit Re-render.',
     'job.agent': 'Agent reads: {prompt}\nWrites: {scene}\nThen run: node cli.mjs render {id}',
     'job.mp4': 'Download MP4',
+    'job.publish': 'Publish',
     'job.preview': '16-frame preview',
     'job.rerender': 'Re-render',
     'job.render': 'Render',

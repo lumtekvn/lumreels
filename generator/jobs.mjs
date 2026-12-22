@@ -409,6 +409,11 @@ export async function previewJob(id) {
   return preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), logTo(job), { restricted: jobRestricted(job), expect: jobDims(job) });
 }
 
+// Việc chạy sau khi 1 job render xong (vd. Tự động đăng, publish/auto.mjs). Không chờ, lỗi không làm hỏng job.
+const doneHooks = [];
+/** Đăng ký hàm fn(job) chạy mỗi khi 1 job render xong. Trả hàm huỷ đăng ký. */
+export function onJobDone(fn) { doneHooks.push(fn); return () => { const i = doneHooks.indexOf(fn); if (i >= 0) doneHooks.splice(i, 1); }; }
+
 /** brief.json của job (đã parse) hoặc null. */
 function readBrief(id) {
   try { return JSON.parse(fs.readFileSync(path.join(jobDir(id), 'brief.json'), 'utf8')); } catch { return null; }
@@ -452,7 +457,9 @@ export async function renderJob(id, { quality = 'looks', audio, claimed = false 
     const reused = (cur.render?.segments || []).filter((s) => s.reused).length;
     const timing = { ...(cur.timing || {}), previewS, renderS, segments: segments?.list.length || 1, ...(reused ? { resumed: true } : {}) };
     if (segments) fs.rmSync(segments.dir, { recursive: true, force: true }); // xong rồi: bỏ đoạn tạm cho nhẹ ổ
-    return setStatus(cur, 'done', { output, timing, failures: undefined, ...(cur.render ? { render: { ...cur.render, finished: true } } : {}) });
+    const done = setStatus(cur, 'done', { output, timing, failures: undefined, ...(cur.render ? { render: { ...cur.render, finished: true } } : {}) });
+    for (const fn of doneHooks) { try { Promise.resolve(fn(done)).catch((e) => log('onJobDone lỗi: ' + (e?.message || e))); } catch (e) { log('onJobDone lỗi: ' + (e?.message || e)); } }
+    return done;
   } finally {
     if (!claimed) release(id);
   }

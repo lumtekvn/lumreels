@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-s%E1%BA%B5n_s%C3%A0ng-111?style=for-the-badge">
+  <a href="https://zernio.link/nam-nguyen"><img alt="Đăng qua Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
@@ -36,6 +37,23 @@
 - **Windows:** tải [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip), giải nén, bấm đúp `LumReels-Setup.cmd`
 
 Sau đó dán key Anthropic, hoặc dùng Claude Code hay model chạy trên máy, rồi làm video đầu tiên. Xem mọi mẫu có tiếng ở **[reels.lumtek.net](https://reels.lumtek.net)** · [Chi tiết cài đặt](#cài-đặt)
+
+<p align="center">
+  <br>
+  <a href="https://zernio.link/nam-nguyen">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/img/partners/zernio-logo-white.svg">
+      <img src="docs/img/partners/zernio-logo-primary.svg" alt="Zernio" height="32">
+    </picture>
+  </a>
+  <br><br>
+</p>
+
+<p align="center">
+  <b>Đối tác đăng bài: Zernio.</b> Đăng video đã dựng từ tab <b>Đăng</b> lên TikTok, YouTube, Facebook, X và nền tảng khác. Bọn mình đã đăng thử cả bốn qua LumReels.<br>
+  2 tài khoản kết nối đầu tiên miễn phí. Đăng lên X tính phí riêng theo từng lần gọi API, trừ vào số dư Zernio của bạn.<br>
+  <sub>Link Zernio trong README này là link giới thiệu (affiliate): Lumtek nhận hoa hồng nếu bạn trả phí qua link. Cách cài: <a href="#đăng-qua-zernio">Đăng qua Zernio</a>.</sub>
+</p>
 
 ---
 
@@ -263,6 +281,27 @@ node cli.mjs launch-video . --brief-only                            # thư mục
 Agent: tool MCP `make_launch_video` (*"làm video ra mắt cho repo này"*).
 
 **GitHub Action:** mỗi bản phát hành có một video, tự đính vào release. Chép [`docs/examples/lumreels-release-video.yml`](docs/examples/lumreels-release-video.yml) vào `.github/workflows/` rồi tự thêm `ANTHROPIC_API_KEY` của bạn vào secret của repo (các tuỳ chọn: [`action/action.yml`](action/action.yml)).
+
+## Đăng qua Zernio
+
+Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (đối tác đăng bài; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
+
+1. [Tạo tài khoản Zernio](https://zernio.link/nam-nguyen), kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
+2. Trong app mở tab **Đăng**, dán khoá (`sk_…` hoặc khoá giới hạn quyền `zrk_…`), bấm *Lưu và kiểm khoá*. Khoá được kiểm trước, dùng được mới lưu: dán nhầm khoá hỏng không đè khoá đang chạy. Khoá nằm ở `~/.lumreels/credentials.json` (hoặc đặt biến `ZERNIO_API_KEY`).
+3. Chọn video, tick tài khoản, với TikTok tự chọn ai được xem (không có sẵn, theo luật TikTok) và có cho bình luận, Duet, Stitch không, sửa chú thích (điền sẵn từ kịch bản), đăng ngay hoặc hẹn giờ, bấm **Đăng**. Gửi xong form tự xoá; bấm Đăng 2 lần cùng nội dung thì trả lại bài cũ, không đăng lần 2. Mỗi nền tảng hiện: đang đăng / đã đăng + link / lỗi + cách sửa. Thẻ video đã dựng cũng có nút **Đăng**.
+4. **Viết bằng AI**: cạnh ô chú thích, 1 lần bấm là AI viết chú thích ngắn cùng ngôn ngữ với video + 3 đến 6 hashtag, dùng đúng AI LumReels đang dùng (nhà cung cấp chọn ở *Kiểm tra máy*, hoặc Claude Code). Chọn video mà ô hashtag trống thì tự điền hashtag, không ghi đè chú thích bạn đã sửa. Chưa cấu hình AI: tab báo rõ và có nút mở *Kiểm tra máy*.
+5. **Dùng file video**: máy chưa dựng video nào, hoặc video làm ở chỗ khác? Bấm *Dùng file video* (dải video trống thì là nút *Chọn 1 file video trên máy*), chọn file `.mp4` hoặc `.mov` tối đa 1 GB. File được kiểm (đuôi, chữ ký file, ffprobe), lưu ở `~/.lumreels/publish-uploads/`, hiện trong dải video và đăng như video thường. Không cần khoá AI. CLI: `publish --file <đường dẫn>`; MCP: `publish_video` với `video: "file/<id>"` (xem `list_publish_videos`) hoặc `file` (đường dẫn tuyệt đối trong thư mục dữ liệu LumReels hoặc `OUTPUT_DIR`). Tiêu đề YouTube là dòng đầu chú thích nếu không đặt riêng.
+6. **Tự động đăng** (mặc định tắt): bật công tắc trong tab Đăng, tick tài khoản, chọn *ngay* hoặc giờ cố định mỗi ngày, nhãn AI. Từ đó mỗi video dựng từ mẫu render xong (khi app đang chạy) được AI viết chú thích + hashtag rồi đăng. TikTok không bao giờ bị chọn hộ quyền riêng tư: video vào hộp nháp TikTok (Creator Inbox), bạn bấm đăng trong app TikTok. Mạng khác đăng thẳng. Mỗi video chỉ tự đăng 1 lần (render lại không đăng lần 2, thử lại dùng đúng chú thích cũ và cùng Idempotency-Key); lỗi hiện ở mục *Đã gửi* kèm nút Đăng lại. Cài đặt lưu ở `~/.lumreels/publish-auto.json`. Video dựng bằng CLI không tự đăng.
+
+```bash
+node cli.mjs publish-accounts
+node cli.mjs publish <jobId> --platforms tiktok,youtube --hashtags "tien, meo" --consent --privacy SELF_ONLY --wait
+node cli.mjs publish <jobId> --accounts <id> --at 2026-12-20T19:00     # hẹn giờ (giờ máy)
+node cli.mjs publish --file ./clip.mp4 --platforms youtube --caption "Chào" --wait   # file .mp4/.mov bất kỳ trên máy
+node cli.mjs publish-status <postId>
+```
+
+Tool MCP: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI và MCP trả lời tiếng Anh, trừ khi `LUMREELS_LANG`/`LANG` bắt đầu bằng `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (thân là byte file + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI viết chú thích + hashtag), `GET|POST /api/publish/auto` (cài đặt tự động đăng), `POST /api/publish/auto/run` (đăng lại 1 video tự đăng bị lỗi; chỉ cho video đang có dòng lỗi), `POST /api/publish/resend` (đăng lại bài kẹt "Không rõ" với đúng khoá chống trùng cũ). Chú thích AI vừa giới hạn ký tự nhỏ nhất của các tài khoản chọn (X 280, Bluesky 300, tính cả hashtag) và viết cùng ngôn ngữ với nội dung video. Đăng TikTok cần `--consent` (bạn đã xem lại video và đồng ý đăng) và `--privacy` (ai được xem, chọn 1 mức `publish-accounts` liệt kê cho tài khoản đó; `--comments`, `--duet`, `--stitch` tắt nếu không thêm). MCP: `tiktokPrivacy`. Giới hạn Zernio: 25 bài/giờ mỗi tài khoản; TikTok 15 video trong 24 giờ trượt (quá thì Zernio giữ bài, tự đăng khi có chỗ). Thử tab khi chưa có khoá: `LUMREELS_ZERNIO_MOCK=1 npm start` (Zernio giả, không đăng thật; thêm `LUMREELS_CAPTION_MOCK=1` để AI viết chú thích giả).
 
 ## Cách hoạt động
 
