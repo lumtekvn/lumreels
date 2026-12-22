@@ -1,5 +1,5 @@
 {
-  "appVersion": "0.6.1",
+  "appVersion": "0.6.2",
   "tools": [
     {
       "name": "list_templates",
@@ -1377,6 +1377,145 @@
           "name",
           "files"
         ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_publish_accounts",
+      "title": "Social accounts (Zernio)",
+      "description": "TikTok / Instagram / YouTube / … accounts the user connected on zernio.com: id (use it in publish_video.accountIds), platform, name; ok=false means the account must be reconnected. TikTok accounts include tiktok.privacyLevels (allowed tiktokPrivacy values) and tiktok.interactions (false = the creator turned off comments/duet/stitch). Does not use up any posts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_publish_videos",
+      "title": "Videos ready to publish",
+      "description": "Videos that can be published with publish_video: built from a template (job/<id>), edits (edit/<id>) and files the user uploaded in the Publish tab (file/<id>). Newest first. Use ref as publish_video.video. Does not use up any posts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "publish_video",
+      "title": "Publish a video to social media",
+      "description": "Publish 1 FINISHED video to TikTok / Instagram Reels / YouTube Shorts / … through Zernio: uploads the file, creates the post, posts now or schedules it. This is a PUBLIC action: only call it when the user has clearly said which video to post, where, and with what caption. video: \"job/<jobId>\" (built from a template), \"edit/<editId>\" or \"file/<id>\" (a file uploaded in the Publish tab); OR file: an ABSOLUTE path to one .mp4/.mov file (≤ 1 GB, checked to be a real video) INSIDE the LumReels data folders (jobs, edits, publish-uploads) or OUTPUT_DIR; for a file elsewhere, the user uploads it in the app (Publish tab > Use a video file) and you use video \"file/<id>\", or run the CLI publish --file. Pass exactly one of the two. Choose targets with accountIds (see list_publish_accounts) or platforms (every usable account on that platform). Empty caption: taken from the video script. TikTok requires tiktokConsent=true (the user reviewed the video and agrees to post it) AND a tiktokPrivacy chosen by the USER (never choose it for them; allowed levels: list_publish_accounts). Comments/duet/stitch are off by default, only turn them on when the user wants. Returns postId + the status of each platform; call get_publish_status for the post links / errors + how to fix. Limits: 25 posts/hour per account; TikTok 15 videos/24 hours (over that, Zernio holds the post and publishes it later).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "video": {
+            "type": "string",
+            "pattern": "^(?:(?:job|edit|file)[/:])?[\\w-]{1,80}$"
+          },
+          "file": {
+            "description": "absolute path to a .mp4/.mov file inside the LumReels data folders / OUTPUT_DIR (instead of video)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "accountIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,80}$"
+            }
+          },
+          "platforms": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook",
+                "threads",
+                "twitter",
+                "linkedin",
+                "pinterest",
+                "bluesky",
+                "snapchat"
+              ]
+            }
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2200
+          },
+          "hashtags": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          "title": {
+            "description": "title (YouTube); defaults to the first line of the caption",
+            "type": "string",
+            "maxLength": 100
+          },
+          "scheduledFor": {
+            "description": "scheduled time, ISO 8601 WITH a time zone, e.g. 2026-12-20T19:00:00+07:00; empty = post now",
+            "type": "string"
+          },
+          "tiktokConsent": {
+            "type": "boolean"
+          },
+          "tiktokPrivacy": {
+            "description": "TikTok: who can watch. Required when posting to TikTok; the user chooses",
+            "type": "string",
+            "enum": [
+              "PUBLIC_TO_EVERYONE",
+              "MUTUAL_FOLLOW_FRIENDS",
+              "FOLLOWER_OF_CREATOR",
+              "SELF_ONLY"
+            ]
+          },
+          "tiktokAllowComment": {
+            "type": "boolean"
+          },
+          "tiktokAllowDuet": {
+            "type": "boolean"
+          },
+          "tiktokAllowStitch": {
+            "type": "boolean"
+          },
+          "aiLabel": {
+            "description": "label the post as AI-generated content (TikTok / YouTube / Instagram)",
+            "type": "boolean"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_publish_status",
+      "title": "Post status",
+      "description": "Status of each platform for 1 post sent with publish_video: pending (waiting for the scheduled time) / publishing / published + url / failed + error + fix (how to fix). retry=true: post again to the failed platforms. No postId: the 10 latest posts on this machine.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,80}$"
+          },
+          "retry": {
+            "type": "boolean"
+          }
+        },
         "$schema": "http://json-schema.org/draft-07/schema#"
       }
     }

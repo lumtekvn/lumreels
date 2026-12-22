@@ -1,6 +1,6 @@
 {
   "name": "lumreels",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Make a video from one sentence: 160+ styles, royalty-free synthesized music, voice-over that runs on your computer, MP4 in 9:16, 16:9, 4:3 or 3:4. Needs the free LumReels app installed.",
   "mcpServers": {
     "lumreels": {

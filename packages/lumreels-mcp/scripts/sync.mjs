@@ -51,6 +51,10 @@ const TOOLS_EN = {
   resume_job: 'Resume a failed job: re-render only the failed part and later ones without a new AI call, or have the AI rewrite a broken scene.',
   seller_check: 'Pre-export check of a Vietnamese shop video for TikTok Shop / Shopee: risky wording, product name in the voice-over, length, AI label. Warnings only.',
   make_seller_video: 'Vertical Vietnamese shop video from real product photos/clips: Vietnamese voice says the product name, prices in words, AI label. No AI cost.',
+  list_publish_accounts: 'List the social accounts (TikTok, Instagram, YouTube and more) you connected on Zernio.',
+  list_publish_videos: 'List the videos that can be published: rendered jobs, edits and files you uploaded.',
+  publish_video: 'Publish or schedule a video to your connected social accounts through Zernio, or send it as a TikTok draft.',
+  get_publish_status: 'Check whether a published or scheduled post went live on each account.',
 };
 
 // 1. version

@@ -28,6 +28,13 @@ function show(which) {
   if (which === 'publish' && !/^#publish(\/|$)/.test(location.hash)) history.replaceState(null, '', '#publish');
   if (which !== 'publish' && /^#publish(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : which === 'long' ? '#long' : location.pathname + location.search);
   window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab mở
+  // màn hẹp: thanh tab cuộn ngang (5 tab) → đưa tab đang chọn vào tầm nhìn, chỉ cuộn ngang thanh tab, không kéo trang
+  const nav = $('nav.tabs'); const cur = [...tabs].find((x) => x.dataset.tab === which);
+  if (nav && cur && nav.scrollWidth > nav.clientWidth) {
+    const n = nav.getBoundingClientRect(); const c = cur.getBoundingClientRect();
+    if (c.left < n.left + 16) nav.scrollLeft += c.left - n.left - 16;
+    else if (c.right > n.right - 24) nav.scrollLeft += c.right - n.right + 24;
+  }
 }
 tabs.forEach((x) => x.addEventListener('click', () => show(x.dataset.tab)));
 document.addEventListener('keydown', (e) => {
