@@ -542,5 +542,121 @@ server.registerTool('build_reels', {
   } catch (e) { return fail(e.message); }
 });
 
+// ---- Đăng lên mạng xã hội qua Zernio (publish/) ------------------------------------------------------------------
+// Khoá Zernio: người dùng nhập trong app (tab Đăng) hoặc biến ZERNIO_API_KEY. Đăng là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo đăng.
+const loadPublish = async () => ({ Z: await import('../publish/zernio.mjs'), P: await import('../publish/publish.mjs') });
+// Kết quả các tool đăng bài: tiếng Anh, trừ khi LUMREELS_LANG / LANG bắt đầu bằng "vi" (zernio.mjs outLang)
+const pubLang = () => (String(process.env.LUMREELS_LANG || process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || '').trim().toLowerCase().startsWith('vi') ? 'vi' : 'en');
+const pubFail = async (e) => {
+  const { Z } = await loadPublish();
+  const vi = pubLang() === 'vi';
+  const m = Z.errText(e, pubLang());
+  return fail(
+    e?.code === 'tiktok_consent' ? (vi ? 'TikTok bắt buộc người dùng xác nhận đã xem lại video và đồng ý đăng. Hỏi người dùng; đồng ý thì gọi lại với tiktokConsent=true. (mã: tiktok_consent)'
+      : 'TikTok requires the user to confirm they reviewed the video and agree to post it. Ask the user; if they agree, call again with tiktokConsent=true. (code: tiktok_consent)')
+      : e?.code === 'tiktok_privacy' ? (vi ? `${m} Hỏi người dùng ai được xem (KHÔNG tự chọn): các mức tài khoản cho phép có trong list_publish_accounts (tiktok.privacyLevels), rồi gọi lại với tiktokPrivacy. (mã: tiktok_privacy)`
+        : `${m} Ask the user who can watch (do NOT choose for them): the allowed levels are in list_publish_accounts (tiktok.privacyLevels); then call again with tiktokPrivacy. (code: tiktok_privacy)`)
+        : e?.code ? `${m} (${vi ? 'mã' : 'code'}: ${e.code})` : m);
+};
+/** Thư mục publish_video.file được đọc: dữ liệu LumReels (jobs, edits, publish-uploads) + OUTPUT_DIR. Ngoài ra: tải lên trong app / CLI --file. */
+async function publishRoots() {
+  const { JOBS } = await import('../generator/jobs.mjs');
+  const { config } = await import('../generator/config.mjs');
+  const { uploadsDir } = await import('../publish/uploads.mjs');
+  let EDITS = null;
+  try { ({ EDITS } = await import('../edit/jobs.mjs')); } catch { /* chưa cài phần edit */ }
+  return [JOBS, EDITS, uploadsDir(), config.outputDir()].filter(Boolean);
+}
+
+server.registerTool('list_publish_accounts', {
+  title: 'Tài khoản mạng xã hội (Zernio)',
+  description: 'Tài khoản TikTok / Instagram / YouTube / … người dùng đã kết nối trên zernio.com: id (dùng cho publish_video.accountIds), nền tảng, tên, ok=false nghĩa là cần kết nối lại. TikTok kèm tiktok.privacyLevels (mức tiktokPrivacy được chọn) và tiktok.interactions (false = creator đã tắt bình luận/duet/stitch). Không tốn lượt đăng.',
+  inputSchema: {},
+}, async () => {
+  try {
+    const { Z } = await loadPublish();
+    const accounts = await Z.listAccounts();
+    for (const a of accounts) {
+      if (a.platform !== 'tiktok' || !a.ok) continue;
+      try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: Z.errText(e, pubLang()) }; }
+    }
+    return { content: [json({ key: Z.keyInfo(), accounts })] };
+  } catch (e) { return pubFail(e); }
+});
+
+server.registerTool('list_publish_videos', {
+  title: 'Video đăng được',
+  description: 'Video đăng được qua publish_video: dựng từ mẫu (job/<id>), edit (edit/<id>) và file người dùng đã tải lên ở tab Đăng (file/<id>). Mới trước. Dùng ref làm publish_video.video. Không tốn lượt đăng.',
+  inputSchema: { limit: z.number().int().min(1).max(60).optional() },
+}, async ({ limit }) => {
+  try {
+    const { P } = await loadPublish();
+    const list = await P.listVideos({ limit: limit || 20 });
+    return { content: [json(list.map((v) => ({ ref: v.ref, kind: v.kind, title: v.title, durationS: v.durationS, aspect: v.aspect, createdAt: v.createdAt })))] };
+  } catch (e) { return pubFail(e); }
+});
+
+server.registerTool('publish_video', {
+  title: 'Đăng video lên mạng xã hội',
+  description: [
+    'Đăng 1 video ĐÃ DỰNG XONG lên TikTok / Instagram Reels / YouTube Shorts / … qua Zernio: tải file lên, tạo bài, đăng ngay hoặc hẹn giờ.',
+    'Đây là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo rõ đăng video nào, lên đâu, chú thích gì.',
+    'video: "job/<jobId>" (dựng từ mẫu), "edit/<editId>" hoặc "file/<id>" (file đã tải lên ở tab Đăng); HOẶC file: đường dẫn TUYỆT ĐỐI tới 1 file .mp4/.mov (≤ 1 GB, kiểm là video thật) NẰM TRONG thư mục dữ liệu LumReels (jobs, edits, publish-uploads) hoặc OUTPUT_DIR; file ở chỗ khác: người dùng tải lên trong app (tab Đăng > Dùng file video) rồi dùng video "file/<id>", hoặc chạy CLI publish --file. Đưa đúng 1 trong 2. Chọn đích bằng accountIds (xem list_publish_accounts) hoặc platforms (mọi tài khoản dùng được của nền tảng đó).',
+    'caption bỏ trống: lấy từ kịch bản của video. TikTok bắt buộc tiktokConsent=true (người dùng đã xem lại video và đồng ý đăng)',
+    'VÀ tiktokPrivacy do NGƯỜI DÙNG chọn (không tự chọn hộ; mức được phép: list_publish_accounts). Bình luận/duet/stitch mặc định tắt, chỉ bật khi người dùng muốn.',
+    'Trả postId + trạng thái từng nền tảng; gọi get_publish_status để xem link bài / lỗi + cách sửa. Giới hạn: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).',
+  ].join(' '),
+  inputSchema: {
+    video: z.string().regex(/^(?:(?:job|edit|file)[/:])?[\w-]{1,80}$/).optional(),
+    file: z.string().min(1).max(1000).optional().describe('đường dẫn tuyệt đối tới file .mp4/.mov trong thư mục dữ liệu LumReels / OUTPUT_DIR (thay cho video)'),
+    accountIds: z.array(z.string().regex(/^[\w-]{1,80}$/)).max(20).optional(),
+    platforms: z.array(z.enum(['tiktok', 'instagram', 'youtube', 'facebook', 'threads', 'twitter', 'linkedin', 'pinterest', 'bluesky', 'snapchat'])).max(10).optional(),
+    caption: z.string().max(2200).optional(),
+    hashtags: z.array(z.string().max(60)).max(30).optional(),
+    title: z.string().max(100).optional().describe('tiêu đề (YouTube); mặc định dòng đầu chú thích'),
+    scheduledFor: z.string().optional().describe('giờ hẹn ISO 8601 CÓ múi giờ, vd 2026-12-20T19:00:00+07:00; bỏ trống = đăng ngay'),
+    tiktokConsent: z.boolean().optional(),
+    tiktokPrivacy: z.enum(['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY']).optional().describe('TikTok: ai được xem. Bắt buộc khi có TikTok; người dùng chọn'),
+    tiktokAllowComment: z.boolean().optional(),
+    tiktokAllowDuet: z.boolean().optional(),
+    tiktokAllowStitch: z.boolean().optional(),
+    aiLabel: z.boolean().optional().describe('gắn nhãn nội dung làm bằng AI (TikTok / YouTube / Instagram)'),
+  },
+}, async (a) => {
+  try {
+    const { Z, P } = await loadPublish();
+    const lang = pubLang(); const L = (vi, en) => (lang === 'en' ? en : vi);
+    if (!a.video === !a.file) return fail(L('Đưa đúng 1 trong 2: video (job/<id>, edit/<id>, file/<id>) hoặc file (đường dẫn tuyệt đối tới .mp4/.mov).', 'Pass exactly one of: video (job/<id>, edit/<id>, file/<id>) or file (absolute path to an .mp4/.mov).'));
+    if (a.file && !path.isAbsolute(a.file)) return fail(L('file phải là đường dẫn tuyệt đối (vd. C:\\Videos\\clip.mp4 hoặc /Users/me/clip.mp4).', 'file must be an absolute path (e.g. C:\\Videos\\clip.mp4 or /Users/me/clip.mp4).'));
+    let ids = a.accountIds || [];
+    if (a.platforms?.length) {
+      const list = await Z.listAccounts();
+      const got = list.filter((x) => a.platforms.includes(x.platform) && x.ok);
+      const missing = a.platforms.filter((p) => !got.some((x) => x.platform === p));
+      if (missing.length) return fail(L(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio. Người dùng cần kết nối trên zernio.com (gọi list_publish_accounts để xem).`,
+        `No usable ${missing.join(', ')} account on Zernio. The user needs to connect it on zernio.com (call list_publish_accounts to see the accounts).`));
+      ids = [...new Set([...ids, ...got.map((x) => x.id)])];
+    }
+    const r = await P.publishVideo({ ...(a.file ? { file: a.file, fileRoots: await publishRoots() } : { video: a.video }), accountIds: ids, caption: a.caption, hashtags: a.hashtags, title: a.title, scheduledFor: a.scheduledFor, tiktokConsent: a.tiktokConsent === true,
+      tiktokPrivacy: a.tiktokPrivacy, tiktokAllowComment: a.tiktokAllowComment === true, tiktokAllowDuet: a.tiktokAllowDuet === true, tiktokAllowStitch: a.tiktokAllowStitch === true,
+      aiLabel: a.aiLabel === true, source: 'mcp' }, { lang });
+    return { content: [json({ ...Z.localizePost(r, lang), next: r.scheduledFor ? L('Đã hẹn giờ. Gọi get_publish_status sau giờ hẹn.', 'Scheduled. Call get_publish_status after the scheduled time.')
+      : L('Đang đăng. Gọi get_publish_status sau ~30 giây để lấy link / lỗi.', 'Publishing. Call get_publish_status in about 30 seconds for the links or errors.') })] };
+  } catch (e) { return pubFail(e); }
+});
+
+server.registerTool('get_publish_status', {
+  title: 'Trạng thái bài đăng',
+  description: 'Trạng thái từng nền tảng của 1 bài đã gửi qua publish_video: pending (chờ giờ) / publishing / published + url / failed + error + fix (cách sửa). retry=true: đăng lại các nền tảng lỗi. Không có postId: 10 bài gần nhất trên máy này.',
+  inputSchema: { postId: z.string().regex(/^[\w-]{1,80}$/).optional(), retry: z.boolean().optional() },
+}, async ({ postId, retry }) => {
+  try {
+    const { Z, P } = await loadPublish();
+    const lang = pubLang();
+    if (!postId) return { content: [json(P.listPosts(10).map((r) => Z.localizePost(r, lang)))] };
+    return { content: [json(Z.localizePost(retry ? await P.retry(postId) : await P.refreshPost(postId), lang))] };
+  } catch (e) { return pubFail(e); }
+});
+
 await server.connect(new StdioServerTransport());
 console.error('[lumreels mcp] sẵn sàng (stdio)');
