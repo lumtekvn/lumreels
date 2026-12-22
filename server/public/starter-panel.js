@@ -137,7 +137,7 @@
       list.forEach((s, i) => {
         const on = s.id === draft.id;
         const b = h('button.sp-card' + (on ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', id: `${P}Card-${s.id}`, 'data-id': s.id },
-          h('span.sp-th', {}, s.thumb ? h('img', { src: s.thumb, alt: '', width: '72', height: '128', loading: 'lazy' }) : null, on ? h('span.sp-ck', { icon: CHECK, 'aria-hidden': 'true' }) : null),
+          h('span.sp-th', {}, s.thumb ? h('img', { src: (I.lang === 'en' && s.thumbEn) || s.thumb, alt: '', width: '72', height: '128', loading: 'lazy' }) : null, on ? h('span.sp-ck', { icon: CHECK, 'aria-hidden': 'true' }) : null),
           h('span.sp-nm', {}, s.name[I.lang] || s.name.vi));
         b.addEventListener('click', () => choose(s));
         b.addEventListener('keydown', (e) => {

@@ -205,7 +205,7 @@ class Studio {
     const j = this.job; const v = this.store.view;
     const name = j?.sourceName || this.id || '';
     this.tName.textContent = name; this.tName.title = name;
-    const style = j?.styleName || j?.style || '';
+    const style = (I.lang === 'en' && j?.styleNameEn) || j?.styleName || j?.style || '';
     this.tSub.textContent = [v?.keepAll ? t('st.fromReel') : style, v ? fmtDur(v.duration) : ''].filter(Boolean).join(' · ');
     // nguồn là reel (Sửa tiếp trong Studio): link quay về video đó ở tab Dựng từ mẫu
     const reel = v?.reel || j?.reel;

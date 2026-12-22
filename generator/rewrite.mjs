@@ -30,8 +30,10 @@ export function guidanceForRewrite(id, lang = 'vi') {
   return { title, narration, lang: g.lang, text: keep.join('\n\n') };
 }
 
-export function buildRewritePrompt({ templateId, content, durationS, guidanceLang = 'auto' }) {
+export function buildRewritePrompt({ templateId, content, durationS, guidanceLang = 'auto', notesLang = null }) {
   const lang = detectLang(content); // kịch bản = chữ trên màn → cùng ngôn ngữ nội dung người dùng
+  const nl = notesLang === 'en' || notesLang === 'vi' ? notesLang : lang; // ghi chú cho người dùng đọc: theo ngôn ngữ giao diện (REST gửi uiLang), không có thì theo nội dung
+  const notesRule = nl === 'en' ? ' Phần <ghi_chu> viết tiếng Anh.' : ' Phần <ghi_chu> viết tiếng Việt.';
   const pref = normGuidanceLang(guidanceLang); // bản guidance đọc: auto = theo nội dung | vi | en
   const g = guidanceForRewrite(templateId, pref === 'auto' ? lang : pref);
   const D = durationS;
@@ -44,7 +46,7 @@ export function buildRewritePrompt({ templateId, content, durationS, guidanceLan
 ## Luật (bắt buộc)
 - Giữ đúng ý chính, MỌI con số, tên thương hiệu/kênh và CTA người dùng đưa. Không đổi số, không thêm số liệu thật (giá, lãi suất, thống kê) mà người dùng không đưa. Cần phép tính thì tính từ số người dùng đưa và ghi rõ "giả định" nếu phải tự đặt.
 - Tên thương hiệu, sản phẩm, kênh người dùng nêu phải còn nguyên ở ít nhất 1 ô (ô quá ngắn thì đặt vào ô khác hợp hơn, không bỏ hẳn).
-- ${lang === 'en' ? `Nội dung là tiếng Anh: viết kịch bản bằng TIẾNG ANH tự nhiên, câu ngắn, hợp giọng mẫu; không dịch sang tiếng Việt${g.lang === 'vi' ? ' (guidance dưới chưa có bản tiếng Anh: nhãn/ví dụ tiếng Việt trong đó chỉ để hiểu định dạng ô, đổi sang cụm tiếng Anh tương đương)' : ''}. Tên ô giữ đúng như §3. Phần <ghi_chu> viết tiếng Việt.` : `Viết tiếng Việt đủ dấu, câu ngắn, hợp giọng mẫu.${g.lang === 'en' ? ' Guidance dưới là bản tiếng Anh chỉ để hiểu định dạng ô: giá trị các ô vẫn viết tiếng Việt, tên ô giữ đúng như §3.' : ''}`}
+- ${lang === 'en' ? `Nội dung là tiếng Anh: viết kịch bản bằng TIẾNG ANH tự nhiên, câu ngắn, hợp giọng mẫu; không dịch sang tiếng Việt${g.lang === 'vi' ? ' (guidance dưới chưa có bản tiếng Anh: nhãn/ví dụ tiếng Việt trong đó chỉ để hiểu định dạng ô, đổi sang cụm tiếng Anh tương đương)' : ''}. Tên ô giữ đúng như §3.${notesRule}` : `Viết tiếng Việt đủ dấu, câu ngắn, hợp giọng mẫu.${g.lang === 'en' ? ' Guidance dưới là bản tiếng Anh chỉ để hiểu định dạng ô: giá trị các ô vẫn viết tiếng Việt, tên ô giữ đúng như §3.' : ''}${nl === 'en' ? notesRule : ''}`}
 - Bám §3 "Ô nội dung": đúng tên ô, đúng giới hạn ký tự/in hoa của từng ô; ô bắt buộc phải có. Nội dung thiếu ô bắt buộc thì tự đặt hợp lý theo chính nội dung đó và nói trong phần ghi chú.
 - KHÔNG chép chữ ở cột "Ví dụ" của §3 hay ví dụ nào trong guidance: chúng chỉ để hiểu định dạng.
 - Nội dung không hợp mẫu (xem §2 "Không hợp") thì vẫn viết bản gần nhất có thể và nói rõ trong ghi chú.
@@ -83,7 +85,8 @@ function validate(input) {
   const content = String(input.content || '').trim();
   if (content.length < 10) throw new Error('Nội dung quá ngắn để viết lại (tối thiểu 10 ký tự)');
   if (content.length > REWRITE_MAX_CHARS) throw new Error(`Nội dung quá dài (tối đa ${REWRITE_MAX_CHARS} ký tự)`);
-  return { templateId, content, durationS: parseDuration(input.durationS), guidanceLang: normGuidanceLang(input.guidanceLang) };
+  const ui = String(input.uiLang || input.notesLang || '').toLowerCase();
+  return { templateId, content, durationS: parseDuration(input.durationS), guidanceLang: normGuidanceLang(input.guidanceLang), notesLang: ui === 'en' || ui === 'vi' ? ui : null };
 }
 
 /** auto → api (có ANTHROPIC_API_KEY) → claude (có lệnh claude) → null (chưa cấu hình). */

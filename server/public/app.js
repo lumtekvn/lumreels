@@ -504,7 +504,7 @@
     try {
       const r = await fetch('/api/rewrite', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ templateId: selected.id, content: $('#content').value, durationS: dur, guidanceLang: glang }),
+        body: JSON.stringify({ templateId: selected.id, content: $('#content').value, durationS: dur, guidanceLang: glang, uiLang: window.I18N?.lang }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || t('err.status', { s: r.status }));
@@ -627,12 +627,24 @@
     box.replaceChildren(...frag);
   }
 
+  /** Tên ô thô "tieu_de_nho:" → nhãn người đọc theo ngôn ngữ giao diện (slot-labels.js: khoá slot.<tên>). Số cuối giữ lại: cau_2 → "Câu 2". */
+  function slotLabel(key) {
+    const m = /^(.*?)(?:_(\d{1,2}))?$/.exec(key); const base = m[1]; const n = m[2] ? ' ' + m[2] : '';
+    const k = 'slot.' + base; const v = t(k);
+    if (v !== k) return v + n;
+    const h = base.replace(/_+/g, ' ');
+    return h.charAt(0).toUpperCase() + h.slice(1) + n;
+  }
+  /** Chỉ đổi dòng bắt đầu bằng tên ô (có "_" hoặc có trong bảng), không đụng câu thường của người dùng. */
+  const formatSlots = (s) => String(s ?? '').replace(/^([ \t]*(?:[-•*][ \t]*)?)([a-z][a-z0-9_]{1,40})([ \t]*):/gm,
+    (all, pre, key, sp) => (key.includes('_') || t('slot.' + key) !== 'slot.' + key ? `${pre}${slotLabel(key)}${sp}:` : all));
+
   function jobHtml(j) {
     const running = RUNNING.includes(j.status);
     const media = j.links?.mp4
       ? `<video src="${j.links.mp4}" controls playsinline preload="metadata"></video>`
       : j.links?.preview ? `<img src="${j.links.preview}?v=${encodeURIComponent(j.updatedAt)}" alt="${esc(t('job.previewAlt'))}">`
-      : `<span>${esc(t(running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
+      : `<span${j.status === 'queued' ? ` title="${esc(t('job.queuedTip'))}"` : ''}>${esc(t(j.status === 'queued' ? 'job.queued' : running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
     const last = (j.log || []).slice(-1)[0] || '';
     const out = j.output ? `${j.output.width}×${j.output.height} · ${j.output.fps} · ${Number(j.output.duration).toFixed(1)}s` : '';
     const ar = RATIO_DIMS[j.aspect] ? j.aspect : '9:16';
@@ -645,7 +657,7 @@
         ${j.status === 'scheduled' ? `<div class="cost">${esc(t('job.at', { t: fmtTime(j.runAt) }))}</div>` : ''}
         ${j.usage ? `<div class="cost">${esc(t(j.usage.costUSD == null ? 'job.apiNoCost' : 'job.api', { i: (j.usage.inputTokens / 1000).toFixed(1), o: (j.usage.outputTokens / 1000).toFixed(1), c: Number(j.usage.costUSD || 0).toFixed(3) }))}${j.usage.provider ? ' · ' + esc(j.usage.provider) : ''}</div>` : ''}
         ${j.output?.exported ? `<div class="cost">${esc(t('job.exported', { p: j.output.exported }))}</div>` : ''}
-        <div class="content">${esc(j.content)}</div>
+        <div class="content">${esc(formatSlots(j.content))}</div>
         ${running && last ? `<div class="jid">${esc(last)}</div>` : ''}
         ${j.status === 'error' ? `<div class="errmsg">${esc(j.error || t('job.errUnknown'))}${resumeBtn(j) ? '' : esc(t('job.errTail'))}</div>` : ''}
         ${resumeNote(j)}

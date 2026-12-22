@@ -860,7 +860,7 @@ function aiTray({ editId, lines, current, onInsert, body }) {
     try {
       const cur = typeof current === 'function' ? current() : current;
       const r = await fetch(`/api/edits/${encodeURIComponent(editId)}/broll/ai`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: sig,
-        body: JSON.stringify({ clips: clips.map((c) => (c.kind === 'yt' ? { kind: 'yt', id: c.id, title: (c.title || '').slice(0, 300) } : c.kind === 'mine' ? { kind: 'mine', name: c.name, title: (c.title || '').slice(0, 300) } : { kind: 'stock', provider: c.provider, id: c.id, title: (c.title || '').slice(0, 300) })), lines: (typeof lines === 'function' ? lines() : lines) || undefined, broll: cur || undefined }) });
+        body: JSON.stringify({ clips: clips.map((c) => (c.kind === 'yt' ? { kind: 'yt', id: c.id, title: (c.title || '').slice(0, 300) } : c.kind === 'mine' ? { kind: 'mine', name: c.name, title: (c.title || '').slice(0, 300) } : { kind: 'stock', provider: c.provider, id: c.id, title: (c.title || '').slice(0, 300) })), lines: (typeof lines === 'function' ? lines() : lines) || undefined, broll: cur || undefined, uiLang: window.I18N?.lang === 'en' ? 'en' : 'vi' }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 409 && j.llmOff) {
         prog.remove(); st.textContent = '';

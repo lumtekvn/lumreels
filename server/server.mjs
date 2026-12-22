@@ -321,7 +321,7 @@ const server = http.createServer(async (req, res) => {
       if (String(body.content || '').length > REWRITE_MAX_CHARS) return send(res, 413, { error: `Nội dung quá dài (tối đa ${REWRITE_MAX_CHARS} ký tự)` });
       rewriteBusy = true;
       try {
-        const r = await rewriteScript({ templateId: body.templateId, content: body.content, durationS: body.durationS, guidanceLang: body.guidanceLang });
+        const r = await rewriteScript({ templateId: body.templateId, content: body.content, durationS: body.durationS, guidanceLang: body.guidanceLang, uiLang: body.uiLang });
         console.log(`[rewrite] mẫu ${r.templateId}, ${r.durationS}s, ${r.engine}${r.fallbackFrom ? ' (sau khi ' + r.fallbackFrom + ')' : ''}`);
         return send(res, 200, r);
       } catch (e) {
@@ -445,6 +445,8 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/ref/') && USE_REF) return serveFile(req, res, path.join(TEMPLATES, 'ref'), p.slice(5));
     m = /^\/demo\/(\d{3}\.(?:mp4|webp))$/.exec(p);
     if (m) return serveFile(req, res, DEMO, m[1]);
+    m = /^\/starter-thumbs\/([a-z][a-z0-9-]{1,31})\.en\.webp$/.exec(p);
+    if (m) return serveFile(req, res, path.join(STARTERS_DIR, m[1]), 'thumb-en.webp');
     m = /^\/starter-thumbs\/([a-z][a-z0-9-]{1,31})\.webp$/.exec(p);
     if (m) return serveFile(req, res, path.join(STARTERS_DIR, m[1]), 'thumb.webp');
     m = /^\/thumbs\/(\d{3}\.webp)$/.exec(p);

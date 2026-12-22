@@ -92,6 +92,7 @@ const AiBody = z.object({
   clips: z.array(z.object({ kind: z.enum(['yt', 'stock', 'mine']), id: z.string().max(20).optional(), name: z.string().max(90).optional(), provider: z.enum(['pexels', 'pixabay']).optional(), title: z.string().max(300).optional() }).strict()).max(20),
   lines: z.array(z.object({ start: z.number().finite().min(0).max(36000), end: z.number().finite().min(0).max(36000), text: z.string().max(400) }).passthrough()).max(2000).optional(),
   broll: z.unknown().optional(),
+  uiLang: z.enum(['vi', 'en']).optional(),
 }).strict();
 
 /** Trả true nếu đã xử lý route. */
@@ -276,7 +277,7 @@ export async function handleBrollRoute(req, res, p, url, { send, readBody, serve
       const taken = await withFrame(edl, () => currentBroll(body.broll, edl, dir)) || [];
       const view = await withFrame(edl, () => ({ duration: outputDuration(timelineOf(edl)), lines: manualView(edl, {}).captions.lines }));
       const lines = cleanLines(pb.data.lines || view.lines);
-      send(res, 202, { job: startAiJob({ editId: id, refs, lines, duration: view.duration, taken }, { llm: ai.llm, engine: ai.engine }) });
+      send(res, 202, { job: startAiJob({ editId: id, refs, lines, duration: view.duration, taken, lang: pb.data.uiLang || 'vi' }, { llm: ai.llm, engine: ai.engine }) });
       return true;
     }
     m = /^\/api\/edits\/([\w-]{1,80})\/broll\/(suggest|fetch)$/.exec(p);

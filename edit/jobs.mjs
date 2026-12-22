@@ -428,6 +428,7 @@ export function editView(id, { withLog = true, urlBase = `/edits/${id}` } = {}) 
     ...job,
     ratio: (() => { try { return frameOf(readJson(path.join(dir, 'edl.json')) || job.ratio || '9:16').ratio; } catch { return job.ratio || '9:16'; } })(),
     styleName: (() => { try { return loadStyle(job.style).name; } catch { return job.style; } })(),
+    styleNameEn: (() => { try { const s = loadStyle(job.style); return s.nameEn || s.name; } catch { return job.style; } })(), // giao diện EN
     steps: STEPS,
     fixes: result.checks?.fixes || [],
     revisions: (state.revisions || []).map((r) => ({ ...r, url: r.out && /^out-r\d{1,4}\.mp4$/.test(r.out) && has(r.out) ? `${urlBase}/${r.out}?v=${stamp(r.out)}` : null })),

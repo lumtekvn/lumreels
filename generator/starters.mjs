@@ -31,7 +31,8 @@ export function getStarter(id) {
   if (typeof id !== 'string' || !ID_RE.test(id)) return null;
   return loadStarters().find((s) => s.id === id) || null;
 }
-export const starterThumb = (id) => path.join(STARTERS_DIR, id, 'thumb.webp');
+/** Ảnh thẻ: thumb.webp (chữ mẫu tiếng Việt) · thumb-en.webp (chữ mẫu tiếng Anh, cho giao diện EN). */
+export const starterThumb = (id, lang = 'vi') => path.join(STARTERS_DIR, id, lang === 'en' ? 'thumb-en.webp' : 'thumb.webp');
 
 /** Bản công khai cho UI / CLI / MCP. */
 export function publicStarters() {
@@ -39,6 +40,7 @@ export function publicStarters() {
     id: s.id, templateId: s.templateId, name: s.name, blurb: s.blurb, labels: s.labels, defaults: s.defaults,
     durationS: s.durationS, aspect: '9:16', music: s.music, limits: STARTER_LIMITS,
     thumb: fs.existsSync(starterThumb(s.id)) ? `/starter-thumbs/${s.id}.webp` : null,
+    thumbEn: fs.existsSync(starterThumb(s.id, 'en')) ? `/starter-thumbs/${s.id}.en.webp` : null,
   }));
 }
 

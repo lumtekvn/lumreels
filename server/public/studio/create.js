@@ -391,9 +391,10 @@ async function poll() {
 function paintBuild(v) {
   const busy = ['queued', 'running'].includes(v.status);
   $('#crBuildName').textContent = v.sourceName || v.id;
-  $('#crBuildSub').textContent = `${v.styleName || v.style || ''}`;
+  $('#crBuildSub').textContent = viewStyleName(v) || '';
   const st = $('#crBuildStatus'); st.className = 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run');
   st.textContent = v.status === 'queued' ? t('ed.waitTurn') : stLabel(v.status);
+  st.title = v.status === 'queued' ? t('ed.waitTip') : '';
   const steps = v.steps || []; const i = Math.max(0, Math.min(steps.length - 1, v.stepIndex ?? 0));
   const p = v.status === 'done' ? 100 : busy ? Math.min(100, ((i + (v.pct || 0) / 100) / Math.max(1, steps.length)) * 100) : 0;
   $('#crBuildBar').style.transform = `scaleX(${p / 100})`;
@@ -416,7 +417,7 @@ async function loadList() {
   // có bản đã xuất → app.js có thể hiện gợi ý gắn sao (1 lần)
   if (S.list.some((v) => v.status === 'done' && v.links?.out)) window.dispatchEvent(new CustomEvent('lumreels:video-done'));
 }
-const viewStyleName = (v) => { const s = styleById(v.style); return s ? styleName(s) : v.styleName || v.style; };
+const viewStyleName = (v) => { const s = styleById(v.style); return s ? styleName(s) : (I.lang === 'en' && v.styleNameEn) || v.styleName || v.style; };
 function renderList() {
   const list = S.list || [];
   $('#crCount').textContent = list.length ? String(list.length) : '';
@@ -433,7 +434,7 @@ function renderList() {
     meta.append(el('b', null, v.sourceName || v.id), el('span', 's', viewStyleName(v)));
     const foot = el('span', 'f');
     const busy = ['queued', 'running'].includes(v.status);
-    foot.append(el('span', 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run'), busy && v.action !== 'edit' ? t('st.publishing') : stLabel(v.status)));
+    foot.append(el('span', 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run'), v.status === 'queued' ? t('ed.waitList') : busy && v.action !== 'edit' ? t('st.publishing') : stLabel(v.status), v.status === 'queued' ? { title: t('ed.waitTip') } : undefined));
     const nr = (v.revisions || []).length;
     if (nr) foot.append(el('span', 'v mono', `r${nr}`));
     meta.append(foot);
