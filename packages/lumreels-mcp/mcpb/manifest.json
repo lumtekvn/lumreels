@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lumreels",
   "display_name": "LumReels",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Turn text into vertical 9:16 MP4 reels with 160+ styles, rendered on your own computer.",
   "long_description": "Launcher for the LumReels app (https://github.com/lumtekvn/lumreels). It finds LumReels on this computer (LUMREELS_DIR, %LOCALAPPDATA%\\LumReels\\app or ~/.lumreels/app) and runs its MCP server. If LumReels is not installed yet, every tool replies with install instructions; nothing is downloaded or installed by this extension.",
   "author": {
@@ -121,6 +121,22 @@
     {
       "name": "build_reels",
       "description": "Build reels from the chosen clips of a long video."
+    },
+    {
+      "name": "list_publish_accounts",
+      "description": "List the social accounts (TikTok, Instagram, YouTube and more) you connected on Zernio."
+    },
+    {
+      "name": "list_publish_videos",
+      "description": "List the videos that can be published: rendered jobs, edits and files you uploaded."
+    },
+    {
+      "name": "publish_video",
+      "description": "Publish or schedule a video to your connected social accounts through Zernio, or send it as a TikTok draft."
+    },
+    {
+      "name": "get_publish_status",
+      "description": "Check whether a published or scheduled post went live on each account."
     }
   ],
   "tools_generated": false,
