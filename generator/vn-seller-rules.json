@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "updated": "2026-12-18",
+  "about": "Danh sách luật cho bộ soát 'Video bán hàng' (generator/vn-seller.mjs). Chỉ CẢNH BÁO, không chặn xuất. Đây là gợi ý tham khảo, CHƯA có luật sư duyệt. Sửa tay được: thêm cụm từ vào 'phrases[].patterns' (viết thường, có dấu; khoảng trắng khớp mọi khoảng trắng). Mỗi luật phải ghi 'sources' trỏ vào mục 'sources' bên dưới.",
+  "disclaimer": {
+    "vi": "Gợi ý tham khảo, chưa phải tư vấn pháp lý. Người bán tự chịu trách nhiệm về nội dung quảng cáo.",
+    "en": "For reference only, not legal advice. Sellers are responsible for their own ad content."
+  },
+  "sources": {
+    "luat-qc-2012-d8k11": {
+      "title": "Luật Quảng cáo 16/2012/QH13, Điều 8 khoản 11 (cấm dùng 'nhất', 'duy nhất', 'tốt nhất', 'số một'... khi không có tài liệu hợp pháp chứng minh); Thông tư 10/2013/TT-BVHTTDL hướng dẫn tài liệu chứng minh",
+      "url": "https://lsvn.vn/quy-dinh-ve-tai-lieu-chung-minh-khi-quang-cao-su-dung-tu-nhat-duy-nhat-tot-nhat-so-mot-a173667.html",
+      "accessed": "2026-12-18",
+      "note": "Luật sửa đổi Luật Quảng cáo 75/2025/QH15 (hiệu lực 01/01/2026) có sửa Điều 8; chưa kiểm khoản 11 có đổi không. Cần luật sư."
+    },
+    "nd-15-2018-d27": {
+      "title": "Nghị định 15/2018/NĐ-CP, Điều 27: quảng cáo thực phẩm bảo vệ sức khoẻ phải có khuyến cáo 'Thực phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh'",
+      "url": "https://thuvienphapluat.vn/hoi-dap-phap-luat/thuc-pham-bao-ve-suc-khoe-co-phai-dang-ky-noi-dung-truoc-khi-quang-cao-khong-138027514.html",
+      "accessed": "2026-12-18",
+      "note": "Nguồn thứ cấp nêu rõ cho báo nói/báo hình; áp dụng cho video mạng xã hội cần luật sư xác nhận. Bộ Y tế đang trình sửa Nghị định 15."
+    },
+    "tiktok-shop-vn-2025": {
+      "title": "TikTok Shop Seller University VN: chính sách nội dung không lôi cuốn/lặp lại (25/09/2025), chữ overlay không tính là nhắc sản phẩm (10/10/2025), giới hạn đăng (19/01/2026), nội dung ảnh tĩnh/slide (24/04/2026)",
+      "url": "https://seller-vn.tiktok.com/university/essay?default_language=en&knowledge_id=8831988245645057",
+      "accessed": "2026-12-17",
+      "note": "Trang chính chủ, trích trong _final/54-feature-research/06-thi-truong-vn.md mục 3."
+    },
+    "tiktok-aigc-bigseller": {
+      "title": "TikTok Shop AIGC: bắt buộc nhãn AIGC; cấm AI giả nhân vật có thẩm quyền (bác sĩ...), cấm mô phỏng kết quả giả (mịn da, mọc tóc), cấm làm sai sản phẩm",
+      "url": "https://www.bigseller.com/blog/articleDetails/tao-noi-dung-san-pham-bang-ai-shopee-tiktok-shop.5215.htm",
+      "accessed": "2026-12-17",
+      "note": "Bên thứ ba, độ chắc trung bình; cần đối chiếu Seller Center."
+    },
+    "shopee-sg-ai-label": {
+      "title": "Shopee Video (trang Singapore): phải bật nhãn AI-generated trước khi đăng; không khai báo bị 12 điểm phạt + gỡ video; cấm AI dựng câu chuyện giả, cấm phóng đại kết quả",
+      "url": "https://help.shopee.sg/portal/10/article/201777",
+      "accessed": "2026-12-17",
+      "note": "Trang Shopee SG; áp dụng ở Shopee VN CHƯA XÁC MINH."
+    },
+    "nd-142-2026-d18": {
+      "title": "Nghị định 142/2026/NĐ-CP, Điều 18 (hiệu lực 01/05/2026): gắn nhãn dễ nhận biết cho nội dung AI (a) mô phỏng ngoại hình/giọng người thật, (b) tái hiện sự kiện thật; nhãn là ký hiệu/dòng chữ cố định trên khung hình hoặc thông báo bằng lời ở đầu audio",
+      "url": "https://luatlongphan.vn/gan-nhan-noi-dung-ai",
+      "accessed": "2026-12-17",
+      "note": "Theo research 06 mục 3, độ chắc trung bình. Cần luật sư xác nhận LumReels có là 'nhà cung cấp' theo Điều 18 không, giọng clone có thuộc 'mô phỏng giọng người thật' không."
+    },
+    "lumreels-goi-y": {
+      "title": "Gợi ý của LumReels (chưa có nguồn sàn chính thức)",
+      "url": "",
+      "accessed": "2026-12-18",
+      "note": "Ngưỡng thời lượng do LumReels tự đặt để nhắc người dùng; cần đối chiếu trang trợ giúp của sàn trước khi coi là luật."
+    },
+    "luat-qc-2012-d8k9": {
+      "title": "Luật Quảng cáo 16/2012/QH13, Điều 8 khoản 9: cấm quảng cáo không đúng hoặc gây nhầm lẫn về khả năng kinh doanh, khả năng cung cấp sản phẩm, hàng hoá, dịch vụ",
+      "url": "https://thuvienphapluat.vn/van-ban/EN/Thuong-mai/No-16-2012-QH13-On-advertising/142879/tieng-anh.aspx",
+      "accessed": "2026-12-18",
+      "note": "Mức phạt theo NĐ 38/2021 Điều 34 khoản 5 (bài lsvn.vn), chưa đối chiếu bản sửa đổi. Luật sửa đổi 75/2025/QH15 chưa kiểm khoản 9 có đổi không. Cần luật sư."
+    }
+  },
+  "phrases": [
+    {
+      "id": "superlative",
+      "group": "absolute",
+      "patterns": [
+        "rẻ nhất",
+        "tốt nhất",
+        "số 1",
+        "số một",
+        "duy nhất",
+        "đỉnh nhất",
+        "xịn nhất",
+        "chất lượng nhất",
+        "hiệu quả nhất",
+        "an toàn nhất",
+        "bán chạy nhất",
+        "nhất thị trường",
+        "nhất việt nam",
+        "top 1",
+        "no.1",
+        "number one",
+        "the best",
+        "cheapest"
+      ],
+      "vi": "Từ khẳng định vị trí dẫn đầu (\"nhất\", \"số 1\", \"duy nhất\") cần tài liệu hợp pháp chứng minh, sàn hay gỡ.",
+      "en": "Leadership claims (\"best\", \"No. 1\", \"only\") need legal proof and are often removed by platforms.",
+      "suggestVi": "Nói cụ thể thay vì so hạng: \"giá 199k\", \"bán 2.000 đơn tháng này\" (nếu đúng).",
+      "suggestEn": "Say something concrete instead: \"199k\", \"2,000 orders this month\" (if true).",
+      "sources": [
+        "luat-qc-2012-d8k11"
+      ]
+    },
+    {
+      "id": "absolute-promise",
+      "group": "absolute",
+      "patterns": [
+        "cam kết 100%",
+        "100% hiệu quả",
+        "hiệu quả 100%",
+        "tuyệt đối",
+        "vĩnh viễn",
+        "trọn đời không",
+        "không tác dụng phụ",
+        "không có tác dụng phụ",
+        "an toàn 100%",
+        "chắc chắn khỏi",
+        "đảm bảo khỏi",
+        "hiệu quả ngay",
+        "thấy ngay sau",
+        "guaranteed",
+        "100% effective",
+        "no side effects"
+      ],
+      "vi": "Cam kết tuyệt đối (100%, vĩnh viễn, không tác dụng phụ) dễ bị coi là phóng đại.",
+      "en": "Absolute promises (100%, forever, no side effects) are easily seen as exaggeration.",
+      "suggestVi": "Dùng chữ mềm hơn và có điều kiện: \"nhiều khách thấy...\", \"theo hướng dẫn sử dụng\".",
+      "suggestEn": "Use softer, conditional wording: \"many customers find...\", \"when used as directed\".",
+      "sources": [
+        "tiktok-aigc-bigseller",
+        "shopee-sg-ai-label"
+      ]
+    },
+    {
+      "id": "medical-claim",
+      "group": "health",
+      "patterns": [
+        "chữa khỏi",
+        "chữa bệnh",
+        "chữa dứt",
+        "trị dứt điểm",
+        "dứt điểm",
+        "đặc trị",
+        "điều trị",
+        "khỏi hẳn",
+        "khỏi bệnh",
+        "thay thế thuốc",
+        "thay thuốc",
+        "tiêu diệt virus",
+        "diệt khuẩn 100%",
+        "kháng virus",
+        "ung thư",
+        "tiểu đường",
+        "huyết áp",
+        "xương khớp",
+        "gan nhiễm mỡ",
+        "giải độc gan",
+        "cure",
+        "treats",
+        "heals"
+      ],
+      "vi": "Nói công dụng chữa bệnh: mỹ phẩm, thực phẩm, thực phẩm chức năng không được quảng cáo như thuốc.",
+      "en": "Medical claims: cosmetics, food and supplements must not be advertised like medicine.",
+      "suggestVi": "Bỏ công dụng chữa bệnh, chỉ nói thành phần và cách dùng đã được công bố.",
+      "suggestEn": "Drop treatment claims; only state declared ingredients and usage.",
+      "sources": [
+        "nd-15-2018-d27",
+        "tiktok-aigc-bigseller"
+      ]
+    },
+    {
+      "id": "fake-result",
+      "group": "result",
+      "patterns": [
+        "mọc tóc sau",
+        "trắng da sau",
+        "trắng bật tông",
+        "giảm cân cấp tốc",
+        "giảm \\d+ ?kg",
+        "giảm \\d+ ?cân",
+        "sau \\d+ ngày",
+        "sau \\d+ tuần",
+        "mờ nám",
+        "hết nám",
+        "hết mụn",
+        "trẻ ra \\d+ tuổi",
+        "tăng chiều cao",
+        "lose \\d+ ?kg"
+      ],
+      "vi": "Hứa kết quả theo mốc thời gian (\"sau 7 ngày\", \"giảm 5kg\") là dạng sàn hay xử lý, nhất là khi minh hoạ bằng AI.",
+      "en": "Time-bound result promises (\"in 7 days\", \"lose 5kg\") are commonly penalised, especially with AI visuals.",
+      "suggestVi": "Không minh hoạ kết quả bằng AI. Nếu có ảnh trước/sau thật, ghi rõ \"kết quả mỗi người khác nhau\".",
+      "suggestEn": "Do not illustrate results with AI. With real before/after photos, add \"results vary\".",
+      "sources": [
+        "tiktok-aigc-bigseller",
+        "shopee-sg-ai-label"
+      ]
+    },
+    {
+      "id": "authority",
+      "group": "authority",
+      "patterns": [
+        "bác sĩ khuyên",
+        "bác sĩ khuyên dùng",
+        "bác sĩ chứng nhận",
+        "chuyên gia khuyên",
+        "bộ y tế chứng nhận",
+        "bộ y tế cấp phép",
+        "được bộ y tế",
+        "dược sĩ khuyên",
+        "doctor recommended"
+      ],
+      "vi": "Dẫn lời bác sĩ, chuyên gia, cơ quan nhà nước: sàn cấm dùng AI giả nhân vật có thẩm quyền, luật cũng hạn chế nhân viên y tế quảng cáo thực phẩm.",
+      "en": "Citing doctors, experts or authorities: platforms ban AI-faked authority figures.",
+      "suggestVi": "Chỉ dùng khi có giấy tờ thật và người thật đồng ý; không dùng giọng/mặt AI cho vai này.",
+      "suggestEn": "Only with real documents and real consent; never use an AI face/voice for this role.",
+      "sources": [
+        "tiktok-aigc-bigseller"
+      ]
+    },
+    {
+      "id": "pressure",
+      "group": "absolute",
+      "patterns": [
+        "duy nhất hôm nay",
+        "chỉ hôm nay",
+        "chỉ trong hôm nay",
+        "chỉ còn \\d+ (?:suất|cái|chiếc|sản phẩm|hộp|bộ|đôi|chai|lọ|tuýp|gói|set|đơn)",
+        "(?:\\d+ )?(?:suất|cái|chiếc|sản phẩm|hộp|bộ|đôi|chai|lọ|tuýp|gói|set) cuối cùng",
+        "cuối cùng trong năm",
+        "sắp hết hàng",
+        "sắp cháy hàng",
+        "sắp hết sạch",
+        "hết là thôi",
+        "hết là hết",
+        "không mua là hết",
+        "số lượng có hạn",
+        "số lượng cực kỳ có hạn",
+        "giá sốc nhất",
+        "xả kho lỗ vốn",
+        "last chance",
+        "only \\d+ left",
+        "almost sold out"
+      ],
+      "vi": "Thúc mua bằng khan hiếm (\"chỉ còn 5 cái cuối cùng\", \"sắp hết hàng\", \"chỉ hôm nay\"): chỉ dùng khi đúng sự thật. Nói sai về khả năng cung cấp hàng là quảng cáo gây nhầm lẫn.",
+      "en": "Scarcity pressure (\"only 5 left\", \"almost sold out\", \"today only\"): only when literally true. False claims about stock are misleading advertising.",
+      "suggestVi": "Ghi số tồn kho thật hoặc hạn chương trình thật, vd \"đến hết 12/12\".",
+      "suggestEn": "State the real deadline, e.g. \"until Dec 12\".",
+      "sources": [
+        "luat-qc-2012-d8k9",
+        "shopee-sg-ai-label"
+      ]
+    }
+  ],
+  "categories": {
+    "general": {
+      "vi": "Hàng thường",
+      "en": "General goods"
+    },
+    "cosmetics": {
+      "vi": "Mỹ phẩm, làm đẹp",
+      "en": "Cosmetics, beauty"
+    },
+    "food": {
+      "vi": "Thực phẩm",
+      "en": "Food"
+    },
+    "supplement": {
+      "vi": "Thực phẩm chức năng (TPBVSK)",
+      "en": "Supplements",
+      "notice": {
+        "vi": "Thực phẩm này không phải là thuốc, không có tác dụng thay thế thuốc chữa bệnh.",
+        "en": "This product is not a medicine and does not replace medical treatment."
+      },
+      "sources": [
+        "nd-15-2018-d27"
+      ]
+    },
+    "baby": {
+      "vi": "Mẹ và bé",
+      "en": "Mother & baby"
+    },
+    "electronics": {
+      "vi": "Đồ công nghệ, gia dụng",
+      "en": "Electronics, home"
+    },
+    "fashion": {
+      "vi": "Thời trang",
+      "en": "Fashion"
+    }
+  },
+  "format": {
+    "ratio": {
+      "want": "9:16",
+      "sources": [
+        "tiktok-shop-vn-2025"
+      ]
+    },
+    "durationS": {
+      "min": 10,
+      "max": 60,
+      "sources": [
+        "lumreels-goi-y"
+      ]
+    }
+  },
+  "aiLabel": {
+    "text": {
+      "vi": "Nội dung có sử dụng AI",
+      "en": "Contains AI-generated content"
+    },
+    "spoken": {
+      "vi": "Video có sử dụng giọng đọc AI.",
+      "en": "This video uses an AI voice."
+    },
+    "sources": [
+      "nd-142-2026-d18",
+      "shopee-sg-ai-label",
+      "tiktok-aigc-bigseller"
+    ]
+  }
+}

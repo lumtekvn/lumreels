@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stripSecrets } from './sandbox.mjs';
+import { stripSecrets, stripInjectedCsp } from './sandbox.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.dirname(ENGINE);
@@ -90,7 +90,8 @@ export function lintScene(sceneDir, { restricted = false, expect = null } = {}) 
   const warnings = [];
   const file = path.join(sceneDir, 'index.html');
   if (!fs.existsSync(file)) return { errors: [`Không thấy ${file}`], warnings, meta: null };
-  const html = fs.readFileSync(file, 'utf8');
+  // bỏ qua đúng thẻ CSP + script chặn do app chèn (withCsp bị ngắt giữa chừng), không nới luật cho chữ khác của cảnh
+  const html = stripInjectedCsp(fs.readFileSync(file, 'utf8'));
   const remote = html.match(/(?:src|href)\s*=\s*["']\s*(?:https?:)?\/\/[^"']+/gi) || [];
   const remoteCss = html.match(/@import\s+url\(\s*["']?(?:https?:)?\/\//gi) || [];
   const fetches = html.match(/\bfetch\s*\(\s*["'`]https?:/gi) || [];

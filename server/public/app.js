@@ -27,7 +27,7 @@
     return el;
   }
   const srcBadge = (x) => h('span', { class: 'src src-' + srcOf(x), text: srcLabel(x) });
-  const modeLabel = (m) => ({ auto: t('modeLabel.auto'), api: 'Claude API', claude: 'Claude Code', manual: t('modeLabel.manual') }[m]);
+  const modeLabel = (m) => ({ auto: t('modeLabel.auto'), api: 'Claude API', claude: 'Claude Code', manual: t('modeLabel.manual'), starter: t('modeLabel.starter') }[m]);
   const fmtTime = (iso) => new Date(iso).toLocaleString(I.locale, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
   // datetime-local trả giờ máy không múi giờ → đổi sang ISO có múi giờ để server hiểu đúng.
   const runAtValue = () => { const v = $('#runAt').value; return v ? new Date(v).toISOString() : undefined; };
@@ -58,6 +58,7 @@
   let ratio = '9:16';
   try { const r = localStorage.getItem('lumreels.ratio'); if (RATIO_DIMS[r]) ratio = r; } catch { /* bỏ qua */ }
   function setRatio(r, focus) {
+    if (r !== ratio) setTimeout(() => scheduleEstimate(0));
     if (!RATIO_DIMS[r]) return;
     ratio = r;
     try { localStorage.setItem('lumreels.ratio', r); } catch { /* bỏ qua */ }
@@ -86,6 +87,7 @@
   let glang = 'auto';
   try { const g = localStorage.getItem('lumreels.guidanceLang'); if (GLANGS.includes(g)) glang = g; } catch { /* bỏ qua */ }
   function setGlang(g, focus) {
+    if (g !== glang) setTimeout(() => scheduleEstimate(0));
     if (!GLANGS.includes(g)) return;
     glang = g;
     try { localStorage.setItem('lumreels.guidanceLang', g); } catch { /* bỏ qua */ }
@@ -100,8 +102,10 @@
     const want = glang === 'auto' ? lang : glang;
     const ids = missing.join(', ');
     let msg;
-    if (glang === 'auto') msg = t('glang.hint.auto', { lang: t('glang.name.' + lang) });
-    else msg = t('glang.hint.fixed', { lang: t('glang.name.' + glang), text: t('glang.name.' + lang) });
+    // ô trống ở giao diện EN: chưa biết ngôn ngữ nội dung, không khẳng định "is in Vietnamese" (VI giữ câu cũ)
+    const empty = I.lang === 'en' && !/\p{L}/u.test($('#content').value);
+    if (glang === 'auto') msg = empty ? t('glang.hint.autoEmpty') : t('glang.hint.auto', { lang: t('glang.name.' + lang) });
+    else msg = empty ? t('glang.hint.fixedEmpty', { lang: t('glang.name.' + glang) }) : t('glang.hint.fixed', { lang: t('glang.name.' + glang), text: t('glang.name.' + lang) });
     if (want === 'en' && missing.length) msg += ' ' + t('glang.hint.missing', { ids, n: missing.length });
     $('#glangHint').textContent = msg;
   }
@@ -174,6 +178,9 @@
     const box = $('#star-ask');
     if (!box) return;
     starShown = true;
+    // màn hẹp: không nổi đè hero ở đầu trang mà nằm ngay trên danh sách video (chỗ video vừa xong)
+    const jobsList = $('#jobs');
+    if (jobsList && window.matchMedia?.('(max-width: 900px)').matches) { jobsList.before(box); box.classList.add('inline'); }
     const onKey = (e) => {
       if (e.key !== 'Escape' || box.hidden) return;
       // Esc đang dùng để đóng hộp thoại / ô nhập khác thì để yên
@@ -297,6 +304,7 @@
     paintGlang();
     window.dispatchEvent(new Event('lumreels:picked'));
     updateWhen();
+    estStaleCount();
     updateGo();
   }
 
@@ -360,6 +368,107 @@
     const hint = $('#rwHint');
     hint.classList.toggle('bad', many);
     hint.textContent = many ? t('rw.hintMany', { n: picks.length }) : t('rw.hint');
+    scheduleEstimate();
+  }
+
+  // ---------- ước chi phí + thời gian trước khi dựng (POST /api/estimate → generator/estimate.mjs) ----------
+  let estTimer = null, estSeq = 0, estLast = null, estKey = '';
+  function estBody() {
+    const common = { content: $('#content').value, durationS: durS(), aspect: ratio, mode: $('#mode').value, model: $('#model').value, guidanceLang: glang };
+    return picks.length > 1 ? { templateIds: picks.map((x) => x.id), ...common } : { templateId: picks[0]?.id, ...common };
+  }
+  /** Số video đổi (tắt Chọn nhiều mẫu, bỏ/thêm mẫu): thẻ ước cũ sai ngay ("2 video chạy lần lượt") → bỏ số cũ, hiện "đang ước", ước lại liền. */
+  function estStaleCount() {
+    if (!estLast) return;
+    const n = estLast.total ? estLast.count : 1;
+    if (n === picks.length) return;
+    estLast = null; estKey = '';
+    paintGoEst();
+    const box = $('#estBox');
+    if (picks.length && !box.hidden) box.innerHTML = `<p class="est-load">${esc(t('est.loading'))}</p>`;
+    // updateGo() ngay sau đó gọi scheduleEstimate()
+  }
+  function scheduleEstimate(delay = 500) {
+    clearTimeout(estTimer);
+    estTimer = setTimeout(runEstimate, delay);
+  }
+  async function runEstimate() {
+    const box = $('#estBox');
+    if (!picks.length || !durS()) { box.hidden = true; estLast = null; estKey = ''; paintGoEst(); return; }
+    const body = estBody();
+    // nội dung chỉ đổi số token chút ít: làm tròn độ dài để gõ phím không gọi lại liên tục
+    const key = JSON.stringify({ ...body, content: Math.round(body.content.length / 200) });
+    if (key === estKey && estLast) return;
+    const seq = ++estSeq;
+    box.hidden = false;
+    box.setAttribute('aria-busy', 'true');
+    if (!estLast) box.innerHTML = `<p class="est-load">${esc(t('est.loading'))}</p>`;
+    try {
+      const r = await fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (seq !== estSeq) return;
+      if (!r.ok) throw new Error(j.error || t('err.status', { s: r.status }));
+      estLast = j; estKey = key;
+      paintEstimate();
+    } catch (e) {
+      if (seq !== estSeq) return;
+      estLast = null; estKey = '';
+      paintGoEst();
+      box.innerHTML = `<p class="est-err">${esc(t('est.err', { e: I.srv ? I.srv(e.message) : e.message }))}</p>`;
+    } finally {
+      if (seq === estSeq) box.removeAttribute('aria-busy');
+    }
+  }
+  /** [lo, hi] giây → "30–70 giây" / "4–10 phút" / "45 giây–3 phút". */
+  function estRange([a, b]) {
+    const m = (x) => Math.max(1, Math.round(x / 60));
+    if (b < 90) return t('est.s', { n: a === b ? a : `${a}–${b}` });
+    if (a >= 90) return t('est.m', { n: m(a) === m(b) ? m(a) : `${m(a)}–${m(b)}` });
+    return `${t('est.s', { n: a })}–${t('est.m', { n: m(b) })}`;
+  }
+  const estUsd = (x) => (x < 0.01 ? '<$0.01' : '$' + x.toFixed(2));
+  const estTok = (x) => (x >= 1000 ? Math.round(x / 1000) + 'k' : String(x));
+  const ICON_COST = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.9 2.5 2-1.1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8m0 8v1.5"/></svg>';
+  const ICON_TIME = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  /** "≈ $0.19–0.67 · ~5–12 phút" trên nút Dựng (nút dính đáy ở màn hẹp: người dùng thấy giá ngay lúc bấm). */
+  function paintGoEst() {
+    const el = $('#goEst');
+    const e = estLast;
+    if (!e) { el.hidden = true; el.textContent = ''; return; }
+    const cost = e.total ? e.total.cost : e.cost;
+    const totalS = e.total ? e.total.time.totalS : e.time.totalS;
+    const c = cost.kind === 'usd' ? `≈ ${estUsd(cost.usd[0])}–${estUsd(cost.usd[1]).replace('$', '')}`
+      : { free: t('est.goFree'), subscription: t('est.goSub'), unknown: t('est.goUnknown') }[cost.kind] || '';
+    el.textContent = [c, '~' + estRange(totalS)].filter(Boolean).join(' · ');
+    el.hidden = false;
+  }
+  function paintEstimate() {
+    const e = estLast, box = $('#estBox');
+    paintGoEst();
+    if (!e) return;
+    const many = !!e.total;
+    const first = many ? e.jobs[0] : e;
+    const cost = many ? e.total.cost : e.cost;
+    const totalS = many ? e.total.time.totalS : e.time.totalS;
+    const tokens = many ? e.total.tokens : e.tokens;
+    const costMain = {
+      usd: () => t('est.usd', { lo: estUsd(cost.usd[0]), hi: estUsd(cost.usd[1]) }),
+      free: () => t('est.free'), subscription: () => t('est.sub'), unknown: () => t('est.unknown'), agent: () => t('est.agent'),
+    }[cost.kind]?.() || t('est.mixed');
+    const costSub = { usd: 'est.usdSub', free: 'est.freeSub', subscription: 'est.subSub', unknown: 'est.unknownSub', agent: 'est.agentSub' }[cost.kind];
+    const timeSub = many ? t('est.many', { n: e.count })
+      : first.time.generateS ? t('est.parts', { g: estRange(first.time.generateS), r: estRange(first.time.renderS) }) : t('est.render', { r: estRange(first.time.renderS) });
+    const how = [];
+    if (tokens) how.push(t('est.tokens', { i: `${estTok(tokens.input[0])}–${estTok(tokens.input[1])}`, o: `${estTok(tokens.output[0])}–${estTok(tokens.output[1])}` }) + (tokens.rough ? t('est.rough') : ''));
+    if (!many && first.models?.gen) how.push(t('est.models', { g: first.models.gen, r: first.models.review, p: first.engine === 'claude' ? 'Claude Code' : first.provider.label }));
+    if (!many) how.push(t('est.scenes', { n: first.scenes, s: first.segments }));
+    how.push(first.time.basis.render === 'history' ? t('est.hist', { n: first.time.samples.render }) : t('est.def'));
+    if (cost.kind === 'usd' || tokens) how.push(t('est.real'));
+    box.innerHTML = `<div class="est-h" id="estH">${esc(t('est.h'))}</div>
+      <div class="est-row est-${esc(cost.kind)}">${ICON_COST}<div><b class="est-big">${esc(costMain)}</b>${costSub ? `<span class="est-sub">${esc(t(costSub))}</span>` : ''}</div></div>
+      <div class="est-row">${ICON_TIME}<div><b class="est-big">${esc(t('est.time', { range: estRange(totalS) }))}</b><span class="est-sub">${esc(timeSub)}</span></div></div>
+      ${e.queueAhead ? `<p class="est-q">${esc(t('est.queue', { n: e.queueAhead }))}</p>` : ''}
+      <details class="est-how"><summary>${esc(t('est.how'))}</summary><ul>${how.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
   }
 
   // ---------- thời lượng ----------
@@ -399,7 +508,7 @@
     try {
       const r = await fetch('/api/rewrite', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ templateId: selected.id, content: $('#content').value, durationS: dur, guidanceLang: glang }),
+        body: JSON.stringify({ templateId: selected.id, content: $('#content').value, durationS: dur, guidanceLang: glang, uiLang: window.I18N?.lang }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || t('err.status', { s: r.status }));
@@ -442,7 +551,8 @@
     if (!picks.length) return;
     btn.disabled = true; btn.classList.add('busy'); btn.querySelector('span').textContent = t('go.sending');
     const batch = picks.length > 1;
-    const common = { content: $('#content').value, durationS: durS(), aspect: ratio, mode: $('#mode').value, model: $('#model').value, runAt: runAtValue(), audio: window.LumAudio?.value(), guidanceLang: glang };
+    const common = { content: $('#content').value, durationS: durS(), aspect: ratio, mode: $('#mode').value, model: $('#model').value, runAt: runAtValue(), audio: window.LumAudio?.value(), guidanceLang: glang,
+      ...(window.LumSource?.jobExtras() || {}) }; // repo-video.js: nội dung lấy từ link → origin + ảnh README
     try {
       const r = await fetch(batch ? '/api/jobs/batch' : '/api/jobs', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -467,6 +577,8 @@
     try { jobs = await (await fetch('/api/jobs')).json(); } catch { return; }
     // log chi tiết cho job đang chạy
     allJobsCount = jobs.length;
+    const ACTIVE = ['generating', 'previewing', 'rendering'];
+    jobsAhead = new Set(jobs.filter((j) => j.status === 'queued' && jobs.some((x) => x.id !== j.id && (ACTIVE.includes(x.status) || (x.status === 'queued' && x.createdAt < j.createdAt)))).map((j) => j.id));
     const detailed = await Promise.all(jobs.slice(0, showAll ? 60 : JOB_PAGE).map(async (j) =>
       (RUNNING.includes(j.status) || j.status === 'error' || j.status === 'waiting_agent')
         ? (await fetch('/api/jobs/' + j.id)).json().catch(() => j) : j));
@@ -502,7 +614,9 @@
       else {
         const d = document.createElement('div'); d.innerHTML = h.html.trim(); const el = d.firstChild; el.dataset.sig = h.sig;
         // tên mẫu có thể là chữ của gói (L9): chỉ textContent
-        const tt = el.querySelector('.tt'); if (tt) tt.textContent = t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
+        const tt = el.querySelector('.tt');
+        if (tt) tt.textContent = j.starter ? t('job.starterTpl', { name: (j.starterName && (j.starterName[I.lang] || j.starterName.vi)) || j.templateTitle || '' })
+          : t('job.tpl', { id: j.templateId, name: jobTplName(j) }) + (j.templateSource && j.templateSource !== 'builtin' ? ' · ' + t('src.' + (j.templateSource === 'local' ? 'local' : 'pack')) : '');
         frag.push(el);
       }
     });
@@ -519,12 +633,18 @@
     box.replaceChildren(...frag);
   }
 
+  // Tên ô thô → nhãn, dòng log cuối → câu đã dịch: hàm chung ở slot-labels.js (window.LumJobText, có test trong zero-cost-check).
+  const formatSlots = (s) => window.LumJobText.formatSlots(s);
+  const liveLine = (line, j) => window.LumJobText.liveLine(line, status(j.status));
+  // job "queued" có job khác đang chạy / xếp trước → "đang chờ job trước"; không có → "đang bắt đầu" (loadJobs tính)
+  let jobsAhead = new Set();
+
   function jobHtml(j) {
     const running = RUNNING.includes(j.status);
     const media = j.links?.mp4
       ? `<video src="${j.links.mp4}" controls playsinline preload="metadata"></video>`
       : j.links?.preview ? `<img src="${j.links.preview}?v=${encodeURIComponent(j.updatedAt)}" alt="${esc(t('job.previewAlt'))}">`
-      : `<span>${esc(t(running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
+      : `<span${j.status === 'queued' && jobsAhead.has(j.id) ? ` title="${esc(t('job.queuedTip'))}"` : ''}>${esc(t(j.status === 'queued' ? (jobsAhead.has(j.id) ? 'job.queued' : 'job.starting') : running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
     const last = (j.log || []).slice(-1)[0] || '';
     const out = j.output ? `${j.output.width}×${j.output.height} · ${j.output.fps} · ${Number(j.output.duration).toFixed(1)}s` : '';
     const ar = RATIO_DIMS[j.aspect] ? j.aspect : '9:16';
@@ -533,13 +653,15 @@
       <div>
         <div class="head"><span class="st ${j.status} ${running ? 'run' : ''}">${esc(status(j.status))}</span>
           <span class="tt"></span></div>
-        <div class="jid">${j.id} · ${fmtDur(j.durationS)} · ${ar} · ${esc(modeLabel(j.engine || j.mode) || j.mode)}${j.model && j.model.alias && (j.engine || j.mode) !== 'manual' ? ' · ' + esc(j.model.alias) : ''} ${out ? '· ' + out : ''}</div>
+        <div class="jid">${j.id} · ${fmtDur(j.durationS)} · ${ar} · ${esc(modeLabel(j.engine || j.mode) || j.mode)}${j.model && j.model.alias && !['manual', 'starter'].includes(j.engine || j.mode) ? ' · ' + esc(j.model.alias) : ''} ${out ? '· ' + out : ''}</div>
         ${j.status === 'scheduled' ? `<div class="cost">${esc(t('job.at', { t: fmtTime(j.runAt) }))}</div>` : ''}
         ${j.usage ? `<div class="cost">${esc(t(j.usage.costUSD == null ? 'job.apiNoCost' : 'job.api', { i: (j.usage.inputTokens / 1000).toFixed(1), o: (j.usage.outputTokens / 1000).toFixed(1), c: Number(j.usage.costUSD || 0).toFixed(3) }))}${j.usage.provider ? ' · ' + esc(j.usage.provider) : ''}</div>` : ''}
         ${j.output?.exported ? `<div class="cost">${esc(t('job.exported', { p: j.output.exported }))}</div>` : ''}
-        <div class="content">${esc(j.content)}</div>
-        ${running && last ? `<div class="jid">${esc(last)}</div>` : ''}
-        ${j.status === 'error' ? `<div class="errmsg">${esc(j.error || t('job.errUnknown'))}${esc(t('job.errTail'))}</div>` : ''}
+        <div class="content">${esc(formatSlots(j.content))}</div>
+        ${running && last ? `<div class="jid">${esc(liveLine(last, j))}</div>` : ''}
+        ${j.status === 'error' ? `<div class="errmsg">${esc(j.error ? I.srv(j.error) : t('job.errUnknown'))}${resumeBtn(j) ? '' : esc(t('job.errTail'))}</div>` : ''}
+        ${resumeNote(j)}
+        ${j.status === 'rendering' && j.render?.total > 1 ? `<div class="jid">${esc(t('job.segProg', { d: j.render.segments.filter((s) => s.status === 'done').length, t: j.render.total }))}</div>` : ''}
         ${j.status === 'waiting_agent' ? `<div class="cmd">${esc(t('job.agent', { prompt: j.paths?.prompt, scene: j.paths?.scene, id: j.id }))}</div>` : ''}
         <div class="links">
           ${j.links?.mp4 ? `<a href="${j.links.mp4}" download>${esc(t('job.mp4'))}</a>` : ''}
@@ -548,13 +670,59 @@
           <a href="${j.links?.prompt}" target="_blank" rel="noopener">Prompt</a>
           ${j.links?.brief ? `<a href="${j.links.brief}" target="_blank" rel="noopener">Brief</a>` : ''}
           ${j.status === 'done' && j.links?.mp4 ? `<button type="button" class="to-studio" data-studio="${j.id}">${esc(t('job.studio'))}</button>` : ''}
-          ${['waiting_agent', 'error', 'done'].includes(j.status) ? `<button data-render="${j.id}">${esc(t(j.status === 'done' ? 'job.rerender' : 'job.render'))}</button>` : ''}
+          ${j.status === 'done' ? `<button type="button" data-remix="${j.id}">${esc(t('job.remix'))}</button>` : ''}
+          ${j.status === 'done' ? `<button type="button" data-share="${j.id}">${esc(t('job.share'))}</button>` : ''}
+          ${resumeBtn(j) || (['waiting_agent', 'error', 'done'].includes(j.status) ? `<button data-render="${j.id}">${esc(t(j.status === 'done' ? 'job.rerender' : 'job.render'))}</button>` : '')}
           <button type="button" class="log-btn${j.status === 'error' ? ' bad' : ''}" data-log-kind="job" data-log-id="${j.id}">${esc(t(j.status === 'error' ? 'log.btnErr' : 'log.btn'))}</button>
         </div>
         ${running && j.log?.length ? `<details class="log"><summary>${esc(t('job.log', { n: j.log.length }))}</summary><pre>${esc(j.log.join('\n'))}</pre></details>` : ''}
       </div>
     </article>`;
   }
+
+  // ---------- làm tiếp job hỏng (POST /api/jobs/:id/resume) ----------
+  const segName = (s) => (s?.scenes ? t('job.scene', { a: s.scenes[0], b: s.scenes[1] }) : t('job.chunk', { n: (s?.i ?? 0) + 1 }));
+  function resumeBtn(j) {
+    const r = j.status === 'error' && j.resume;
+    if (!r?.canResume || r.stage === 'agent') return '';
+    const label = r.stage === 'generate' ? t('job.resumeGen') : r.stage === 'fix' ? t('job.resumeFix') : r.done > 0 && r.from ? t('job.resumeFrom', { what: segName(r.from) }) : t('job.resumeRender');
+    return `<button type="button" class="resume" data-resume="${j.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-4.9M5 4v4h4"/></svg>${esc(label)}</button>`;
+  }
+  /** Giá + thời gian ngắn của lượt AI viết lại cảnh (server gắn resume.estimate). */
+  function resumeCost(r) {
+    const e = r.estimate;
+    if (!e) return '';
+    const c = e.cost.kind === 'usd' ? `≈ ${estUsd(e.cost.usd[0])}–${estUsd(e.cost.usd[1]).replace('$', '')}`
+      : { free: t('est.goFree'), subscription: t('est.goSub'), unknown: t('est.goUnknown') }[e.cost.kind] || '';
+    return [c, '~' + estRange(e.totalS)].filter(Boolean).join(' · ');
+  }
+  function resumeNote(j) {
+    const r = j.status === 'error' && j.resume;
+    if (!r?.canResume) return '';
+    if (r.stage === 'agent') return r.reason ? `<div class="resume-note bad">${esc(t('job.fixAgent'))}</div>` : '';
+    if (r.stage === 'fix') {
+      const why = r.reason === 'lint' ? t('job.fixLint') : t('job.fixRepeat');
+      const cost = resumeCost(r);
+      return `<div class="resume-note bad">${esc(why + ' ' + (cost ? t('job.fixCost', { c: cost }) : t('job.fixNoCost')))}</div>`;
+    }
+    if (r.starter) return `<div class="resume-note">${esc(r.rebuild ? t('job.resumeStarterRebuild') : r.done > 0 ? t('job.resumeKeep', { d: r.done, t: r.total }) : t('job.resumeStarter'))}</div>`;
+    const txt = r.stage === 'generate' ? t('job.resumeAiNote') + (resumeCost(r) ? ' ' + resumeCost(r) + '.' : '') : r.done > 0 ? t('job.resumeKeep', { d: r.done, t: r.total }) : t('job.resumeNoAi');
+    return `<div class="resume-note">${esc(txt)}</div>`;
+  }
+  async function resume(id, btn) {
+    try {
+      const r = await fetch(`/api/jobs/${id}/resume`, { method: 'POST' });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || t('err.status', { s: r.status })); }
+    } catch (e) {
+      btn.disabled = false;
+      const art = document.getElementById('job-' + id);
+      const msg = art?.querySelector('.resume-note');
+      if (msg) { msg.textContent = I.srv ? I.srv(e.message) : e.message; msg.classList.add('bad'); }
+      return;
+    }
+    loadJobs();
+  }
+  $('#jobs').addEventListener('click', (e) => { const b = e.target.closest('[data-resume]'); if (b) { b.disabled = true; resume(b.dataset.resume, b); } });
 
   async function rerender(id) {
     await fetch(`/api/jobs/${id}/render`, { method: 'POST' });
@@ -624,6 +792,8 @@
     }[m] + (cfg.outputDir ? t('mode.hintExport') : '');
   };
   $('#mode').addEventListener('change', modeHint);
+  $('#mode').addEventListener('change', () => scheduleEstimate(0));
+  $('#model').addEventListener('change', () => scheduleEstimate(0));
   // Model: tự chọn = Opus cho mẫu 3D/shader, Sonnet cho mẫu 2D (rẻ hơn, đủ tốt cho DOM/SVG/Canvas)
   const MODEL_NAME = { opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
   const heavy = (x) => (x?.technique || []).some((y) => /three|webgl|shader/i.test(y));
@@ -663,6 +833,7 @@
       $('#mode').querySelector('[value=api]').textContent = c.apiProvider && c.apiProvider !== 'anthropic' ? 'API · ' + (c.apiProviderLabel || c.apiProvider) : 'Claude API';
       if ($('#mode').selectedOptions[0]?.disabled) $('#mode').value = 'auto';
       modeHint();
+      estKey = ''; scheduleEstimate(0); // khoá / nhà cung cấp vừa đổi → ước lại
     }).catch(() => {});
   }
   loadConfig(true);
@@ -670,10 +841,14 @@
   window.addEventListener('lumreels:config', () => loadConfig(false));
   window.addEventListener('lumreels:jobs-reload', () => loadJobs());
   // "Sửa nội dung trước" của thẻ Video đầu tiên: điền sẵn form (mẫu, nội dung, thời lượng, khung)
-  window.addEventListener('lumreels:prefill', (e) => {
+  // viral-panel.js (Remix / mã style): thêm audio {music, voice, sfx} và glang; mẫu gói vừa cài thì nạp lại danh sách trước.
+  window.addEventListener('lumreels:prefill', async (e) => {
     const d = e.detail || {};
     if (multi) setMulti(false);
+    if (d.templateId && !templates.some((x) => x.id === d.templateId)) await loadTemplates();
     if (d.templateId && !picks.some((x) => x.id === d.templateId)) pick(d.templateId);
+    if (d.audio && window.LumAudio?.set) window.LumAudio.set(d.audio);
+    if (d.glang) setGlang(d.glang);
     if (typeof d.content === 'string') { $('#content').value = d.content; $('#content').dispatchEvent(new Event('input', { bubbles: true })); }
     if (d.durationS) { $('#duration').value = String(d.durationS); $('#duration').dispatchEvent(new Event('input', { bubbles: true })); }
     if (d.ratio) setRatio(d.ratio);
@@ -693,6 +868,7 @@
     paintRatio();
     paintGlang();
     if (rwView) rwView();
+    paintEstimate();
     if (viewing) { $('#vTitle').textContent = `${viewing.id} · ${tplName(viewing)}`; $('#vDesc').textContent = viewerDesc(viewing); }
     note(''); // báo nhẹ tự ẩn: bỏ luôn cho khỏi lẫn ngôn ngữ
     loadJobs();
@@ -708,6 +884,17 @@
     if (multi) setMulti(false);
     pick(ref);
     document.querySelector(`#grid .tpl[data-id="${CSS.escape(ref)}"]`)?.scrollIntoView({ block: 'nearest' });
+  });
+
+  // repo-video.js "Dùng gợi ý": chọn mẫu gợi ý, thời lượng, khung
+  window.addEventListener('lumreels:source', (e) => {
+    const d = e.detail || {};
+    if (d.ratio) setRatio(d.ratio);
+    if (d.durationS) { $('#duration').value = String(d.durationS); updateDur(); }
+    if (d.templateId && templates.some((x) => x.id === d.templateId && x.hasGuidance)) {
+      if (multi) setMulti(false);
+      pick(d.templateId); // không cuộn tới lưới mẫu: người dùng đang đọc hộp "từ link" (repo-video.js báo đã chọn mẫu tại chỗ)
+    }
   });
 
   updateDur();

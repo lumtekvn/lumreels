@@ -97,10 +97,17 @@ function extraFields(style) {
   return { fields: f.length ? ',\n' + f.join(',\n') : '', rules: rules.join('\n') };
 }
 
+/** Ngôn ngữ lời nói của edit (style.lang, pipeline đặt theo job): 'en' → nhắc LLM lời là tiếng Anh. */
+export const langName = (style) => (style?.lang === 'en' ? 'tiếng Anh' : 'tiếng Việt');
+export function langNote(style) {
+  if (style?.lang !== 'en') return '';
+  return `\n# NGÔN NGỮ\nLời nói là TIẾNG ANH (phụ đề giữ tiếng Anh). Từ đệm cần bỏ khi đứng riêng: "um", "uh", "er", "like"/"you know" dùng làm chữ đệm. Thẻ kiểu bên dưới viết cho tiếng Việt: áp dụng tinh thần, đổi ví dụ sang tiếng Anh. Mọi chữ do mày viết ra (sửa chính tả, chữ móc, nhãn) viết bằng tiếng Anh.\n`;
+}
+
 export function buildPrompt({ words, style, content, names, duration, errors, previous, exclude, extra }) {
   const sfx = style.sfxNames.join(', ');
   const ex = extraFields(style);
-  return `Mày là biên tập viên video ngắn tiếng Việt. Video người dùng tự quay, nói trước máy, dài ${duration.toFixed(1)} giây.
+  return `Mày là biên tập viên video ngắn ${langName(style)}. Video người dùng tự quay, nói trước máy, dài ${duration.toFixed(1)} giây.${langNote(style)}
 Nhiệm vụ: đọc lời chép (có số thứ tự từng chữ) và quyết theo THẺ KIỂU EDIT: bỏ đoạn nào, nhấn chữ nào, zoom và đặt tiếng động ở chữ nào, sửa chữ máy nghe sai.
 Chỉ trả về MỘT khối JSON, không giải thích ngoài JSON.
 
@@ -363,7 +370,7 @@ function unionSpans(spans) {
  * restore: [{start, end}] giây nguồn phải giữ lại dù đã bị bỏ (sửa lẹm chữ sau khi nghe lại bản cắt, repairCuts).
  * Trả EDL (+ _warnings nội bộ: khoảng bỏ bị từ chối vì nói liền, đồ hoạ bỏ…).
  */
-export function compileEdl({ id, ingestRes, analysis, words, proposal, style, music, draft, exclude = [], graphics = null, restore = [] }) {
+export function compileEdl({ id, ingestRes, analysis, words, proposal, style, music, draft, exclude = [], graphics = null, restore = [], lang = null }) {
   const dur = ingestRes.source.duration;
   const hes = new Set(analysis.hesitations || []);
   const snd = soundOf(analysis);
@@ -482,10 +489,11 @@ export function compileEdl({ id, ingestRes, analysis, words, proposal, style, mu
     zooms.push({ at: +wordStart(tlKeep, w).toFixed(3), dur: style.zoom.dur, scale: style.zoom.scale, kind: style.zoom.kind, word: i });
     lastZ = w.s;
   }
-  // đồ hoạ (kiểu có style.graphics): giây nguồn theo keep, zoom nhẹ + sfx khi vào; zoom của LLM gần đó nhường chỗ
+  // đồ hoạ (kế hoạch LLM của kiểu có style.graphics + motion graphics tự chọn, edit/motion.mjs): giây nguồn theo keep,
+  // zoom nhẹ + sfx khi vào; zoom của LLM gần đó nhường chỗ. Kiểu không có khối graphics → màu/tiếng mặc định (DEFAULT_GFX)
   let gfx = { graphics: [], zooms: [], sfx: [], warnings: [] };
-  if (style.graphics && graphics?.length) {
-    gfx = compileGraphics({ plan: graphics, words, keep: timelineOf({ keep, hook }), style });
+  if (graphics?.length) {
+    gfx = compileGraphics({ plan: graphics, words, keep: timelineOf({ keep, hook }), style, lang });
     const near = (t) => gfx.zooms.some((g) => t > g.at - style.zoom.minGap && t < g.at + g.dur + style.zoom.minGap / 2);
     const merged = zooms.filter((z) => !near(z.at)).concat(gfx.zooms).sort((a, b) => a.at - b.at);
     zooms.length = 0; zooms.push(...merged);
@@ -494,7 +502,9 @@ export function compileEdl({ id, ingestRes, analysis, words, proposal, style, mu
   for (let k = 0; k + 1 < zooms.length; k++) zooms[k].dur = +Math.max(0.2, Math.min(zooms[k].dur, zooms[k + 1].at - zooms[k].at - 0.05)).toFixed(3);
 
   const fixes = new Map(proposal.fixes.map((f) => [f.word, f.text]));
-  const capWords = keptAll.filter((w) => !hes.has(key(w.w)) && fixes.get(w.i) !== '')
+  // chữ whisper "lặp vòng" (ảo giác lúc im lặng: cùng vài chữ lặp, quá nhiều chữ/giây) không phải lời thật: không lên phụ đề
+  // (LLM bật thường tự bỏ; --llm off trước đây hiện nguyên "I think like I think like…")
+  const capWords = keptAll.filter((w) => !hes.has(key(w.w)) && fixes.get(w.i) !== '' && !(w.unsure && /loop/i.test(w.why || '')))
     .map((w) => ({ i: w.i, w: fixes.get(w.i) || w.w, start: +w.s.toFixed(3), end: +Math.max(w.e, w.s + 0.05).toFixed(3) }));
   const capIds = new Set(capWords.map((w) => w.i));
   const numHi = style.captions.numbers ? numberHighlights(capWords) : [];
@@ -666,7 +676,7 @@ function reviseText(words, keep) {
 
 export function buildRevisePrompt({ words, edl, proposal, style, overrides, instruction, names, errors, previous }) {
   const outDur = outputDuration(timelineOf(edl));
-  return `Mày là biên tập viên video ngắn tiếng Việt. Video đã dựng xong, dài ${outDur.toFixed(1)} giây (bản hiện tại). Người dùng muốn sửa:
+  return `Mày là biên tập viên video ngắn ${langName(style)}. Video đã dựng xong, dài ${outDur.toFixed(1)} giây (bản hiện tại).${langNote(style)} Người dùng muốn sửa:
 "${instruction}"
 
 Chỉ trả về MỘT khối JSON. Mốc giây người dùng nói là giây của BẢN HIỆN TẠI.

@@ -430,7 +430,7 @@ export function cleanLines(lines) {
   })).filter((l) => Number.isFinite(l.start) && Number.isFinite(l.end) && l.end > l.start && l.text);
 }
 /** Prompt chữ cho AI (ảnh gửi riêng, trước chữ). clips: [{label, title, analyzed, duration, times}]. */
-export function aiPrompt({ clips, lines, duration, taken = [], max = MAX_PICKS }) {
+export function aiPrompt({ clips, lines, duration, taken = [], max = MAX_PICKS, lang = 'vi' }) {
   const cl = clips.map((c) => `- Clip ${c.label}: tiêu đề (dữ liệu) ${JSON.stringify(String(c.title || c.key).slice(0, 120))} — AI xem 0:00–${fmtClock(c.analyzed)}${c.duration > c.analyzed + 1 ? ` (clip dài ${fmtClock(c.duration)}, chỉ phần đầu)` : ''}. Khung: ${c.times.map((t, k) => `${c.label}${k + 1}=${t.toFixed(1)}s`).join(' ')}`).join('\n');
   const ls = lines.map((l, i) => `${i} [${l.start.toFixed(1)}–${l.end.toFixed(1)}] ${l.text}`).join('\n');
   return `Mày là biên tập viên video ngắn. Ảnh phía trên là contact sheet các clip người dùng chọn làm b-roll: mỗi ô ghi mã khung + mốc giờ trong clip (vd "B7 3:10" = clip B, giây 190).
@@ -448,7 +448,7 @@ Chọn tối đa ${max} chỗ chèn b-roll mà HÌNH trong clip KHỚP NGHĨA v�
 Mỗi chỗ:
 - line_idx: chỉ số câu; at_s: giây trên video đang dựng, nằm trong câu đó (thường ngay đầu cụm chữ khớp hình); tránh 1,5 s đầu video.
 - clip_id: chữ cái clip (A, B…); from_s, to_s: giây trong clip, dài ${PICK_LEN[0]}–${PICK_LEN[1]} s, nằm trong phần AI đã xem, bắt đầu ở khung khớp nghĩa (dựa vào mốc giờ ghi trên ô).
-- why: lý do ngắn (≤ 20 chữ, ≤ ${WHY_MAX} ký tự, tiếng Việt).
+- why: lý do ngắn (≤ 20 chữ, ≤ ${WHY_MAX} ký tự, ${lang === 'en' ? 'tiếng Anh' : 'tiếng Việt'}).
 Các khoảng [at_s, at_s + (to_s − from_s)] không được chồng nhau, không chồng b-roll đã có, không vượt quá ${duration.toFixed(1)} s.
 Chỉ trả JSON, không giải thích: {"picks":[{"line_idx":0,"at_s":2.0,"clip_id":"A","from_s":12.0,"to_s":15.0,"why":"..."}]}`;
 }
@@ -504,7 +504,7 @@ export function parseAiPicks(text, { clips, lines, duration, taken = [] }) {
   return { picks, rejected };
 }
 /** AI giả lập (fixture): chọn theo luật đơn giản từ khung đã có + 1 đề xuất sai (bị loại), vẫn đi qua parseAiPicks. */
-export function fakeAiAnswer({ clips, lines, duration }) {
+export function fakeAiAnswer({ clips, lines, duration, lang = 'vi' }) {
   const out = []; let last = 1.5; let k = 0;
   for (let i = 0; i < lines.length && out.length < 4; i++) {
     const L = lines[i]; const c = clips[k % clips.length];
@@ -513,7 +513,7 @@ export function fakeAiAnswer({ clips, lines, duration }) {
     if (at > L.end || at + len > duration || len < PICK_LEN[0]) continue;
     const t0 = c.times[Math.min(c.times.length - 1, 1 + out.length)];
     const from = r2(t0 + len <= c.analyzed ? t0 : 0);
-    out.push({ line_idx: i, at_s: at, clip_id: c.label, from_s: from, to_s: r2(from + len), why: `khung ${c.label} khớp ý câu ${i} (giả lập)` });
+    out.push({ line_idx: i, at_s: at, clip_id: c.label, from_s: from, to_s: r2(from + len), why: lang === 'en' ? `frame ${c.label} matches line ${i} (simulated)` : `khung ${c.label} khớp ý câu ${i} (giả lập)` });
     last = at + len; k++;
   }
   out.push({ line_idx: 0, at_s: 0, clip_id: 'Z', from_s: 0, to_s: 20, why: 'đề xuất sai để thử bộ lọc' });
@@ -536,7 +536,7 @@ function prune() { const lim = Date.now() - KEEP_MS; for (const [k, j] of jobs) 
  * Bắt đầu 1 lô: refs (đã qua checkClips), lines (cleanLines, giây bản ra), duration, taken (b-roll đang có),
  * llm(blocks, ctx) → chuỗi. Trả job công khai; kết quả trong job.result.
  */
-export function startAiJob({ editId, refs, lines, duration, taken = [] }, { llm, engine = 'llm', runner = null }) {
+export function startAiJob({ editId, refs, lines, duration, taken = [], lang = 'vi' }, { llm, engine = 'llm', runner = null }) {
   prune();
   if (!lines.length) throw httpErr(400, 'video chưa có câu thoại nào để khớp cảnh');
   const live = liveJobs();
@@ -563,7 +563,7 @@ export function startAiJob({ editId, refs, lines, duration, taken = [] }, { llm,
       const sheets = [];
       for (const m of metas) sheets.push({ ...(await sheetFor(m, m.label)), label: m.label });
       job.state = 'llm'; job.step = 'llm'; job.pct = 75;
-      const ctx = { clips: metas.map((m) => ({ key: m.key, label: m.label, title: m.title, analyzed: m.analyzed, duration: m.duration, times: m.times })), lines, duration, taken };
+      const ctx = { clips: metas.map((m) => ({ key: m.key, label: m.label, title: m.title, analyzed: m.analyzed, duration: m.duration, times: m.times })), lines, duration, taken, lang: lang === 'en' ? 'en' : 'vi' };
       const text = await llm(aiContent(sheets, aiPrompt(ctx)), ctx);
       if (job.ac.signal.aborted) throw cancelled();
       const r = parseAiPicks(text, ctx);
@@ -626,6 +626,29 @@ export async function takeStock(editDir, { ref, from, to }, { orientation = 'por
   fs.writeFileSync(out.replace(/\.mp4$/, '.json'), JSON.stringify({ ...src, cut: { from, to: r2(from + len), of: path.basename(full.file) }, duration: info.duration, width: info.width, height: info.height, downloadedAt: new Date().toISOString(), pickedBy: 'ai' }, null, 1));
   return { file: out, name, source: ref.provider, credit: full.credit, duration: info.duration };
 }
+/**
+ * Tên đoạn cắt: <gốc>-clip-<a>-<b>s.mp4. Cắt tiếp từ 1 đoạn đã cắt thì không chồng hậu tố: bỏ "-clip-a-bs" (và
+ * "-doan-a-bs" của bản cũ) khỏi tên, đổi mốc giây về clip gốc nếu biết đoạn cha bắt đầu ở đâu.
+ * Chỉ bỏ hậu tố khi tệp đúng là đoạn cắt (source.type 'cut'): tệp tải lên tình cờ tên "x-clip-1-2s.mp4" giữ nguyên tên.
+ */
+const CUT_SUF = /-(?:clip|doan)-(\d+)-\d+s(?:-\d+)?$/;
+const stemOf = (name) => String(name).replace(/\.[^.]+$/, '');
+/** Đoạn cắt `name` (nguồn `src`) bắt đầu ở giây thứ mấy của clip gốc; không phải đoạn cắt → 0. Cắt lồng nhiều tầng vẫn quy về gốc. */
+export function cutRootFrom(name, src = null) {
+  if (src?.type !== 'cut') return 0;
+  if (Number.isFinite(Number(src.rootFrom)) && src.rootFrom !== null) return Number(src.rootFrom);
+  const from = Number.isFinite(Number(src.from)) ? Number(src.from) : 0;
+  // bản ghi cũ chưa có rootFrom: đoạn cha cũng là đoạn cắt (tầng 3+) → source.from chỉ tính theo cha, lấy mốc trong tên mình
+  const own = CUT_SUF.exec(stemOf(name));
+  if (src.of && CUT_SUF.test(stemOf(src.of)) && own) return Number(own[1]);
+  return from;
+}
+export function cutName(name, from, to, src = null) {
+  let stem = stemOf(name);
+  let off = 0;
+  if (src?.type === 'cut' && CUT_SUF.test(stem)) { stem = stem.replace(CUT_SUF, ''); off = cutRootFrom(name, src); }
+  return `${stem.slice(0, 40)}-clip-${Math.floor(off + from)}-${Math.ceil(off + to)}s.mp4`;
+}
 /** Cảnh trong kho: cắt đúng đoạn thành 1 cảnh mới trong kho (nguồn ghi "cắt từ <tên> giây a–b"), file gốc giữ nguyên. */
 export async function takeMine({ ref, from, to }) {
   const src = libPath(ref.name);
@@ -640,8 +663,7 @@ export async function takeMine({ ref, from, to }) {
     const r = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', from.toFixed(3), '-i', src, '-t', (to - from).toFixed(3), '-an', '-map', '0:v:0',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { timeoutMs: 5 * 60e3 });
     if (r.code !== 0) throw httpErr(422, 'cắt đoạn lỗi: ' + r.out.trim().split(/\r?\n/).pop());
-    const stem = ref.name.replace(/\.[^.]+$/, '').slice(0, 40);
-    return await addToLib(tmp, `${stem}-doan-${Math.floor(from)}-${Math.ceil(to)}s.mp4`, { source: { type: 'cut', of: ref.name, from, to, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
+    return await addToLib(tmp, cutName(ref.name, from, to, orig?.source), { source: { type: 'cut', of: ref.name, from, to, rootFrom: Math.round((cutRootFrom(ref.name, orig?.source) + from) * 1000) / 1000, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
   } finally { fs.rmSync(tmp, { force: true }); }
 }
 /** YouTube: tải đúng đoạn bản nét bằng việc tải sẵn có (vào kho, như "Tìm trên YouTube"). */

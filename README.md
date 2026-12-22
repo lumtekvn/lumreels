@@ -14,13 +14,22 @@
 </p>
 
 <p align="center">
-  <b>LumReels turns a piece of text into a vertical video in one of 160+ styles: the AI codes a brand-new animated scene for your words and renders it to MP4 with music and voice-over.</b>
+  <b>LumReels turns a piece of text into a video in one of 160+ styles: the AI codes a brand-new animated scene for your words and renders it to MP4 (vertical 9:16, or 16:9, 4:3, 3:4) with music and voice-over.</b>
 </p>
 
 <p align="center">
   <img src="docs/img/readme/demo.webp" alt="Six videos made with LumReels: black hole, ten materials, risograph poster, nacre desert, PS1 low-poly game, long-exposure light trails" width="100%">
   <br><sub>Black hole · Ten materials · Risograph poster · Nacre desert · PS1 low-poly game · Long-exposure light trails</sub>
 </p>
+
+**Why LumReels**
+
+- **Music with no copyright claims.** 8 music styles and ~30 sound effects are synthesized on your computer for each video: nothing licensed, nothing to download.
+- **Voices that run on your computer.** English (Kokoro) and Vietnamese (VieNeu) voice-overs are generated on your computer, not by a cloud service; edge-tts (online) is only a fallback.
+- **One-command install.** One line on macOS / Linux, one double-click on Windows.
+- **Local AI models if you want them.** Ollama or LM Studio can write the scenes instead of a paid API, alongside Claude, OpenRouter, DeepSeek and Gemini.
+- **Long video to reels.** Drop in a podcast or livestream up to 4 hours and get scored clips that stand on their own.
+- **Works inside your coding agent.** A plugin for Claude Code, Codex CLI and Gemini CLI: type `/lumreels:make-video` and one sentence ([how](#use-it-from-your-coding-agent)).
 
 **Install**
 
@@ -50,20 +59,28 @@ Then paste an Anthropic key, or use Claude Code or a local model, and make your 
 
 ## What it does
 
-No stock footage and no drag-and-drop templates. The AI reads a written description of the style and **codes a brand-new HTML/SVG/WebGL scene** for your content, checks its own preview frames, then renders a 1080×1920 MP4 with music, sound effects and an English or Vietnamese voice-over.
+No stock footage and no drag-and-drop templates. The AI reads a written description of the style and **codes a brand-new HTML/SVG/WebGL scene** for your content, checks its own preview frames, then renders an MP4 with music, sound effects and an English or Vietnamese voice-over: vertical 9:16 (1080×1920) by default, or 16:9 (1920×1080), 4:3 (1440×1080) and 3:4 (1080×1440).
 
 |  |  |
 |---|---|
 | 🎬 **160+ styles** | Faceless explainers, ads, mixed-media and Vietnamese culture: cosmic shaders, low-poly 3D, paper cut-outs, 8-bit pixel art, risograph, terminal UIs… Each style is a text file (palette, fonts, layout, beat-by-beat timing), not a video. |
 | ✍️ **AI writes the scene** | Claude writes a fresh scene for every piece of content, then checks its own preview frames and fixes what it sees. A **Rewrite script** button fits your text into the style's slots. |
-| 🔊 **Sound included** | 6 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Vietnamese voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
+| 🔊 **Sound included** | 8 music styles and ~30 sound effects, all synthesized and synced to the motion. English voices come from Kokoro and Vietnamese voices from VieNeu, both running locally with edge-tts as fallback. Mixed to −14 LUFS. Swap music or voice without re-rendering the picture. |
 | 🧩 **Many styles at once** | Turn on **Pick multiple**, choose up to 12 styles, type your content once: one video per style (also `POST /api/jobs/batch`, `--template 009,045`, MCP `templateIds`). |
 | 🤖 **Built for AI agents** | MCP server, CLI and REST. Claude, Codex or any agent can create a video, submit a scene, preview, render, schedule, and drop the MP4 into a Google Drive folder. |
 | ⏱️ **3 seconds to 10 minutes** | Type `90` or `1:30`. Long videos are split into scenes, and every frame is a pure function of time, so renders are deterministic. |
 | 🔤 **Typography that holds up** | 25 font families with full Vietnamese diacritics. Missing glyphs, overflowing text and tiny type are flagged before rendering. |
-| ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Vietnamese), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit`, REST `/api/edits`, MCP `edit_video`. |
+| ✂️ **Edit your own footage** (beta) | Drop in a talking-head clip you filmed and pick an edit style: LumReels transcribes it (Whisper large-v3, Vietnamese or English), lets Claude cut the pauses, false starts and retakes, then adds word-timed captions, **motion graphics timed to your words** (picked from the transcript with no AI call: spoken figures become counters, "first… second…" becomes a checklist, names get a lower third, key phrases a callout; on by default for styles that have graphics and limited to the types each style allows, `--motion on` adds them to plain styles too; preview and switch each one off in Studio), punch-in zooms, a 9:16 reframe that follows your face, your music ducked under your voice and sound effects, mixed to −14 LUFS. Revise in plain words ("cut the first 3 seconds", "fewer zooms") without re-analysing. One-time setup: `node edit/setup.mjs` (Python 3.10–3.12, ~6 GB with the speech model). UI tab, `node cli.mjs edit [--lang en] [--motion auto|on|off]`, REST `/api/edits`, MCP `edit_video`. |
 | 🎞️ **Long video to reels** (beta) | Paste a file path or a YouTube link (yt-dlp, only videos you have the rights to) of a podcast or livestream up to 4 hours: LumReels transcribes it in resumable 5-minute blocks, Claude picks moments that stand on their own, scores them 0–100 and says why. Review, nudge the edges, pick a style per clip, then build each one into a 9:16 reel you can keep editing in Studio, or let it auto-build the top N. UI tab, `node cli.mjs long`, REST `/api/longs`, MCP `cut_long_video`. |
 | 🎥 **B-roll** (beta) | In Edit, LumReels reads what you say and suggests matching cutaways: free stock from Pexels and Pixabay (your own free key), your own clips from **My footage** (tag them, say the tag, it cuts in), or a segment you pick from YouTube right inside the app (search by keyword, Creative Commons by default, set in/out while watching, up to 60 s). Or tick up to 5 clips with **Let AI look** and press **AI pick segments**: the AI watches them and proposes which 2–6 s parts fit which moment of your talk, with a reason for each; accept one or all. B-roll gets its own row on the Studio timeline. CLI `broll-lib`, MCP `add_broll`. |
+| 🪄 **AI shots, your own key** (beta) | Under a finished video, open **AI shots**: paste your OpenRouter key, pick AI clip or AI image, a model and 1–3 shots. LumReels grabs the exact frame of your coded scene as the first frame, so the shot continues the scene instead of looking like stock. You see the price first (from OpenRouter, per model, e.g. 2 × 4 s × $0.03/s = $0.24) and nothing runs until you confirm; a per-video spend cap (default $1) blocks the rest. The result is `ai.mp4` next to the untouched original. The key stays on your computer and only goes to openrouter.ai. REST `/api/jobs/<id>/ai-shots`. |
+| 🎁 **Claude Code Wrapped** | Your year with Claude Code as a 9:16 reel: prompts, sessions, active days, longest streak, power hour, top projects, top tools, go-to model and tokens, read from the Claude Code logs on your machine (`~/.claude/projects`). No AI, nothing uploaded, no message content or full paths on the video; preview the numbers and untick anything before rendering, or hide project names. **Wrapped** button in the top bar, `node cli.mjs wrapped`, MCP `make_wrapped`. |
+
+## Shop video for Vietnamese sellers
+
+Tab **Shop video** (or MCP tools `make_seller_video`, `seller_check`): drop real product photos or clips, pick a layout (intro, price/promo, compare, customer review), and get a vertical 9:16 video with a Vietnamese voice that always says the product name. A pronunciation box changes how the name is spoken while the screen keeps the real name; prices are read out in words. Scenes are built by code, so no AI cost and product photos are never altered.
+
+Before export, a checker flags (never blocks) wording that TikTok Shop / Shopee often remove ("rẻ nhất", "cam kết 100%", medical claims for food or supplements…), stills-only videos, length and ratio. Rules live in `generator/vn-seller-rules.json` with a source for each. When the video has AI parts (AI voice, cloned voice, AI images), a fixed "Nội dung có sử dụng AI" label is on by default (Decree 142/2026/NĐ-CP, Art. 18). Reference only, not legal advice.
 
 ## Style library
 
@@ -71,6 +88,13 @@ No stock footage and no drag-and-drop templates. The AI reads a written descript
   <a href="https://reels.lumtek.net"><img src="docs/img/readme/mau.jpg" alt="Grid of LumReels styles" width="100%"></a>
   <br><sub>Every style has been test-rendered with LumReels itself. Click to watch them with sound on <a href="https://reels.lumtek.net">reels.lumtek.net</a>.</sub>
 </p>
+
+### Share and remix styles
+
+- **Style code.** Every finished video has a **Style code** button that gives a short code such as `LR1~045~30~16x9~chill`. Paste it into **Paste style code** and LumReels opens the same template, length, frame, music and voice. The code never contains your text, your cloned voice or any key.
+- **Remix this video** loads a finished video's settings back into the form, so you only type new content.
+- **Style Hub.** Community packs live in [`packs/community/`](packs/community/) and show up under **Style Hub** in the app. You read the full preview before anything is installed, and community styles always render in locked mode. Submit yours by pull request: [CONTRIBUTING.md](CONTRIBUTING.md#submit-a-style-pack-to-the-style-hub).
+- **"Made with LumReels" caption line** is off by default. Turn it on in the Style code window if you want it; nothing is ever stamped on the video.
 
 ## Install
 
@@ -157,7 +181,11 @@ If the Anthropic key is wrong or revoked (401/403) and Claude Code is available,
 - Settings in the app win over `.env`: `LLM_PROVIDER`, `LLM_KIND`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_GEN_MODEL`, `LLM_REVIEW_MODEL`, `LLM_REWRITE_MODEL`, `LLM_PRICE_IN`, `LLM_PRICE_OUT`, `LLM_VISION`, `LLM_MAX_TOKENS` (see `.env.example`).
 - The **Claude Code** engine is unchanged and always uses your own Claude sign-in. LumReels deliberately does not pass a third-party `ANTHROPIC_BASE_URL` to it, because that would send your Claude login token to that provider.
 
-**System check** (`GET /api/doctor`) lists Node, ffmpeg, Chrome, free disk space, an AI scene writer (required) and the API key, Claude Code, voices, Git, Ollama (optional), each with a fix. It opens by itself on first launch when something required is missing; once everything required is there and you have no videos yet, a **Make your first video** card appears (template 009, vertical 9:16, 10 seconds, sample text included) that builds with one click.
+**System check** (`GET /api/doctor`) lists Node, ffmpeg, Chrome, free disk space, an AI scene writer (required) and the API key, Claude Code, voices, Git, Ollama (optional), each with a fix. It opens by itself when even the render tools (Node, ffmpeg, Chrome, disk) are missing.
+
+**Your first video costs $0.** As soon as the render tools are there, with no AI and no key, a **Make your first video** card (also the **$0 video** button in the top bar) offers ready-made scenes: a text-message story, a terminal screen and a Bauhaus poster. Pick one, edit the title, up to 4 lines and the closing line, and in about a minute you get a 10-second vertical 9:16 video with music and sound effects. Same from the terminal: `node cli.mjs starters`, then `node cli.mjs make --starter chat --title "Sam" --lines 'Filming a video tonight?|Sure, but I have zero ideas' --cta "Type it, get a video. $0."`; from an agent: the MCP tool `make_video_free`.
+
+**Free AI.** To let AI write new scenes without paying, System check lists three paths side by side: Claude Code (your Claude Pro/Max plan), an Anthropic key (pay per use), or free: **Ollama** on your machine (detected at `localhost:11434`, pick an installed model) or **OpenRouter** `:free` models (free key, about 50 requests a day). Free models write weaker scenes than Claude; if a scene fails, rebuild it or use a ready-made scene.
 
 **Voice-over** is optional. Music and sound effects need nothing extra.
 
@@ -168,6 +196,38 @@ pip install edge-tts           # online fallback for both
 ```
 
 ## Try it with your agent
+
+### Use it from your coding agent
+
+Install LumReels first ([Install](#install)), then add the plugin. It brings the `make-video` skill (how to pick a style, write the scene, check the preview and render) and the LumReels MCP server, which finds your install by itself (`%LOCALAPPDATA%\LumReels\app`, `~/.lumreels/app`, or the folder in `LUMREELS_DIR`).
+
+**Claude Code**
+
+```
+/plugin marketplace add lumtekvn/lumreels
+/plugin install lumreels@lumreels
+```
+
+Then ask in plain words, or call the skill: `/lumreels:make-video a 15-second reel: 3 habits that save $200 a month`.
+
+**Codex CLI**
+
+```bash
+codex plugin marketplace add lumtekvn/lumreels
+codex plugin add lumreels@lumreels
+```
+
+**Gemini CLI**
+
+```bash
+gemini extensions install https://github.com/lumtekvn/lumreels
+```
+
+**Any agent that reads Agent Skills** (Cursor, OpenCode, GitHub Copilot and others): `npx skills add lumtekvn/lumreels` installs the skill only; add the MCP server as shown below.
+
+Already added `lumreels` with `claude mcp add`? Remove it (`claude mcp remove lumreels`) after installing the plugin, so the tools are not listed twice.
+
+### Add the MCP server by hand
 
 LumReels ships an MCP server (stdio) at `mcp/server.mjs`. With the macOS/Linux installer it lives in `~/.lumreels/app/mcp/server.mjs`, with the Windows installer in `%LOCALAPPDATA%\LumReels\app\mcp\server.mjs`; with a manual install, use the folder you cloned.
 
@@ -212,6 +272,20 @@ node cli.mjs make --template 009 --content script.txt --duration 30 --at 2026-12
 node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (default) · 16:9 · 4:3 · 3:4
 ```
 
+## Launch video from a repo, and a video for every release
+
+Paste a GitHub repo, a web page or a README and LumReels drafts the video for you: name, description, stars, features, install command, a code snippet and up to 2 screenshots from the README. In the app open **Make a video from a repo link, web page or README** above the text box. Text fetched from the web is treated as data: the scene prompt wraps it and the job runs locked.
+
+```bash
+node cli.mjs launch-video https://github.com/owner/repo            # launch video, 20 s, 16:9
+node cli.mjs launch-video owner/repo --release v1.2.0               # "what's new" from the release notes
+node cli.mjs launch-video . --brief-only                            # this project folder, only print the brief
+```
+
+Agents: MCP tool `make_launch_video` (*"make a launch video for this repo"*).
+
+**GitHub Action:** a video for every release, attached to the release. Copy [`docs/examples/lumreels-release-video.yml`](docs/examples/lumreels-release-video.yml) into `.github/workflows/` and add your own `ANTHROPIC_API_KEY` as a repository secret (inputs: [`action/action.yml`](action/action.yml)).
+
 ## Publish with Zernio
 
 Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our publishing partner; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
@@ -242,10 +316,16 @@ content + style ──► PROMPT (style guidance + scene-authoring rules)
           AI writes scene/index.html ──► 16-frame preview + font check ──► AI fixes
                      │
                      ▼
-   HyperFrames (headless Chrome) renders 1080×1920 @ 30fps ──► mix music · SFX · voice ──► out.mp4
+   HyperFrames (headless Chrome) renders 1080×1920 (or 16:9 · 4:3 · 3:4) @ 30fps ──► mix music · SFX · voice ──► out.mp4
 ```
 
 Each scene is an HTML page that declares `VideoScene.define({ duration, render(t) })`. Every frame is a pure function of `t`, so DOM, SVG, Canvas, WebGL shaders and Three.js all render frame-exact.
+
+### Know the cost first, resume when a render fails
+
+Before you hit Build, the form shows what the video will cost and how long it takes: AI tokens and dollars for the provider you picked (Claude API at list price, your own price for other providers, $0 for Ollama / LM Studio, "included in your plan" for Claude Code), plus scene-writing and render time based on the videos this machine already built. Same numbers from the CLI (`node cli.mjs estimate --template 009 --duration 60`) and MCP (`estimate_video`, and inside `create_video`).
+
+Longer videos render in parts, split on the scenes the AI wrote. If a part fails, **Resume** re-renders only that part and the ones after it, keeps the finished parts and never calls the AI again (CLI `node cli.mjs resume <jobId>`, MCP `resume_job`).
 
 ## Docs
 

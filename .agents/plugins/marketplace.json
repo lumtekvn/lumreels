@@ -1,0 +1,20 @@
+{
+  "name": "lumreels",
+  "interface": {
+    "displayName": "LumReels"
+  },
+  "plugins": [
+    {
+      "name": "lumreels",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    }
+  ]
+}

@@ -61,7 +61,7 @@ const span = z.object({ start: sec, end: sec }).strict();
 const item = z.object({ at: sec }).passthrough();
 export const GraphicSchema = z.object({
   id: z.string(),
-  type: z.enum(['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card']),
+  type: z.enum(['counter', 'bar_chart', 'compare', 'spec_table', 'checklist', 'price_tag', 'sticker', 'line_chart', 'title_card', 'lower_third', 'callout']),
   start: sec, end: sec,
   estimate: z.boolean().describe('có số suy ra, không nói thẳng → đồ hoạ ghi "ước tính"'),
   data: z.object({ at: sec, items: z.array(item).optional(), points: z.array(item).optional(), rows: z.array(item).optional() }).passthrough(),

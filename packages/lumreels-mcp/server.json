@@ -42,7 +42,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/lumtekvn/lumreels/releases/download/v0.6.2/lumreels-mcp-0.6.2.mcpb",
       "version": "0.6.2",
-      "fileSha256": "21cb19fce9c2940ce30eb3410b15e906c88d66b07bdc636851fa787f47d4df69",
+      "fileSha256": "834125ec3ab21a01d0b92430d587d94b13baa5b2d3780434752c05485d25fb4f",
       "transport": {
         "type": "stdio"
       }

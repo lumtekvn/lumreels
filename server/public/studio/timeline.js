@@ -133,7 +133,7 @@ export class Timeline {
     if (kind === 'cap') return d.lines.map((l) => ({ u: l.u, a: l.start, b: l.end, label: plain(l.text), ref: l }));
     if (kind === 'broll') return (d.broll || []).map((b) => ({ u: b.u, a: b.start, b: b.end, label: b.word ? `“${b.word}”` : b.file, ref: b }));
     if (kind === 'zoom') return d.zooms.map((z) => ({ u: z.u, a: z.at, b: z.at + z.dur, label: `${t(z.kind === 'punch' ? 'st.punchS' : 'st.pushS')} ${z.scale.toFixed(2)}×`, ref: z }));
-    return d.gfx.map((g) => ({ u: g.u, a: g.at, b: g.until, label: `${t('gfx.' + g.type)}${g.data?.title || g.data?.text || g.data?.label ? ' · ' + (g.data.title || g.data.text || g.data.label) : ''}`, ref: g }));
+    return d.gfx.filter((g) => !g.off).map((g) => ({ u: g.u, a: g.at, b: g.until, label: `${t('gfx.' + g.type)}${g.data?.title || g.data?.text || g.data?.label ? ' · ' + (g.data.title || g.data.text || g.data.label) : ''}`, ref: g }));
   }
   renderBlocks() {
     const sel = this.ctx.getSel?.();

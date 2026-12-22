@@ -242,6 +242,7 @@ function lumreelsGuard() {
 }
 const GUARD = `(${lumreelsGuard.toString()})();`;
 const CSP_TAG = `<meta http-equiv="Content-Security-Policy" content="${CSP}" data-lumreels-csp="1"><script data-lumreels-csp="1">${GUARD}</script>`;
+const CSP_TAG_CRLF = CSP_TAG.replace(/\r?\n/g, '\r\n');
 const CSP_RE = /<meta[^>]*data-lumreels-csp="1"[^>]*><script data-lumreels-csp="1">[\s\S]*?<\/script>\s*/gi;
 
 /**
@@ -255,6 +256,19 @@ export function injectCsp(html) {
   return CSP_TAG + '\n' + clean;
 }
 
+/**
+ * Gỡ ĐÚNG thẻ CSP + script chặn mà app tự chèn (so khớp nguyên văn CSP_TAG, không theo regex), ví dụ khi tiến trình
+ * bị tắt giữa withCsp nên finally chưa kịp trả file gốc. Thẻ giả mạo / sửa dù 1 ký tự thì không khớp, vẫn bị bộ kiểm bắt.
+ */
+export function stripInjectedCsp(html) {
+  let s = String(html);
+  // file bị đổi sang CRLF (trình soạn / git) sau khi kẹt thẻ: chỉ nới đúng phần xuống dòng, mọi ký tự khác phải khớp nguyên văn
+  for (const [tag, nl] of [[CSP_TAG_CRLF, '\r\n'], [CSP_TAG, '\n']]) {
+    if (s.includes(tag)) s = s.split(tag + nl).join('').split(tag).join('');
+  }
+  return s;
+}
+
 /** Chạy fn() trong lúc index.html của cảnh mang CSP; xong thì trả lại đúng byte + mtime cũ (Claude đang sửa file này). */
 export async function withCsp(sceneDir, fn, on = true) {
   if (!on) return fn();
@@ -262,6 +276,8 @@ export async function withCsp(sceneDir, fn, on = true) {
   let orig = null;
   let st = null;
   try { orig = fs.readFileSync(file); st = fs.statSync(file); } catch { return fn(); }
+  // lần trước bị ngắt giữa chừng: file còn thẻ app chèn → trả lại bản sạch
+  { const s = orig.toString('utf8'); const c = stripInjectedCsp(s); if (c !== s) orig = Buffer.from(c, 'utf8'); }
   fs.writeFileSync(file, injectCsp(orig.toString('utf8')));
   try {
     return await fn();

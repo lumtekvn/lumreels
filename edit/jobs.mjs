@@ -156,7 +156,7 @@ export async function createEdit(input) {
     source: video, sourceName: input.sourceName || path.basename(video), sourceSeconds: +info.duration.toFixed(2),
     style, ratio, music, musicName: input.musicName || (music ? path.basename(music) : null),
     content, names: parseNames(input.names), draft: !!input.draft, llm: input.llm === 'off' ? 'off' : 'on', target, noMusic: !music && !!input.noMusic,
-    broll: parseBroll(input.broll),
+    broll: parseBroll(input.broll), motion: parseMotion(input.motion),
     ...(input.keepAll ? { keepAll: true, reel: input.reel || null, script: String(input.script || '').slice(0, 4000), musicGainDb: Number.isFinite(input.musicGainDb) ? input.musicGainDb : null } : {}),
     // reel cắt từ clip dài (edit/long.mjs): hồ sơ gốc, đoạn đã chọn trên file nguồn ngắn, cách xử lý, ngôn ngữ
     ...(input.long ? { long: { id: String(input.long.id), cand: String(input.long.cand) } } : {}),
@@ -165,6 +165,15 @@ export async function createEdit(input) {
     ...(['vi', 'en'].includes(input.lang) ? { lang: input.lang } : {}),
     createdAt: new Date().toISOString(), error: null, out: null, pid: process.pid,
   });
+}
+
+/** Motion graphics tự chọn từ lời (edit/motion.mjs): auto (mặc định: theo kiểu edit, kiểu không có đồ hoạ thì không chèn) · on (bật cả kiểu không có đồ hoạ) · off. Sai → throw 400. */
+export function parseMotion(v) {
+  if (v === undefined || v === null || v === '' || v === true) return 'auto';
+  const s = String(v).trim().toLowerCase();
+  const m = { auto: 'auto', on: 'on', '1': 'on', bat: 'on', off: 'off', '0': 'off', none: 'off', tat: 'off' }[s];
+  if (!m) throw Object.assign(new Error('motion phải là auto | on | off'), { code: 400 });
+  return m;
 }
 
 /** Chế độ b-roll: off (mặc định) · mine (chỉ cảnh của tôi) · free (của tôi + cảnh miễn phí). Sai → throw 400. */
@@ -286,7 +295,7 @@ export async function runEditJob(id, { log = () => {} } = {}) {
     try {
       r = await editVideo(job.source, {
         id, style: job.style, ratio: job.ratio || '9:16', music: job.music, noMusic: !!job.noMusic, keepAll: !!job.keepAll, script: job.script, musicGainDb: job.musicGainDb, reel: job.reel, content: job.content, names: job.names, draft: job.draft, llm: job.llm, target: job.target, log, progress: onProgress(id),
-        keepRange: job.keepRange || null, treat: job.treat || null, lang: job.lang || null, broll: job.broll || 'off',
+        keepRange: job.keepRange || null, treat: job.treat || null, lang: job.lang || null, broll: job.broll || 'off', motion: job.motion || 'auto',
       });
     } catch (e) { r = { ok: false, id, error: e.message }; }
     const freed = cleanupEdit(id);
@@ -419,6 +428,9 @@ export function editView(id, { withLog = true, urlBase = `/edits/${id}` } = {}) 
     ...job,
     ratio: (() => { try { return frameOf(readJson(path.join(dir, 'edl.json')) || job.ratio || '9:16').ratio; } catch { return job.ratio || '9:16'; } })(),
     styleName: (() => { try { return loadStyle(job.style).name; } catch { return job.style; } })(),
+    // đang chờ vì bản edit khác giữ khoá (edit chạy lần lượt); queued mà khoá trống = sắp bắt đầu
+    queuedBehind: job.status === 'queued' && ((h) => !!h && h.id !== id)(editLockHolder()),
+    styleNameEn: (() => { try { const s = loadStyle(job.style); return s.nameEn || s.name; } catch { return job.style; } })(), // giao diện EN
     steps: STEPS,
     fixes: result.checks?.fixes || [],
     revisions: (state.revisions || []).map((r) => ({ ...r, url: r.out && /^out-r\d{1,4}\.mp4$/.test(r.out) && has(r.out) ? `${urlBase}/${r.out}?v=${stamp(r.out)}` : null })),

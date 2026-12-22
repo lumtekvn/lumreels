@@ -16,6 +16,9 @@ import { normalizeAudioPrefs, styleFromGuidance } from '../engine/audio/prefs.mj
 import { isRestrictedSource } from '../engine/sandbox.mjs';
 import { resolveTemplate, readGuidance } from '../packs/registry.mjs';
 import { normRatio, dimsOf } from '../engine/ratio.mjs';
+import { buildStarterScene, getStarter } from './starters.mjs';
+import { shareFor, shareSettings } from '../packs/viral.mjs';
+import { planSegments, renderKey, segLabel } from '../engine/segments.mjs';
 
 export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const JOBS = path.join(ROOT, 'jobs');
@@ -24,7 +27,8 @@ export const TEMPLATES = path.join(ROOT, 'templates');
 // Trạng thái: scheduled → queued → generating → (waiting_agent) → previewing → rendering → done | error
 export const STATUS = ['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error'];
 // Chế độ: auto (api → claude → manual) | api | claude | manual (= agent: agent bên ngoài tự viết cảnh)
-export const MODES = ['auto', 'api', 'claude', 'manual'];
+//         | starter (cảnh dựng sẵn trong starters/, chỉ điền chữ rồi render: không AI, 0 đồng — xem generator/starters.mjs)
+export const MODES = ['auto', 'api', 'claude', 'manual', 'starter'];
 
 /** Danh mục mẫu công khai: [{id, name, blurb, category, genre, technique[], difficulty, narration}]. */
 export function loadCatalog() {
@@ -122,6 +126,7 @@ export function fmtDuration(s) {
 
 /** Tạo job. input = {templateId, content, durationS=8, aspect='9:16' (| ratio: 9:16 · 16:9 · 4:3 · 3:4), mode, runAt?, source?, guidanceLang?: auto|vi|en} */
 export function createJob(input) {
+  if (input.mode === 'starter' || input.starter) return createStarterJob(input);
   const raw = String(input.templateId || '').trim();
   const t = resolveTemplate(raw);
   if (!t) throw new Error(`Không có mẫu ${raw}`);
@@ -140,6 +145,7 @@ export function createJob(input) {
   const audio = normalizeAudioPrefs(input.audio); // {music, voice, sfx} — xem engine/audio/prefs.mjs
   const guidanceLang = normGuidanceLang(input.guidanceLang); // bản guidance AI đọc: auto (theo ngôn ngữ nội dung) | vi | en
   const model = resolveModel(input.model, tpl.technique); // auto → Opus (3D/shader) | Sonnet (2D)
+  const origin = normOrigin(input.origin); // nội dung lấy từ web/README (generator/repo-video.mjs) → prompt bọc như DỮ LIỆU, chạy khoá
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(2, 14);
   // mẫu gói: mã tham chiếu có "." và "/" → id job dùng 6 hex đầu sha256(mã), vẫn khớp ^[\w-]{1,80}$
   const tag = t.source === 'builtin' ? templateId : 'p' + crypto.createHash('sha256').update(templateId).digest('hex').slice(0, 6);
@@ -150,7 +156,8 @@ export function createJob(input) {
   const hasRef = !!sheet && fs.existsSync(sheet);
   if (hasRef) fs.copyFileSync(sheet, path.join(dir, 'ref-sheet.jpg'));
   const job = {
-    id, templateId, templateTitle: tpl.name, templateSource: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: isRestrictedSource(t.source),
+    id, templateId, templateTitle: tpl.name, templateSource: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: isRestrictedSource(t.source) || !!origin,
+    ...(origin ? { origin, untrustedContent: true } : {}),
     content, durationS, aspect, width, height, mode, hasRef, audio, model, guidanceLang,
     status: runAt && new Date(runAt) > new Date() ? 'scheduled' : 'queued',
     runAt, source: input.source || 'api', createdAt: new Date().toISOString(),
@@ -159,6 +166,53 @@ export function createJob(input) {
   writeJob(job);
   const gl = pickGuidance(job);
   logTo(job)(`tạo job: mẫu ${templateId} "${tpl.name}", ${durationS}s, khung ${aspect} (${width}×${height}), chế độ ${mode}, model ${model.alias} (${model.why})${runAt ? ', hẹn ' + runAt : ''} (từ ${job.source}); chữ trên màn ${gl?.screen}, guidance bản ${gl?.lang}${guidanceLang !== 'auto' ? ` (người dùng chọn ${guidanceLang}${gl?.lang !== guidanceLang ? ', mẫu chưa có bản này' : ''})` : ''}`);
+  return job;
+}
+
+/** origin của nội dung lấy về (repo-video): chỉ giữ trường an toàn; không có/sai dạng → null. */
+const ORIGIN_KINDS = ['github', 'url', 'file'];
+export function normOrigin(o) {
+  if (!o || typeof o !== 'object' || !ORIGIN_KINDS.includes(o.kind)) return null;
+  const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').slice(0, n);
+  const url = /^https?:\/\//i.test(String(o.url || '')) ? str(o.url, 300) : '';
+  return { kind: o.kind, url, name: str(o.name, 80), ...(o.tag ? { tag: str(o.tag, 60) } : {}), fetchedAt: str(o.fetchedAt || new Date().toISOString(), 40) };
+}
+
+/**
+ * Job từ cảnh dựng sẵn (không AI): input = { starter: { id, fields: { title, lines[], cta }, lang? } | id, mode: 'starter',
+ * audio?, runAt?, source? }. Chữ điền vào cảnh ngay lúc tạo (scene/index.html + scene/audio.json), job chạy là render luôn.
+ * Mẫu dựng sẵn hiện chỉ có khung dọc 9:16, thời lượng cố định theo cảnh (10 giây).
+ */
+export function createStarterJob(input) {
+  const st = typeof input.starter === 'string' ? { id: input.starter } : (input.starter || {});
+  const s = getStarter(String(st.id || input.templateId || '').trim());
+  if (!s) throw new Error(`Không có mẫu dựng sẵn "${st.id || input.templateId || ''}" (xem: node cli.mjs starters)`);
+  const aspect = normRatio(input.aspect ?? input.ratio ?? '9:16');
+  if (aspect !== '9:16') throw new Error('Mẫu dựng sẵn hiện chỉ có khung dọc 9:16');
+  const { width, height } = dimsOf(aspect);
+  const lang = st.lang === 'en' ? 'en' : 'vi';
+  const built = buildStarterScene(s.id, st.fields || {}, lang);
+  const runAt = parseRunAt(input.runAt);
+  // âm thanh: nhạc + tiếng động theo cảnh (scene/audio.json); không lời đọc trừ khi người dùng chọn giọng
+  const audio = normalizeAudioPrefs(input.audio && typeof input.audio === 'object' ? { music: 'auto', voice: 'none', sfx: true, ...input.audio } : { music: 'auto', voice: 'none', sfx: true });
+  const t = resolveTemplate(s.templateId);
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(2, 14);
+  const id = `${stamp}-s${s.id}-${crypto.randomBytes(2).toString('hex')}`;
+  const dir = path.join(JOBS, id);
+  fs.mkdirSync(path.join(dir, 'scene'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'scene', 'index.html'), built.html);
+  fs.writeFileSync(path.join(dir, 'scene', 'audio.json'), JSON.stringify(built.audio, null, 2));
+  const job = {
+    id, templateId: s.templateId, templateTitle: s.name[lang] || s.name.vi, templateSource: 'builtin', restricted: false,
+    starter: { id: s.id, fields: built.fields, lang },
+    content: built.content, durationS: s.durationS, aspect, width, height, mode: 'starter', engine: 'starter', hasRef: false, audio,
+    model: { alias: 'none', id: null, why: 'cảnh dựng sẵn, không dùng AI' }, guidanceLang: lang, cost: 0,
+    status: runAt && new Date(runAt) > new Date() ? 'scheduled' : 'queued',
+    runAt, source: input.source || 'api', createdAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(path.join(dir, 'PROMPT.md'), `# Cảnh dựng sẵn "${s.name.vi}" (starters/${s.id})\n\nJob này không dùng AI: chữ người dùng đã được điền vào scene/index.html (thẻ lr-data). Muốn AI viết cảnh mới cho nội dung này thì tạo job thường với mẫu ${s.templateId}${t ? ` "${t.meta.name}"` : ''}.\n\n## Chữ\n\n${built.content}\n`);
+  writeJob(job);
+  logTo(job)(`tạo job dựng sẵn: cảnh ${s.id} (mẫu ${s.templateId}), ${s.durationS}s, khung 9:16, ${built.fields.lines.length} dòng, không AI, 0 đồng${runAt ? ', hẹn ' + runAt : ''} (từ ${job.source})`);
   return job;
 }
 
@@ -202,6 +256,7 @@ export function validateBatch(input) {
   normRatio(input.aspect ?? input.ratio);
   const mode = input.mode === 'agent' ? 'manual' : (input.mode || 'manual');
   if (!MODES.includes(mode)) throw new Error(`Chế độ không hợp lệ: ${mode} (auto|api|claude|manual|agent)`);
+  if (mode === 'starter') throw new Error('Mẫu dựng sẵn (không AI) chỉ tạo từng video một, không chạy theo lô');
   parseRunAt(input.runAt);
   normGuidanceLang(input.guidanceLang);
   normalizeAudioPrefs(input.audio && typeof input.audio === 'object' ? { ...input.audio } : input.audio);
@@ -220,6 +275,7 @@ export function jobDims(job) { return dimsOf(job?.aspect || '9:16'); }
 
 /** Job có chạy khoá không (L1–L4): mẫu không phải gốc luôn khoá; mẫu gốc theo cờ LUMREELS_RESTRICT (tính lúc chạy). */
 export function jobRestricted(job) {
+  if (job?.untrustedContent) return true; // nội dung lấy từ web/README: luôn chạy khoá
   return isRestrictedSource(job?.templateSource || 'builtin');
 }
 
@@ -267,6 +323,9 @@ export async function runJob(id, { force = false } = {}) {
   if (!job) throw new Error('Không thấy job ' + id);
   if (job.status === 'scheduled' && !force && job.runAt && new Date(job.runAt) > new Date()) return job;
   const engine = resolveMode(job.mode);
+  if (engine === 'starter') { // cảnh đã điền sẵn lúc tạo job: render luôn, không gọi AI
+    try { return await renderJob(id); } catch (e) { return setStatus(readJob(id) || job, 'error', { error: 'render lỗi: ' + String(e?.message || e).slice(0, 300) + ' (bấm dựng lại)' }); }
+  }
   if (engine === 'manual') {
     // Agent đã nộp cảnh trước rồi hẹn giờ → tới giờ thì render luôn.
     if (job.runAt && fs.existsSync(path.join(jobDir(id), 'scene', 'index.html'))) return renderJob(id);
@@ -278,6 +337,7 @@ export async function runJob(id, { force = false } = {}) {
     job = setStatus(job, 'generating', { engine, restricted });
     const log = logTo(job);
     const prompt = fs.readFileSync(path.join(jobDir(id), 'PROMPT.md'), 'utf8');
+    const tGen = Date.now();
     const viaClaude = () => runClaude(jobDir(id), prompt, log, { timeoutMs: claudeTimeoutMs(job.durationS), model: job.model?.alias || job.model?.id, restricted }); // Claude Code nhận alias (opus/sonnet/haiku = bản mới nhất)
     let r = engine === 'api' ? await runApi(job, jobDir(id), prompt, log, (usage) => update(id, { usage })) : await viaClaude();
     if (!r.ok && r.authError) {
@@ -290,6 +350,7 @@ export async function runJob(id, { force = false } = {}) {
       } else r = { ...r, error: authMessage(r.status, { claudeAvailable: claudeOk, provider: r.provider || 'Anthropic' }) };
     }
     if (!r.ok) return setStatus(job, 'error', { error: r.error });
+    update(id, { timing: { genS: Math.round((Date.now() - tGen) / 1000), engine: readJob(id).engine } });
     return await renderJob(id, { claimed: true });
   } finally {
     release(id);
@@ -353,7 +414,15 @@ const doneHooks = [];
 /** Đăng ký hàm fn(job) chạy mỗi khi 1 job render xong. Trả hàm huỷ đăng ký. */
 export function onJobDone(fn) { doneHooks.push(fn); return () => { const i = doneHooks.indexOf(fn); if (i >= 0) doneHooks.splice(i, 1); }; }
 
-/** Preview + render một job đã có scene/index.html. */
+/** brief.json của job (đã parse) hoặc null. */
+function readBrief(id) {
+  try { return JSON.parse(fs.readFileSync(path.join(jobDir(id), 'brief.json'), 'utf8')); } catch { return null; }
+}
+
+/**
+ * Preview + render một job đã có scene/index.html. Render theo đoạn (engine/segments.mjs): chia theo cảnh trong brief.json,
+ * đoạn đã render xong ở lượt trước (cùng khoá cảnh/chất lượng) được giữ, nên bấm lại sau lỗi chỉ render đoạn hỏng và các đoạn sau.
+ */
 export async function renderJob(id, { quality = 'looks', audio, claimed = false } = {}) {
   let job = readJob(id);
   if (!job) throw new Error('Không thấy job ' + id);
@@ -363,27 +432,188 @@ export async function renderJob(id, { quality = 'looks', audio, claimed = false 
     const log = logTo(job);
     if (!fs.existsSync(path.join(dir, 'scene', 'index.html'))) return setStatus(job, 'error', { error: 'chưa có scene/index.html' });
     const restricted = jobRestricted(job);
+    const tPv = Date.now();
     job = setStatus(job, 'previewing');
     const pv = await preview(path.join(dir, 'scene'), path.join(dir, 'preview.jpg'), log, { restricted, expect: jobDims(job) });
-    if (!pv.ok) return setStatus(job, 'error', { error: pv.errors.join('; ') });
+    if (!pv.ok) return setStatus(job, 'error', { error: pv.errors.join('; '), failures: failMark(id, 'preview', null, pv.errors.join('; ')) });
+    const previewS = Math.round((Date.now() - tPv) / 1000);
     job = setStatus(job, 'rendering');
     // job.audio: chuỗi = file âm thanh ghép thẳng (cũ); object = tuỳ chọn {music, voice, sfx} áp lên scene/audio.json
     const audioFile = audio || (typeof job.audio === 'string' ? path.join(dir, job.audio) : undefined);
     // gói đã gỡ: không đọc được guidance nữa → bỏ fallbackStyle (cảnh + PROMPT.md đã có sẵn trong job)
     const g = readGuidance(job.templateId);
     const audioPrefs = job.audio && typeof job.audio === 'object' ? { ...job.audio, ...(g ? { fallbackStyle: styleFromGuidance(g) } : {}) } : undefined;
-    const rr = await render(path.join(dir, 'scene'), path.join(dir, 'out.mp4'), { quality, audio: audioFile, audioPrefs, log, restricted, expect: jobDims(job) });
-    if (!rr.ok) return setStatus(job, 'error', { error: rr.errors.join('; ') });
+    const segments = segmentState(job, quality, log);
+    const tR = Date.now();
+    const rr = await render(path.join(dir, 'scene'), path.join(dir, 'out.mp4'), { quality, audio: audioFile, audioPrefs, log, restricted, expect: jobDims(job), segments });
+    const renderS = Math.round((Date.now() - tR) / 1000);
+    if (!rr.ok) return setStatus(readJob(id), 'error', { error: rr.errors.join('; '), failures: failMark(id, 'render', rr.failedSegment ?? null, `${rr.errors.join('; ')}\n${rr.detail || ''}`) });
     const v = rr.probe?.streams?.find((s) => s.width) || {};
     const output = { mp4: 'out.mp4', preview: 'preview.jpg', width: v.width, height: v.height, fps: v.r_frame_rate, duration: Number(rr.probe?.format?.duration) };
     const exported = exportOutput(job, log);
     if (exported) output.exported = exported;
-    const done = setStatus(job, 'done', { output });
+    const cur = readJob(id);
+    // lượt làm tiếp chỉ render một phần → không dùng thời gian này để ước cho lần sau (estimate.mjs)
+    const reused = (cur.render?.segments || []).filter((s) => s.reused).length;
+    const timing = { ...(cur.timing || {}), previewS, renderS, segments: segments?.list.length || 1, ...(reused ? { resumed: true } : {}) };
+    if (segments) fs.rmSync(segments.dir, { recursive: true, force: true }); // xong rồi: bỏ đoạn tạm cho nhẹ ổ
+    const done = setStatus(cur, 'done', { output, timing, failures: undefined, ...(cur.render ? { render: { ...cur.render, finished: true } } : {}) });
     for (const fn of doneHooks) { try { Promise.resolve(fn(done)).catch((e) => log('onJobDone lỗi: ' + (e?.message || e))); } catch (e) { log('onJobDone lỗi: ' + (e?.message || e)); } }
     return done;
   } finally {
     if (!claimed) release(id);
   }
+}
+
+/**
+ * Kế hoạch render theo đoạn của job + trạng thái từng đoạn (ghi vào job.render). 1 đoạn → null (render 1 lượt như cũ).
+ * Đoạn được dùng lại khi: khoá giống lượt trước, đoạn đó đã "done" và file còn.
+ */
+function segmentState(job, quality, log) {
+  const dir = jobDir(job.id);
+  const sceneDir = path.join(dir, 'scene');
+  const lint = lintScene(sceneDir, { restricted: jobRestricted(job), expect: jobDims(job) });
+  const duration = lint.meta?.duration || job.durationS;
+  const list = planSegments({ duration, brief: readBrief(job.id) });
+  if (list.length <= 1) {
+    if (job.render) update(job.id, { render: null });
+    return null;
+  }
+  const key = renderKey(sceneDir, { quality, segments: list });
+  const prev = job.render && job.render.key === key && !job.render.finished ? job.render : null;
+  const segs = list.map((s) => {
+    const p = prev?.segments?.[s.i];
+    return { i: s.i, from: s.from, to: s.to, scenes: s.scenes, status: p?.status === 'done' ? 'done' : 'pending', ...(p?.status === 'done' ? { ms: p.ms } : {}) };
+  });
+  const segDir = path.join(dir, 'segments');
+  if (!prev) fs.rmSync(segDir, { recursive: true, force: true }); // cảnh đổi → đoạn cũ không còn đúng
+  const done = segs.filter((s) => s.status === 'done' && fs.existsSync(path.join(segDir, `seg-${String(s.i).padStart(2, '0')}.mp4`)));
+  for (const s of segs) if (s.status === 'done' && !done.includes(s)) s.status = 'pending';
+  if (done.length) {
+    for (const s of done) s.reused = true;
+    log(`làm tiếp: giữ ${done.length}/${segs.length} đoạn đã render, render lại từ ${segLabel(segs.find((s) => s.status !== 'done') || segs[0])}`);
+  } else log(`render theo ${segs.length} đoạn (${segs.map((s) => segLabel(s)).join(', ')}) để hỏng giữa chừng thì làm tiếp được`);
+  update(job.id, { render: { key, quality, total: segs.length, segments: segs } });
+  return {
+    list, dir: segDir,
+    reuse: (i) => segs[i]?.status === 'done',
+    onSegment: (i, patch) => {
+      const cur = readJob(job.id);
+      if (!cur?.render?.segments?.[i]) return;
+      Object.assign(cur.render.segments[i], patch);
+      if (patch.status !== 'error') delete cur.render.segments[i].error;
+      writeJob(cur);
+    },
+  };
+}
+
+// Lỗi của máy (hết RAM/ổ đầy/không mở được Chrome…): làm tiếp y nguyên là đúng, không đổ cho cảnh.
+const TRANSIENT_RE = /ENOMEM|ENOSPC|EBUSY|EAGAIN|EMFILE|spawn .*ENOENT|out of memory|Target closed|Browser closed|Failed to launch|Navigation timeout|ECONNRESET|socket hang up/i;
+/**
+ * Ghi lần hỏng: ở bước nào (preview | render), đoạn nào, cảnh (khoá nội dung) nào. Hỏng lại đúng chỗ đó với cùng cảnh
+ * → n tăng. n ≥ 2 mà không phải lỗi máy → coi là lỗi do chính cảnh (resumeInfo chuyển sang "sửa cảnh bằng AI").
+ */
+function failMark(id, at, seg, text = '') {
+  const cur = readJob(id);
+  let key = null;
+  try { key = renderKey(path.join(jobDir(id), 'scene')); } catch { /* không có cảnh */ }
+  const p = cur?.failures;
+  const same = p && p.key === key && p.at === at && p.seg === seg;
+  return { key, at, seg, n: same ? p.n + 1 : 1, transient: TRANSIENT_RE.test(text) };
+}
+
+/**
+ * Job hỏng thì làm tiếp được từ đâu:
+ *  - "render": đã có cảnh hợp lệ, lỗi lần đầu (hoặc lỗi máy) → KHÔNG gọi lại AI; chỉ render đoạn hỏng + các đoạn sau.
+ *  - "fix": cảnh có nhưng hỏng do chính nó (trượt kiểm tĩnh, hoặc hỏng lần 2 đúng chỗ cũ) → AI viết lại cảnh (tốn tiền AI).
+ *  - "generate": chưa có cảnh → AI viết cảnh.
+ *  - "agent": job do agent ngoài viết cảnh → agent phải nộp/sửa cảnh (submit_scene).
+ * { canResume, stage, reason?: lint|repeat, errors?, done, total, from, retry }
+ */
+export function resumeInfo(job) {
+  if (!job || job.status !== 'error') return { canResume: false };
+  const viaAgent = resolveMode(job.mode) === 'manual';
+  const sceneDir = path.join(jobDir(job.id), 'scene');
+  const none = { done: 0, total: 0, from: null };
+  if (resolveMode(job.mode) === 'starter') return starterResumeInfo(job, sceneDir);
+  if (!fs.existsSync(path.join(sceneDir, 'index.html'))) return { canResume: true, stage: viaAgent ? 'agent' : 'generate', ...none };
+  const aiStage = viaAgent ? 'agent' : 'fix';
+  const lint = lintScene(sceneDir, { restricted: jobRestricted(job), expect: jobDims(job) });
+  if (lint.errors.length) return { canResume: true, stage: aiStage, reason: 'lint', errors: lint.errors.slice(0, 3), ...none };
+  const f = job.failures;
+  let key = null;
+  try { key = renderKey(sceneDir); } catch { /* bỏ qua */ }
+  if (f && f.n >= 2 && !f.transient && f.key === key) return { canResume: true, stage: aiStage, reason: 'repeat', at: f.at, seg: f.seg, ...none };
+  const segs = job.render?.finished ? [] : job.render?.segments || [];
+  const segDir = path.join(jobDir(job.id), 'segments');
+  const ok = (s) => s.status === 'done' && fs.existsSync(path.join(segDir, `seg-${String(s.i).padStart(2, '0')}.mp4`));
+  const next = segs.find((s) => !ok(s)) || null;
+  return { canResume: true, stage: 'render', done: segs.filter(ok).length, total: segs.length, from: next ? { i: next.i, scenes: next.scenes, from: next.from, to: next.to } : null, retry: f && f.key === key ? f.n : 0 };
+}
+
+/**
+ * Job dựng sẵn (engine 'starter', 0 đồng): không bao giờ có bước AI (fix/generate), nên không có báo giá AI.
+ * Cảnh mất / trượt kiểm tĩnh / hỏng lặp lại đúng chỗ → dựng lại cảnh từ job.starter.fields (rebuild) rồi render lại từ đầu.
+ * Còn lại → render tiếp các đoạn hỏng như job thường.
+ */
+function starterResumeInfo(job, sceneDir) {
+  const base = { canResume: true, stage: 'render', starter: true };
+  const fresh = (reason) => ({ ...base, rebuild: true, reason, done: 0, total: 0, from: null, retry: 0 });
+  if (!job.starter?.id || !getStarter(job.starter.id)) return { canResume: false, starter: true };
+  if (!fs.existsSync(path.join(sceneDir, 'index.html'))) return fresh('missing');
+  const lint = lintScene(sceneDir, { restricted: false, expect: jobDims(job) });
+  if (lint.errors.length) return fresh('lint');
+  const f = job.failures;
+  let key = null;
+  try { key = renderKey(sceneDir); } catch { /* bỏ qua */ }
+  if (f && f.n >= 2 && !f.transient && f.key === key) return fresh('repeat');
+  const segs = job.render?.finished ? [] : job.render?.segments || [];
+  const segDir = path.join(jobDir(job.id), 'segments');
+  const ok = (s) => s.status === 'done' && fs.existsSync(path.join(segDir, `seg-${String(s.i).padStart(2, '0')}.mp4`));
+  const next = segs.find((s) => !ok(s)) || null;
+  return { ...base, done: segs.filter(ok).length, total: segs.length, from: next ? { i: next.i, scenes: next.scenes, from: next.from, to: next.to } : null, retry: f && f.key === key ? f.n : 0 };
+}
+
+/** Dựng lại scene/index.html + scene/audio.json của job dựng sẵn từ chữ đã lưu (job.starter.fields). Không AI. */
+export function rebuildStarterScene(id) {
+  const job = readJob(id);
+  if (!job?.starter?.id) throw new Error('Job này không phải video dựng sẵn');
+  const built = buildStarterScene(job.starter.id, job.starter.fields || {}, job.starter.lang === 'en' ? 'en' : 'vi');
+  const dir = jobDir(id);
+  const html = path.join(dir, 'scene', 'index.html');
+  fs.mkdirSync(path.join(dir, 'scene'), { recursive: true });
+  if (fs.existsSync(html)) fs.renameSync(html, path.join(dir, 'scene.failed.html'));
+  fs.writeFileSync(html, built.html);
+  fs.writeFileSync(path.join(dir, 'scene', 'audio.json'), JSON.stringify(built.audio, null, 2));
+  fs.rmSync(path.join(dir, 'segments'), { recursive: true, force: true });
+  return update(id, { render: null, failures: undefined });
+}
+
+/**
+ * "Làm tiếp" job hỏng. Đã có cảnh → renderJob (giữ đoạn đã xong, không gọi AI). Chưa có cảnh → runJob (AI viết lại từ đầu,
+ * vì AI chưa ghi ra được gì dùng lại được). Agent ngoài chưa nộp cảnh → báo lỗi (agent phải submit_scene).
+ */
+export async function resumeJob(id) {
+  const job = readJob(id);
+  if (!job) throw new Error('Không thấy job ' + id);
+  const info = resumeInfo(job);
+  if (!info.canResume) throw new Error(job.status === 'error' ? 'Job này không làm tiếp được' : `Job đang ở trạng thái ${job.status}, chỉ làm tiếp job bị lỗi`);
+  if (info.starter) { // video dựng sẵn: không AI, chỉ dựng lại cảnh từ chữ đã lưu (nếu cần) rồi render
+    logTo(job)(info.rebuild ? `làm tiếp video dựng sẵn: cảnh ${info.reason === 'missing' ? 'không còn' : 'hỏng'} → dựng lại từ chữ đã lưu rồi render (không AI, 0 đồng)` : `làm tiếp từ bước render (không AI): ${info.done}/${info.total} đoạn đã có`);
+    if (info.rebuild) rebuildStarterScene(id);
+    return renderJob(id);
+  }
+  if (info.stage === 'agent') throw new Error(info.reason ? 'Cảnh đang hỏng (lỗi do chính cảnh): agent cần sửa và nộp lại scene/index.html (submit_scene) rồi render' : 'Chưa có cảnh: agent cần nộp scene/index.html (submit_scene) rồi render');
+  const why = info.reason === 'lint' ? 'cảnh trượt kiểm tĩnh' : info.reason === 'repeat' ? `hỏng lần ${job.failures?.n} đúng chỗ cũ, lỗi do chính cảnh` : 'chưa có cảnh';
+  logTo(job)(info.stage === 'render' ? `làm tiếp từ bước render (không gọi lại AI): ${info.done}/${info.total} đoạn đã có` : `làm tiếp: ${why} → chạy lại bước AI viết cảnh`);
+  if (info.stage === 'render') return renderJob(id);
+  // cảnh hỏng: cất bản cũ ra scene.failed.html (để đối chiếu) rồi cho AI viết lại; đoạn render cũ không còn đúng
+  const dir = jobDir(id);
+  const html = path.join(dir, 'scene', 'index.html');
+  if (info.stage === 'fix' && fs.existsSync(html)) fs.renameSync(html, path.join(dir, 'scene.failed.html'));
+  fs.rmSync(path.join(dir, 'segments'), { recursive: true, force: true });
+  update(id, { render: null, failures: undefined });
+  return runJob(id, { force: true });
 }
 
 function slugify(s, max = 40) {
@@ -406,6 +636,11 @@ export function exportOutput(job, log = () => {}) {
     for (let i = 2; fs.existsSync(path.join(outDir, name)); i++) name = `${base}-${i}.mp4`;
     fs.copyFileSync(path.join(jobDir(job.id), 'out.mp4'), path.join(outDir, name));
     log(`đã chép ra OUTPUT_DIR: ${path.join(outDir, name)}`);
+    // Người dùng đã bật "Made with LumReels" (mặc định tắt) → ghi kèm file chú thích để dán khi đăng. Không đóng dấu vào hình.
+    try {
+      const sh = shareFor(job, shareSettings());
+      if (sh.caption) fs.writeFileSync(path.join(outDir, name.replace(/\.mp4$/, '.caption.txt')), sh.caption + '\n');
+    } catch (e) { log(`ghi file chú thích lỗi: ${e.message}`); }
     return path.join(outDir, name);
   } catch (e) {
     log(`chép ra OUTPUT_DIR lỗi: ${e.message}`);

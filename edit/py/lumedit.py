@@ -369,7 +369,7 @@ class Glass:
         for g in edl.get("graphics", []):
             b = g.get("box")
             # thẻ ghim (pinFirst) thu về 0,8× sau 3 s: vùng kính cố định sẽ lệch khỏi thẻ, nên không làm kính
-            if not b or g["type"] in ("price_tag", "sticker") or (g.get("data") or {}).get("pin"):
+            if not b or g["type"] in ("price_tag", "sticker", "callout") or (g.get("data") or {}).get("pin"):
                 continue
             x0, y0 = max(0, int(round(b["x"]))), max(0, int(round(b["y"])))
             x1, y1 = min(OUT_W, int(round(b["x"] + b["w"]))), min(OUT_H, int(round(b["y"] + b["h"])))

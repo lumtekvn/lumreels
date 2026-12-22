@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import {
   ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, onJobDone, readJob, listJobs, readLog, markStale,
-  dueJobs, resolveMode, submitScene, previewJob, createJobs, MAX_BATCH,
+  dueJobs, resolveMode, submitScene, previewJob, createJobs, MAX_BATCH, jobDir, resumeJob, resumeInfo, jobActive,
 } from '../generator/jobs.mjs';
+import * as RepoVideo from '../generator/repo-video.mjs';
+import { estimateJobs, estimateForJob } from '../generator/estimate.mjs';
 import { findClaude } from '../generator/claude.mjs';
 import { rewriteScript, resolveRewriteEngine, REWRITE_MAX_CHARS } from '../generator/rewrite.mjs';
 import { config } from '../generator/config.mjs';
@@ -21,6 +23,8 @@ import { handleLongRoute, initLongs } from '../edit/long-http.mjs';
 import { handleBrollRoute } from '../edit/broll-http.mjs';
 import { handleVoiceRoute, initVoices } from './voices-http.mjs';
 import { handlePackRoute } from '../packs/http.mjs';
+import { handleViralRoute } from '../packs/viral-http.mjs';
+import { shareFor, shareSettings } from '../packs/viral.mjs';
 import { listTemplates, resolveTemplate, parsePackRef, BUILTIN_TEMPLATE_RE } from '../packs/registry.mjs';
 import { originOk } from '../edit/http.mjs';
 import { isCloneVoice, cloneRef } from '../engine/audio/voice-store.mjs';
@@ -28,6 +32,10 @@ import { handleDraftRoute, initDrafts } from '../packs/drafts-http.mjs';
 import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
+import { publicStarters, getStarter, STARTERS_DIR } from '../generator/starters.mjs';
+import { handleAiShotsRoute } from './ai-shots-http.mjs';
+import { handleWrappedRoute, initWrapped } from '../wrapped/http.mjs';
+import { handleSellerRoute } from './seller-http.mjs';
 import { handlePublishRoute } from '../publish/http.mjs';
 import { autoOnJobDone, recoverAuto } from '../publish/auto.mjs';
 
@@ -99,7 +107,7 @@ function enqueueJob(id, fn) {
 }
 function enqueue(fn) {
   queue.push(fn);
-  pump();
+  setImmediate(pump); // để request tạo job trả lời trước, phần chạy đồng bộ đầu job (chép lib, kiểm cảnh) làm sau
 }
 async function pump() {
   if (busy) return;
@@ -219,12 +227,19 @@ ${shown.map((l, i) => `<text x="44" y="${390 + i * 74}" font-family="'Be Vietnam
 </svg>`;
 }
 
-function jobView(job, withLog = false) {
+/** Làm tiếp mà phải gọi lại AI (fix | generate) → kèm báo giá để người dùng biết trước khi bấm. */
+function withAiCost(job, info) {
+  return info.stage === 'fix' || info.stage === 'generate' ? { ...info, estimate: estimateForJob(job) } : info;
+}
+
+function jobView(job, withLog = false, shareCfg = null) {
   const dir = path.join(JOBS, job.id);
   const has = (f) => fs.existsSync(path.join(dir, f));
   const v = {
     ...job,
     templateTitle: templateName(job.templateId) || job.templateTitle,
+    // video dựng sẵn: thẻ ghi tên cảnh (vi + en), không ghi "Mẫu 007" vì không dựng từ mẫu AI
+    ...(job.starter?.id ? { starterName: getStarter(job.starter.id)?.name || null } : {}),
     queued: queue.length,
     versions: listVersions(job.id).map((v) => ({ ...v, url: `/jobs/${job.id}/${v.file}` })),
     audioBusy: audioBusy(job.id),
@@ -235,7 +250,10 @@ function jobView(job, withLog = false) {
       brief: has('brief.json') ? `/jobs/${job.id}/brief.json` : null,
     },
     paths: { dir, prompt: path.join(dir, 'PROMPT.md'), scene: path.join(dir, 'scene', 'index.html') },
+    ...(job.status === 'error' ? { resume: withAiCost(job, resumeInfo(job)) } : {}),
   };
+  // mã style + dòng "Made with" (chỉ khi người dùng bật). Job lỗi/chưa xong cũng có mã: là cấu hình, không phải video.
+  try { v.share = shareFor(job, shareCfg ?? shareSettings()); } catch { v.share = null; }
   if (v.error) v.error = redact(v.error);
   if (withLog) v.log = readLog(job.id, 120).map(redact);
   return v;
@@ -259,6 +277,13 @@ function draftTestRunner(id) {
 
 let rewriteBusy = false;
 let rewriteLast = 0;
+let sourceBusy = false; // "Từ link / repo": mỗi lúc 1 lượt lấy dữ liệu
+
+/** Ảnh README đã tải lúc lấy brief (token) → chép vào scene/assets của job TRƯỚC khi job chạy. */
+function attachSourceImages(jobs, token) {
+  const imgs = RepoVideo.takeImages(token);
+  if (imgs.length) for (const j of jobs) RepoVideo.attachImages(jobDir(j.id), imgs);
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${HOST}`);
@@ -273,6 +298,8 @@ const server = http.createServer(async (req, res) => {
   try {
     // ---- Nhật ký (server/logs.mjs): chỉ đọc, đã lọc bí mật ----
     if (handleLogRoute(req, res, p, url, { send, originOk: (r) => originOk(r, ALLOWED_HOSTS), jobsDir: JOBS, editsDir: EDITS, readJob, readEdit: readEditJob })) return;
+    // ---- Mã style, cài đặt chia sẻ, Style Hub (packs/viral-http.mjs) ----
+    if (await handleViralRoute(req, res, p, url, { send, readBody, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Gói mẫu .lumpack (packs/http.mjs) ----
     if (await handlePackRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- B-roll: kho cảnh của tôi + cảnh miễn phí (edit/broll-http.mjs) — trước edit/http.mjs (có /edits/<id>/broll/…) ----
@@ -289,8 +316,16 @@ const server = http.createServer(async (req, res) => {
     if (await handlePublishRoute(req, res, p, { send, readBody, serveFile, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- Kiểm tra máy + khoá Anthropic (server/doctor.mjs) ----
     if (await handleDoctorRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
+    // ---- Cú AI trong cảnh, tự mang khoá OpenRouter (server/ai-shots-http.mjs) ----
+    if (await handleAiShotsRoute(req, res, p, url, { send, readBody, serveFile, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
+    // ---- Claude Code Wrapped (wrapped/http.mjs): đọc log Claude Code trên máy, dựng reel tổng kết năm ----
+    if (await handleWrappedRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS), enqueue: enqueueJob, renderJob, jobView, readJob })) return;
+    // ---- Video bán hàng (server/seller-http.mjs): ảnh/clip thật → video dọc, bộ soát sàn, nhãn AI ----
+    if (await handleSellerRoute(req, res, p, { send, readBody, allowedHosts: ALLOWED_HOSTS, enqueue: enqueueJob, jobView: (j) => jobView(j, true) })) return;
     // ---- API ----
     if (p === '/api/templates' && req.method === 'GET') return send(res, 200, templateList());
+    // cảnh dựng sẵn (không AI, 0 đồng): generator/starters.mjs
+    if (p === '/api/starters' && req.method === 'GET') return send(res, 200, publicStarters());
     if (p === '/api/version' && req.method === 'GET') return send(res, 200, { version: PKG_VERSION, update: updateState });
     if (p === '/api/config' && req.method === 'GET') {
       return send(res, 200, { defaultMode: DEFAULT_MODE, autoResolves: resolveMode('auto'), claudeAvailable: !!findClaude(), apiAvailable: llmReady(), apiProvider: activeProviderId(), apiProviderLabel: ((c) => (c.id === 'custom' && c.origin ? new URL(c.origin).host : c.label))(providerConfig()), outputDir: !!config.outputDir(), rewriteEngine: resolveRewriteEngine() });
@@ -303,7 +338,7 @@ const server = http.createServer(async (req, res) => {
       if (String(body.content || '').length > REWRITE_MAX_CHARS) return send(res, 413, { error: `Nội dung quá dài (tối đa ${REWRITE_MAX_CHARS} ký tự)` });
       rewriteBusy = true;
       try {
-        const r = await rewriteScript({ templateId: body.templateId, content: body.content, durationS: body.durationS, guidanceLang: body.guidanceLang });
+        const r = await rewriteScript({ templateId: body.templateId, content: body.content, durationS: body.durationS, guidanceLang: body.guidanceLang, uiLang: body.uiLang });
         console.log(`[rewrite] mẫu ${r.templateId}, ${r.durationS}s, ${r.engine}${r.fallbackFrom ? ' (sau khi ' + r.fallbackFrom + ')' : ''}`);
         return send(res, 200, r);
       } catch (e) {
@@ -312,10 +347,34 @@ const server = http.createServer(async (req, res) => {
         rewriteBusy = false; rewriteLast = Date.now();
       }
     }
-    if (p === '/api/jobs' && req.method === 'GET') return send(res, 200, listJobs().map((j) => jobView(j)));
+    if (p === '/api/source/brief' && req.method === 'POST') {
+      // Video ra mắt từ link GitHub / URL trang / chữ README (generator/repo-video.mjs): lấy dữ liệu → brief để điền ô Nội dung.
+      // Không đọc đường dẫn trên máy qua HTTP (README trên máy: trình duyệt đọc file rồi gửi chữ lên).
+      if (sourceBusy) return send(res, 429, { error: 'Đang lấy 1 link, chờ xong rồi bấm tiếp', code: 'busy' });
+      const body = await readBody(req, RepoVideo.FILE_MAX_BYTES * 2);
+      sourceBusy = true;
+      try {
+        const kind = RepoVideo.KINDS.includes(body.kind) ? body.kind : 'launch';
+        const hasText = typeof body.text === 'string' && !body.source;
+        const facts = await RepoVideo.getFacts({ source: hasText ? undefined : body.source, text: hasText ? body.text : undefined, name: body.name, kind, tag: body.tag, notes: body.notes });
+        const images = body.images === false ? [] : await RepoVideo.downloadImages(facts.readme?.images || []);
+        const assets = images.map((i) => './' + i.name);
+        const brief = await RepoVideo.composeBrief(facts, { kind, lang: body.lang, durationS: RepoVideo.toSeconds(body.durationS), writer: RepoVideo.WRITERS.includes(body.writer) ? body.writer : 'auto', assets });
+        console.log(`[source] ${facts.kind} ${facts.fullName || facts.name} → brief ${brief.engine}, ${brief.content.length} ký tự, ${images.length} ảnh`);
+        // origin + ảnh giữ ở server theo mã (assetsToken); lúc tạo job lấy origin từ đây, không tin origin client gửi
+        const origin = RepoVideo.originOf(facts);
+        return send(res, 200, { facts: RepoVideo.factsView(facts), content: brief.content, engine: brief.engine, lang: brief.lang, warning: brief.warning || null, usage: brief.usage || null,
+          origin, assets, assetsToken: RepoVideo.stashBrief({ images, origin, content: brief.content, kind }), kind, suggest: { templateId: RepoVideo.DEFAULT_TEMPLATE[kind], durationS: RepoVideo.DEFAULT_DURATION[kind] } });
+      } catch (e) {
+        const code = e.code || null;
+        return send(res, code === 'rate_limit' ? 429 : code === 'timeout' ? 504 : code ? 422 : 500, { error: e.message, code });
+      } finally { sourceBusy = false; }
+    }
+    if (p === '/api/jobs' && req.method === 'GET') { const sc = shareSettings(); return send(res, 200, listJobs().map((j) => jobView(j, false, sc))); }
     if (p === '/api/jobs' && req.method === 'POST') {
       const body = await readBody(req);
-      const job = createJob({ templateId: body.templateId, content: body.content, durationS: body.durationS, aspect: body.aspect, mode: body.mode || DEFAULT_MODE, model: body.model, runAt: body.runAt, source: body.source || 'web', audio: body.audio, guidanceLang: body.guidanceLang });
+      const job = createJob({ templateId: body.templateId, content: body.content, durationS: body.durationS, aspect: body.aspect, mode: body.mode || DEFAULT_MODE, model: body.model, runAt: body.runAt, source: body.source || 'web', audio: body.audio, guidanceLang: body.guidanceLang, origin: RepoVideo.takeBrief(body.assetsToken)?.origin , starter: body.starter && typeof body.starter === 'object' ? body.starter : undefined });
+      attachSourceImages([job], body.assetsToken);
       await startJob(job);
       return send(res, 201, jobView(readJob(job.id), true));
     }
@@ -326,11 +385,19 @@ const server = http.createServer(async (req, res) => {
       if (body.templateIds.length > MAX_BATCH) return send(res, 400, { error: `Tối đa ${MAX_BATCH} mẫu mỗi lô` });
       let jobs;
       try {
-        jobs = createJobs({ templateIds: body.templateIds, content: body.content, durationS: body.durationS, aspect: body.aspect, mode: body.mode || DEFAULT_MODE, model: body.model, runAt: body.runAt, source: body.source || 'web', audio: body.audio, guidanceLang: body.guidanceLang });
+        jobs = createJobs({ templateIds: body.templateIds, content: body.content, durationS: body.durationS, aspect: body.aspect, mode: body.mode || DEFAULT_MODE, model: body.model, runAt: body.runAt, source: body.source || 'web', audio: body.audio, guidanceLang: body.guidanceLang, origin: RepoVideo.takeBrief(body.assetsToken)?.origin });
       } catch (e) { return send(res, 400, { error: e.message, badIds: e.badIds || [] }); }
+      attachSourceImages(jobs, body.assetsToken);
       for (const job of jobs) await startJob(job);
       console.log(`[batch] ${jobs.length} job: ${jobs.map((j) => j.templateId).join(', ')}`);
       return send(res, 201, { jobs: jobs.map((j) => jobView(readJob(j.id))) });
+    }
+    if (p === '/api/estimate' && req.method === 'POST') {
+      // Báo trước chi phí + thời gian (generator/estimate.mjs). Không tạo job, không gọi AI.
+      const body = await readBody(req);
+      try {
+        return send(res, 200, estimateJobs({ templateId: body.templateId, templateIds: body.templateIds, content: body.content, durationS: body.durationS, aspect: body.aspect, mode: body.mode || DEFAULT_MODE, model: body.model, guidanceLang: body.guidanceLang }));
+      } catch (e) { return send(res, 400, { error: e.message }); }
     }
     let ms = /^\/api\/jobs\/([\w-]+)\/scene$/.exec(p);
     if (ms && req.method === 'POST') {
@@ -355,6 +422,18 @@ const server = http.createServer(async (req, res) => {
       if (!job) return send(res, 404, { error: 'không thấy job' });
       enqueueJob(job.id, () => renderJob(job.id));
       return send(res, 202, jobView(job, true));
+    }
+    m = /^\/api\/jobs\/([\w-]+)\/resume$/.exec(p);
+    if (m && req.method === 'POST') {
+      // Làm tiếp job hỏng: đã có cảnh → chỉ render đoạn hỏng + đoạn sau (không gọi lại AI); chưa có cảnh → AI viết lại.
+      const job = readJob(m[1]);
+      if (!job) return send(res, 404, { error: 'không thấy job' });
+      if (jobActive(job.id) || queuedIds.has(job.id)) return send(res, 409, { error: 'job đang chạy' });
+      const info = resumeInfo(job);
+      if (!info.canResume) return send(res, 409, { error: 'chỉ làm tiếp được job bị lỗi' });
+      if (info.stage === 'agent') return send(res, 409, { error: info.reason ? 'cảnh có lỗi do chính nội dung cảnh: agent cần sửa rồi nộp lại scene/index.html' : 'chưa có cảnh: agent cần nộp scene/index.html rồi bấm Render' });
+      enqueueJob(job.id, () => resumeJob(job.id));
+      return send(res, 202, { ...jobView(readJob(job.id), true), resuming: info });
     }
     // ---- âm thanh ----
     if (p === '/api/audio/options' && req.method === 'GET') return send(res, 200, audioOptions());
@@ -383,6 +462,10 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/ref/') && USE_REF) return serveFile(req, res, path.join(TEMPLATES, 'ref'), p.slice(5));
     m = /^\/demo\/(\d{3}\.(?:mp4|webp))$/.exec(p);
     if (m) return serveFile(req, res, DEMO, m[1]);
+    m = /^\/starter-thumbs\/([a-z][a-z0-9-]{1,31})\.en\.webp$/.exec(p);
+    if (m) return serveFile(req, res, path.join(STARTERS_DIR, m[1]), 'thumb-en.webp');
+    m = /^\/starter-thumbs\/([a-z][a-z0-9-]{1,31})\.webp$/.exec(p);
+    if (m) return serveFile(req, res, path.join(STARTERS_DIR, m[1]), 'thumb.webp');
     m = /^\/thumbs\/(\d{3}\.webp)$/.exec(p);
     if (m) return serveFile(req, res, THUMBS, m[1]);
     m = /^\/poster\/(\d{3})\.svg$/.exec(p);
@@ -412,8 +495,11 @@ initEdits(); // edit đang chạy dở khi server tắt → báo lỗi để b�
 initLongs(); // hồ sơ cắt clip dài đang quét/dựng dở → "bị ngắt", bấm Chạy tiếp
 initVoices(); // giọng nhân bản đang xử lý dở → báo lỗi
 initDrafts(); // nháp "Tạo mẫu từ video" đang chạy dở → báo lỗi
+initWrapped({ listJobs, enqueue: enqueueJob, renderJob }); // job Wrapped chưa kịp dựng → dựng lại
 // Job queued còn sót (server tắt trước khi kịp chạy) → chạy lại.
 for (const j of listJobs()) if (j.status === 'queued' && resolveMode(j.mode) !== 'manual') enqueueJob(j.id, () => runJob(j.id));
+// Video bán hàng còn sót (cảnh đã dựng sẵn bằng code, chỉ cần render).
+for (const j of listJobs()) if (j.status === 'queued' && j.seller) enqueueJob(j.id, () => renderJob(j.id));
 // Bộ hẹn giờ: 15 giây kiểm 1 lần, job tới giờ thì xếp hàng chạy.
 function tick() { for (const j of dueJobs()) enqueueJob(j.id, () => runJob(j.id, { force: true })); }
 setInterval(tick, 15000);

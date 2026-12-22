@@ -423,8 +423,27 @@ export class Inspector {
       box.append(del);
       kids.push(box);
     } else kids.push(tx('p', 'st-hint', 'st.gfxPick'));
-    kids.push(this.blockList(st.doc.gfx.map((x) => ({ u: x.u, at: x.at, label: `${t('gfx.' + x.type)}${x.data?.title || x.data?.text || x.data?.label ? ' · ' + (x.data.title || x.data.text || x.data.label) : ''}` })), 'gfx', 'man.noGfx'));
+    kids.push(this.gfxList(ro));
     this.body.replaceChildren(...kids);
+  }
+  /** Danh sách đồ hoạ: mỗi dòng có công tắc hiện/ẩn (ẩn = bỏ khi lưu, bật lại được trước khi lưu; Ctrl+Z cũng hoàn tác). */
+  gfxList(ro) {
+    const st = this.ctx.store; const sel = this.ctx.getSel();
+    const ul = el('ul', 'st-blist st-glist');
+    const list = [...st.doc.gfx].sort((a, b) => a.at - b.at);
+    if (!list.length) { ul.append(tx('li', 'none', 'man.noGfx')); return ul; }
+    for (const x of list) {
+      const name = `${t('gfx.' + x.type)}${x.data?.title || x.data?.text || x.data?.label ? ' · ' + (x.data.title || x.data.text || x.data.label) : ''}`;
+      const li = el('li', x.off ? 'off' : '');
+      const sw = el('input', null, null, { type: 'checkbox', 'aria-label': t('st.gfxShow', { name }) }); sw.checked = !x.off; sw.disabled = ro;
+      sw.addEventListener('change', () => this.commit((d) => { const y = d.gfx.find((q) => q.u === x.u); if (y) y.off = !sw.checked; }));
+      const b = el('button', sel?.u === x.u ? 'on' : '', null, { type: 'button' });
+      b.append(el('span', 'tm mono', fmtT(x.at)), el('span', 'lb', name));
+      if (x.auto) b.append(tx('span', 'st-pill', 'st.gfxAuto'));
+      b.addEventListener('click', () => { this.ctx.select({ kind: 'gfx', u: x.u }); this.ctx.seek(x.at + 0.01); });
+      li.append(sw, b); ul.append(li);
+    }
+    return ul;
   }
   gfxInput(g, pathKeys, val, label, ro) {
     const w = el('label', 'st-field');

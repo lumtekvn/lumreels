@@ -359,7 +359,7 @@ export function avoidSpans(edl) {
   const tl = timelineOf(edl); const out = [];
   for (const z of edl.zooms || []) { const a = toOutputNearest(tl, z.at); out.push([a, a + z.dur]); }
   for (const g of edl.graphics || []) {
-    if (['sticker', 'price_tag'].includes(g.type) && !(g.box && g.box.w * g.box.h > 0.25 * OUT.width * OUT.height)) continue;
+    if (['sticker', 'price_tag', 'callout', 'lower_third'].includes(g.type) && !(g.box && g.box.w * g.box.h > 0.25 * OUT.width * OUT.height)) continue;
     out.push([toOutputNearest(tl, g.start), toOutputNearest(tl, g.end)]);
   }
   if (edl.quote) out.push([toOutputNearest(tl, edl.quote.start), toOutputNearest(tl, edl.quote.end)]);

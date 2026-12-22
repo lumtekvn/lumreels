@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<!-- Cảnh dựng sẵn "Truyện tin nhắn" (LumReels starters/chat). Chữ lấy từ #lr-data, app điền khi tạo job. -->
+<script id="lr-data" type="application/json">{"title":"Minh","lines":["Tối nay quay video không?","Quay chứ, mà chưa có ý tưởng","Thử LumReels, gõ chữ là ra video","Thật á? Để mình thử luôn!"],"cta":"Gõ chữ là có video, 0 đồng","lang":"vi","times":{"title":0.3,"lines":[1.6,2.85,4.1,5.35],"gap":1.25,"cta":7.6,"duration":10}}</script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#0E1117; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; font-family:'Be Vietnam Pro', sans-serif; color:#EDEBE4;
+    background: radial-gradient(1200px 900px at 80% 10%, #1F2633 0%, rgba(31,38,51,0) 60%), radial-gradient(900px 900px at 0% 100%, #221A16 0%, rgba(34,26,22,0) 60%), #0E1117; }
+  .dots { position:absolute; inset:0; background-image: radial-gradient(rgba(255,255,255,.05) 2px, transparent 2.5px); background-size: 54px 54px; }
+  .head { position:absolute; left:54px; right:54px; top:170px; height:170px; display:flex; align-items:center; gap:30px;
+    padding:0 36px; border-radius:40px; background:rgba(28,33,43,.92); border:2px solid #2B3240; box-sizing:border-box; }
+  .back { width:40px; height:40px; flex:none; }
+  .back path { fill:none; stroke:#FF6B2C; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+  .ava { width:112px; height:112px; flex:none; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg,#FF8A50,#FF6B2C);
+    color:#1A0B03; font:800 56px/1 'Be Vietnam Pro', sans-serif; }
+  .who { min-width:0; flex:1; }
+  .name { font:700 54px/1.15 'Be Vietnam Pro', sans-serif; white-space:nowrap; overflow:visible; }
+  .stat { margin-top:6px; font:500 32px/1.2 'Be Vietnam Pro', sans-serif; color:#8FD9A8; display:flex; align-items:center; gap:12px; }
+  .stat i { width:16px; height:16px; border-radius:50%; background:#5DD39E; display:block; }
+  .thread { position:absolute; left:54px; right:54px; top:390px; height:1000px; overflow:hidden; }
+  .input { position:absolute; left:54px; right:54px; top:1420px; height:110px; border-radius:55px; background:#1C212B; border:2px solid #2B3240; box-sizing:border-box; display:flex; align-items:center; padding:0 18px 0 44px; gap:20px; }
+  .input span { flex:1; font:500 36px/1 'Be Vietnam Pro', sans-serif; color:#6E7686; }
+  .send { width:80px; height:80px; border-radius:50%; background:#FF6B2C; display:grid; place-items:center; flex:none; }
+  .send svg { width:40px; height:40px; } .send path { fill:#1A0B03; }
+  .inner { position:absolute; left:0; right:0; top:0; }
+  .msg { position:absolute; max-width:820px; padding:28px 42px 32px; box-sizing:border-box; font:500 54px/1.3 'Be Vietnam Pro', sans-serif; border-radius:46px; }
+  .msg.l { left:0; background:#262C38; color:#EDEBE4; border-bottom-left-radius:12px; transform-origin:0% 100%; }
+  .msg.r { right:0; background:#FF6B2C; color:#1A0B03; border-bottom-right-radius:12px; transform-origin:100% 100%; font-weight:600; }
+  .typing { position:absolute; width:160px; height:100px; border-radius:46px; background:#262C38; display:flex; align-items:center; justify-content:center; gap:14px; }
+  .typing.r { right:0; background:#3A2A22; }
+  .typing b { width:18px; height:18px; border-radius:50%; background:#9AA3B5; display:block; }
+  .shade { position:absolute; inset:0; background:#07090D; opacity:0; }
+  .cta { position:absolute; left:72px; right:72px; top:760px; text-align:center; opacity:0; }
+  .cta-t { font:800 92px/1.12 'Montserrat', sans-serif; color:#FFFFFF; padding-top:.15em; text-wrap:balance; }
+  .bar { height:14px; margin:34px auto 0; width:0; background:#FF6B2C; border-radius:7px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-fps="30" data-width="1080" data-height="1920">
+  <div class="dots"></div>
+  <div class="head" id="head">
+    <svg class="back" viewBox="0 0 40 40" aria-hidden="true"><path d="M26 6 12 20l14 14"/></svg>
+    <div class="ava" id="ava"></div>
+    <div class="who"><div class="name" id="name"></div><div class="stat" id="stat"><i></i><span id="statT"></span></div></div>
+  </div>
+  <div class="thread"><div class="inner" id="inner"></div></div>
+  <div class="input"><span id="ph"></span><div class="send"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 34 36 20 6 6l4 12 14 2-14 2z"/></svg></div></div>
+  <div class="shade" id="shade"></div>
+  <div class="cta" id="cta"><div class="cta-t" id="ctaT"></div><div class="bar" id="bar"></div></div>
+</div>
+<script>
+  const D = JSON.parse(document.getElementById('lr-data').textContent);
+  const T = D.times;
+  const V = VideoScene;
+  const $ = (id) => document.getElementById(id);
+  const THREAD_H = 1000, GAP = 30;
+  let base = 0;
+  let bubbles = [], typers = [], tops = [], heights = [];
+
+  function fit(el, max, min, maxH) {
+    let s = max; el.style.fontSize = s + 'px';
+    while (s > min && (el.scrollWidth > el.clientWidth + 1 || (maxH && el.scrollHeight > maxH))) { s -= 2; el.style.fontSize = s + 'px'; }
+  }
+  function layout() {
+    fit($('name'), 54, 40);
+    fit($('ctaT'), 88, 48, 520);
+    let y = 0;
+    bubbles.forEach((b, i) => { tops[i] = y; heights[i] = b.offsetHeight; b.style.top = y + 'px'; typers[i].style.top = (y + heights[i] - 100) + 'px'; y += heights[i] + GAP; });
+    // cả cuộc chat ngắn thì đặt giữa khung (khỏi trống nửa dưới), dài thì bắt đầu từ trên và cuộn
+    base = Math.max(0, Math.round((THREAD_H - (y - GAP)) / 2));
+  }
+  VideoScene.define({
+    duration: 10, fps: 30, width: 1080, height: 1920,
+    setup() {
+      $('name').textContent = D.title;
+      $('ava').textContent = Array.from(D.title.trim())[0] ? Array.from(D.title.trim())[0].toUpperCase() : '';
+      $('statT').textContent = D.lang === 'en' ? 'Active now' : 'Đang hoạt động';
+      $('ph').textContent = D.lang === 'en' ? 'Message…' : 'Nhắn tin…';
+      $('ctaT').textContent = D.cta;
+      D.lines.forEach((text, i) => {
+        const side = i % 2 === 0 ? 'l' : 'r';
+        const b = document.createElement('div'); b.className = 'msg ' + side; b.textContent = text;
+        const ty = document.createElement('div'); ty.className = 'typing ' + side;
+        for (let k = 0; k < 3; k++) ty.appendChild(document.createElement('b'));
+        $('inner').appendChild(ty); $('inner').appendChild(b);
+        bubbles.push(b); typers.push(ty);
+      });
+      layout();
+      return V.fontsReady().then(layout);
+    },
+    render(t) {
+      // đầu khung chat
+      const h = V.ease.outCubic(V.prog(t, T.title, 0.5));
+      $('head').style.opacity = 0.25 + 0.75 * h;
+      $('head').style.transform = `translateY(${(1 - h) * -40}px)`;
+      // tin nhắn: dấu "đang gõ" 0,7 s trước, rồi bóng chat bật ra
+      bubbles.forEach((b, i) => {
+        const at = T.lines[i];
+        const k = V.prog(t, at, 0.35);
+        const s = 0.55 + 0.45 * V.ease.outBack(k);
+        b.style.opacity = k > 0 ? Math.min(1, k * 3) : 0;
+        b.style.transform = `scale(${k > 0 ? s : 0.55})`;
+        const ty = typers[i];
+        const on = t >= at - 0.7 && t < at;
+        ty.style.opacity = on ? Math.min(1, (t - (at - 0.7)) / 0.15) : 0;
+        Array.from(ty.children).forEach((d, j) => { d.style.transform = `translateY(${on ? -10 * Math.max(0, Math.sin(t * 9 - j * 0.9)) : 0}px)`; });
+      });
+      // cuộn lên khi tin mới vượt khung (trượt mượt theo t)
+      let off = 0;
+      bubbles.forEach((b, i) => {
+        const target = Math.max(0, tops[i] + heights[i] - THREAD_H);
+        const k = V.ease.inOutCubic(V.prog(t, T.lines[i] - 0.7, 0.4));
+        off = Math.max(off, target * k);
+      });
+      $('inner').style.transform = `translateY(${base - off}px)`;
+      // câu chốt
+      const c = V.prog(t, T.cta, 0.5);
+      $('shade').style.opacity = 0.9 * V.ease.outCubic(c);
+      $('cta').style.opacity = V.ease.outCubic(c);
+      $('cta').style.transform = `translateY(${(1 - V.ease.outBack(c)) * 120}px)`;
+      $('bar').style.width = (V.ease.outCubic(V.prog(t, T.cta + 0.3, 0.6)) * 420) + 'px';
+    },
+  });
+</script>
+</body>
+</html>

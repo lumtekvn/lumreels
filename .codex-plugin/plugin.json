@@ -1,0 +1,44 @@
+{
+  "name": "lumreels",
+  "version": "0.6.2",
+  "description": "Make a video from one sentence: 160+ styles, royalty-free synthesized music, voice-over that runs on your computer, MP4 in 9:16, 16:9, 4:3 or 3:4.",
+  "author": {
+    "name": "Lumtek",
+    "url": "https://reels.lumtek.net"
+  },
+  "homepage": "https://reels.lumtek.net",
+  "repository": "https://github.com/lumtekvn/lumreels",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "reels",
+    "shorts",
+    "tiktok",
+    "mcp",
+    "text-to-video",
+    "motion-graphics",
+    "voice-over"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "LumReels",
+    "shortDescription": "Text to finished video, rendered on your computer",
+    "longDescription": "Turn a sentence or a pasted text into a finished MP4 in one of 160+ styles. Your agent picks a style, writes an animated HTML scene, checks a 16-frame preview and renders it with royalty-free synthesized music, sound effects and a local voice-over. Also edits talking-head clips and cuts long videos into reels. Needs the free LumReels app installed on the same computer.",
+    "developerName": "Lumtek",
+    "category": "Creativity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://reels.lumtek.net",
+    "defaultPrompt": [
+      "Make a 15-second vertical video: 3 habits that save $200 a month",
+      "Make a 16:9 launch video for my app from this README",
+      "Change the music of my last LumReels video to chill"
+    ],
+    "brandColor": "#FF5B2E",
+    "composerIcon": "./.claude-plugin/icon.png",
+    "logo": "./.claude-plugin/icon.png"
+  }
+}

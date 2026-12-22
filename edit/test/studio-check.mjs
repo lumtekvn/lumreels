@@ -207,5 +207,26 @@ if (PORT) {
     check(r.code === 400, `đồ hoạ không có → 400 (${r.code})`);
   }
 }
+// ---- giao diện EN: tên kiểu tiếng Anh + "đang chờ bản trước" chỉ khi có bản khác giữ khoá ----
+{
+  const { editView, editDir } = await import('../jobs.mjs');
+  const { EDITS } = await import('../pipeline.mjs');
+  const a = `zz-studiochk-${process.pid}-a`; const b = `zz-studiochk-${process.pid}-b`;
+  const lock = path.join(EDITS, '.edit.lock');
+  const put = (id, status) => { fs.mkdirSync(editDir(id), { recursive: true }); fs.writeFileSync(path.join(editDir(id), 'job.json'), JSON.stringify({ id, status, action: 'edit', style: 'ban-tin-nhanh', pid: process.pid, createdAt: new Date().toISOString() })); };
+  try {
+    put(a, 'running'); put(b, 'queued');
+    const v = editView(b, { withLog: false });
+    check(v.styleName === 'Bản tin nhanh' && v.styleNameEn === 'Quick news', `editView: styleName VI + styleNameEn EN (${v.styleName} / ${v.styleNameEn})`);
+    if (!fs.existsSync(lock)) {
+      check(v.queuedBehind === false, 'queued mà khoá trống → queuedBehind false (giao diện ghi "Starting…")');
+      fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, id: a, at: Date.now() }));
+      check(editView(b, { withLog: false }).queuedBehind === true, 'queued, bản khác giữ khoá → queuedBehind true ("waiting for the edit before it")');
+      fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, id: b, at: Date.now() }));
+      check(editView(b, { withLog: false }).queuedBehind === false && editView(a, { withLog: false }).queuedBehind === false, 'chính nó giữ khoá / đang chạy → không báo đang chờ');
+      fs.rmSync(lock, { force: true });
+    } else console.log('(bỏ qua phần khoá: máy đang có edit thật giữ khoá)');
+  } finally { for (const id of [a, b]) fs.rmSync(editDir(id), { recursive: true, force: true }); }
+}
 console.log(fails ? `\n${fails} FAIL` : '\nTẤT CẢ PASS');
 process.exit(fails ? 1 : 0);

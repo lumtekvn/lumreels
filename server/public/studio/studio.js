@@ -205,7 +205,7 @@ class Studio {
     const j = this.job; const v = this.store.view;
     const name = j?.sourceName || this.id || '';
     this.tName.textContent = name; this.tName.title = name;
-    const style = j?.styleName || j?.style || '';
+    const style = (I.lang === 'en' && j?.styleNameEn) || j?.styleName || j?.style || '';
     this.tSub.textContent = [v?.keepAll ? t('st.fromReel') : style, v ? fmtDur(v.duration) : ''].filter(Boolean).join(' · ');
     // nguồn là reel (Sửa tiếp trong Studio): link quay về video đó ở tab Dựng từ mẫu
     const reel = v?.reel || j?.reel;
@@ -281,7 +281,7 @@ class Studio {
     const v = this.store.view; const id = this.id;
     if (!v || v.readOnly) { this.player.setGfxScene(null); return; }
     const rows = (d) => Object.fromEntries(Object.entries(d || {}).map(([k, x]) => [k, Array.isArray(x) ? x.map((r, i) => ({ k: i, ...r })) : x]));
-    const list = this.store.doc.gfx.map((g) => ({ id: g.id, at: r2(g.at), until: r2(g.until), data: rows(g.data) }));
+    const list = this.store.doc.gfx.filter((g) => !g.off).map((g) => ({ id: g.id, at: r2(g.at), until: r2(g.until), data: rows(g.data) }));
     const key = JSON.stringify(list);
     if (key === this.gfxKey) return;
     this.gfxKey = key;
@@ -531,7 +531,7 @@ class Studio {
         const steps = v.steps || []; const from = Number.isInteger(v.stepFrom) ? v.stepFrom : 0;
         const i = Math.max(from, v.stepIndex ?? from);
         const pct = clamp(((i - from) + (v.pct || 0) / 100) / Math.max(1, steps.length - from), 0, 1) * 100;
-        const line = v.status === 'queued' ? t('ed.waitTurn') : t('ed.stepOf', { i: i + 1, n: steps.length, step: I.srv(steps[i] || ''), p: v.pct || 0 });
+        const line = v.status === 'queued' ? t(v.queuedBehind ? 'ed.waitTurn' : 'ed.starting') : t('ed.stepOf', { i: i + 1, n: steps.length, step: I.srv(steps[i] || ''), p: v.pct || 0 });
         if (mine || this.store.view) { this.setProg(Math.max(3, pct)); this.prog.title = line; this.toast(`${t(this.publishing === 'revise' ? 'ed.revising' : 'st.publishing')} · ${line}`, null, true); }
         else this.showWait(`${t(v.action === 'edit' ? 'ed.st.running' : 'st.publishing')} · ${line}`, pct);
         this.paintTop();

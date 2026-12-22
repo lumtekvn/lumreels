@@ -159,16 +159,34 @@ def faces(frames_dir: Path) -> dict:
         import cv2  # type: ignore
     except Exception:
         return {"available": False, "share": None}
-    if not hasattr(cv2, "CascadeClassifier") or not hasattr(cv2, "data"):
+    if not hasattr(cv2, "CascadeClassifier"):
         return {"available": False, "share": None}
-    casc = cv2.CascadeClassifier(os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
+    # Một số bản cv2 (vd opencv-contrib-python 5.0.0.93) không kèm tệp haar cascade: khi đó
+    # CascadeClassifier rỗng và detectMultiScale sẽ ném lỗi. Không tìm được tệp thì bỏ qua bước dò mặt.
+    name = "haarcascade_frontalface_default.xml"
+    casc = None
+    try:
+        data_dir = getattr(getattr(cv2, "data", None), "haarcascades", None)
+        if data_dir and os.path.isfile(os.path.join(data_dir, name)):
+            c = cv2.CascadeClassifier(os.path.join(data_dir, name))
+            if not c.empty():
+                casc = c
+    except Exception:
+        casc = None
+    if casc is None:
+        print(f"CẢNH BÁO: cv2 không có tệp {name}, bỏ qua bước dò mặt", file=sys.stderr, flush=True)
+        return {"available": False, "share": None}
     files = sorted(frames_dir.glob("f_*.jpg"))
     hits = 0
     for f in files:
         img = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
         if img is None:
             continue
-        found = casc.detectMultiScale(img, scaleFactor=1.15, minNeighbors=6, minSize=(max(24, img.shape[1] // 12),) * 2)
+        try:
+            found = casc.detectMultiScale(img, scaleFactor=1.15, minNeighbors=6, minSize=(max(24, img.shape[1] // 12),) * 2)
+        except Exception as e:  # cv2.error
+            print(f"CẢNH BÁO: dò mặt lỗi ({e.__class__.__name__}), bỏ qua bước dò mặt", file=sys.stderr, flush=True)
+            return {"available": False, "share": None}
         hits += 1 if len(found) else 0
     return {"available": True, "share": round(hits / len(files), 3) if files else 0.0, "method": "opencv haar (ước lượng)"}
 

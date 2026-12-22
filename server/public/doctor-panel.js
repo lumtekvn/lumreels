@@ -28,7 +28,7 @@
     'dr.chrome.n': 'Google Chrome', 'dr.chrome.ok': 'Mở cảnh trong Chrome ẩn để chụp từng khung hình.', 'dr.chrome.missing': 'Thiếu Chrome thì không dựng được khung hình. Cài Chrome, hoặc đặt biến CHROME_PATH.', 'dr.chrome.warn': 'Đang dùng Microsoft Edge thay Chrome. Thường vẫn chạy; khung hình lỗi thì cài Chrome.',
     'dr.disk.n': 'Ổ đĩa trống', 'dr.disk.ok': 'Mỗi video cần khoảng 50–300 MB.', 'dr.disk.warn': 'Còn ít chỗ. Video dài có thể hết chỗ giữa chừng.', 'dr.disk.missing': 'Dưới {min} GB: dọn bớt file hoặc xoá video cũ trước khi dựng.',
     'dr.ai.n': 'AI dựng cảnh', 'dr.ai.ok.api': 'Dùng khoá Anthropic để viết cảnh.', 'dr.ai.ok.claude': 'Dùng Claude Code trên máy để viết cảnh.',
-    'dr.ai.none': 'Cần một trong hai: khoá Anthropic (dán ở mục dưới) hoặc Claude Code đã đăng nhập.',
+    'dr.ai.none': 'Để AI viết cảnh mới, chọn 1 trong 3 đường ở phần "AI viết cảnh" phía trên: Claude Code, khoá Anthropic, hoặc miễn phí (OpenRouter / Ollama). Chưa có AI vẫn làm được video từ cảnh dựng sẵn.',
     'dr.ai.key_invalid': 'Khoá Anthropic bị từ chối và chưa có Claude Code đăng nhập. Dán khoá mới ở mục dưới.',
     'dr.ai.claude_logged_out': 'Claude Code chưa đăng nhập. Chạy lệnh dưới, hoặc dán khoá Anthropic.',
     'dr.ai.claude_unknown': 'Chưa rõ Claude Code đã đăng nhập chưa (bản cũ hoặc lệnh kiểm lỗi). Chạy lệnh dưới để đăng nhập, hoặc dán khoá Anthropic.',
@@ -40,7 +40,7 @@
     'dr.key.shape': 'Khoá không đúng dạng: dán nguyên khoá bắt đầu bằng sk-ant-, không có dấu cách.',
     'dr.voice.n': 'Giọng đọc', 'dr.voice.ok': 'Có giọng đọc chạy trên máy ({list}).', 'dr.voice.warn': 'Chỉ có edge-tts (cần mạng). Cài VieNeu để đọc tiếng Việt ngay trên máy.', 'dr.voice.off': 'Chưa có giọng đọc. Video vẫn có nhạc và tiếng động.',
     'dr.git.n': 'Git', 'dr.git.ok': 'Để app tự cập nhật bản mới.', 'dr.git.off': 'Không có Git thì app không tự cập nhật được.',
-    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Đang chạy. Dành cho chế độ dựng không cần Claude (sắp có).', 'dr.ollama.warn': 'Đã cài nhưng chưa chạy.', 'dr.ollama.off': 'Chưa cần. Dành cho chế độ dựng không cần Claude (sắp có).',
+    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Đang chạy. Dùng được làm AI viết cảnh miễn phí trên máy (chọn ở phần "AI viết cảnh").', 'dr.ollama.warn': 'Đã cài nhưng chưa chạy. Chạy lệnh dưới rồi bấm Kiểm lại.', 'dr.ollama.off': 'Không bắt buộc. Cài Ollama để AI viết cảnh miễn phí ngay trên máy (cần máy khá mạnh).',
     'dr.key.label': 'Dán khoá Anthropic', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Lưu và kiểm tra', 'dr.key.test': 'Kiểm tra khoá đang dùng', 'dr.key.remove': 'Xoá khoá trong app',
     'dr.key.where': 'Lấy khoá ở console.anthropic.com',
     'dr.key.note': 'Khoá chỉ lưu trên máy này (~/.lumreels/credentials.json, chỉ tài khoản của bạn đọc được) và chỉ gửi tới Anthropic. Khoá nhập ở đây được ưu tiên hơn khoá trong biến môi trường hoặc .env.',
@@ -60,6 +60,30 @@
     'fv.contentH': 'Nội dung mẫu', 'fv.go': 'Dựng video đầu tiên', 'fv.edit': 'Sửa nội dung trước', 'fv.sending': 'Đang gửi…',
     'fv.started': 'Đã bắt đầu dựng. Video hiện ở danh sách bên dưới, khoảng 3–6 phút nữa xong.',
     'fv.err': 'Chưa dựng được: {msg}', 'fv.hide': 'Ẩn thẻ này',
+    'dr.sumPart': 'Máy đã làm được video từ cảnh dựng sẵn (không AI, 0 đồng). Muốn AI viết cảnh mới: chọn 1 đường AI bên dưới.',
+    'fv.stBadge': 'Bắt đầu ở đây · 0 đồng',
+    'fv.stSub': 'Không cần AI, không cần khoá. Chọn cảnh, sửa chữ, khoảng 1 phút là có video {n} giây.',
+    'fv.aiAlt': 'Hoặc để AI dựng mẫu {id} với nội dung mẫu (3–6 phút):', 'fv.aiGo': 'Để AI dựng',
+    'fv.aiNone': 'Muốn AI viết cảnh mới cho nội dung của bạn?', 'fv.aiSetup': 'Chọn đường AI (có miễn phí)',
+    'ap.h': 'AI viết cảnh: chọn 1 đường',
+    'ap.on': 'Đang dùng được', 'ap.inUse': 'Đang chọn',
+    'ap.claude.tag': 'Claude Pro/Max', 'ap.claude.n': 'Claude Code', 'ap.claude.d': 'Dùng gói Claude Pro/Max bạn đang có. Cảnh đẹp nhất.', 'ap.claude.cost': 'Gói Claude Pro từ 20 USD/tháng',
+    'ap.key.tag': 'Trả theo lượt', 'ap.key.n': 'Khoá Anthropic', 'ap.key.d': 'Dán khoá API. Nhanh nhất, trả theo lượt dùng.', 'ap.key.cost': 'Khoảng 0,5 USD một cảnh 8 giây (đo nội bộ)', 'ap.key.go': 'Dán khoá',
+    'ap.free.tag': 'Miễn phí', 'ap.free.n': 'OpenRouter hoặc Ollama', 'ap.free.d': 'Model miễn phí trên mạng, hoặc model chạy ngay trên máy bạn.', 'ap.free.cost': '0 đồng', 'ap.free.go': 'Thiết lập',
+    'ap.free.h': 'AI miễn phí',
+    'ap.free.warn': 'Model miễn phí viết cảnh yếu hơn Claude: cảnh có thể đơn giản hoặc lỗi, cứ bấm dựng lại. Cần video chắc chắn đẹp thì dùng cảnh dựng sẵn (nút Video 0 đồng).',
+    'ap.ol.h': 'Ollama (chạy trên máy này)', 'ap.ol.loading': 'Đang dò Ollama ở localhost:11434…',
+    'ap.ol.ready': 'Thấy Ollama {v} đang chạy, có {n} model.', 'ap.ol.model': 'Model', 'ap.ol.use': 'Dùng Ollama',
+    'ap.ol.empty': 'Ollama đang chạy nhưng chưa có model nào. Tải một model rồi bấm Kiểm lại:',
+    'ap.ol.off': 'Chưa thấy Ollama ở localhost:11434. Cài rồi mở Ollama, sau đó bấm Kiểm lại:',
+    'ap.ol.note': 'Model nhỏ (dưới khoảng 14B) hay viết cảnh lỗi. Máy có GPU mạnh thì chọn model lớn, ưu tiên model chuyên viết code.',
+    'ap.or.h': 'OpenRouter (model :free)', 'ap.or.key': 'Khoá OpenRouter', 'ap.or.keyPh': 'sk-or-…', 'ap.or.keyHas': 'đã lưu {hint}, để trống nếu không đổi',
+    'ap.or.model': 'Model miễn phí', 'ap.or.modelPh': 'tên-model:free', 'ap.or.use': 'Dùng OpenRouter miễn phí',
+    'ap.or.get': 'Tạo khoá miễn phí ở openrouter.ai/keys',
+    'ap.or.note': 'Model :free giới hạn khoảng 50 lượt/ngày (1.000 lượt nếu tài khoản đã nạp từ 10 USD). Mỗi video dùng vài lượt.',
+    'ap.or.noList': 'Không tải được danh sách model miễn phí ({e}). Gõ tên model có đuôi :free.',
+    'ap.or.needKey': 'Dán khoá OpenRouter trước đã.', 'ap.needModel': 'Chọn hoặc gõ tên model.',
+    'ap.saving': 'Đang lưu và thử kết nối…', 'ap.okUse': 'Đã chọn {label} · {model}.', 'ap.testOk': 'Thử kết nối được ({ms} ms).',
   }, {
     'dr.btn': 'System check',
     'dr.title': 'System check',
@@ -82,7 +106,7 @@
     'dr.chrome.n': 'Google Chrome', 'dr.chrome.ok': 'Opens each scene in a hidden Chrome to capture every frame.', 'dr.chrome.missing': 'Without Chrome no frames can be rendered. Install Chrome or set CHROME_PATH.', 'dr.chrome.warn': 'Using Microsoft Edge instead of Chrome. Usually fine; install Chrome if frames break.',
     'dr.disk.n': 'Free disk space', 'dr.disk.ok': 'Each video needs about 50–300 MB.', 'dr.disk.warn': 'Running low. Long videos may run out of space halfway.', 'dr.disk.missing': 'Under {min} GB: free up space or delete old videos before building.',
     'dr.ai.n': 'AI scene writer', 'dr.ai.ok.api': 'Uses your Anthropic key to write scenes.', 'dr.ai.ok.claude': 'Uses Claude Code on this computer to write scenes.',
-    'dr.ai.none': 'You need one of these: an Anthropic key (paste it below) or Claude Code signed in.',
+    'dr.ai.none': 'For AI to write new scenes, pick one of the 3 options under "AI scene writer" above: Claude Code, an Anthropic key, or free (OpenRouter / Ollama). Without AI you can still make videos from ready-made scenes.',
     'dr.ai.key_invalid': 'The Anthropic key was rejected and Claude Code is not signed in. Paste a new key below.',
     'dr.ai.claude_logged_out': 'Claude Code is not signed in. Run the command below, or paste an Anthropic key.',
     'dr.ai.claude_unknown': 'Not sure whether Claude Code is signed in (old version or the check failed). Run the command below to sign in, or paste an Anthropic key.',
@@ -94,7 +118,7 @@
     'dr.key.shape': 'That does not look like a key: paste the whole key starting with sk-ant-, no spaces.',
     'dr.voice.n': 'Voice-over', 'dr.voice.ok': 'Local voices available ({list}).', 'dr.voice.warn': 'Only edge-tts (needs internet). Install VieNeu for offline Vietnamese voices.', 'dr.voice.off': 'No voices yet. Videos still get music and sound effects.',
     'dr.git.n': 'Git', 'dr.git.ok': 'Lets the app update itself.', 'dr.git.off': 'Without Git the app cannot update itself.',
-    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Running. For the upcoming no-Claude build mode.', 'dr.ollama.warn': 'Installed but not running.', 'dr.ollama.off': 'Not needed yet. For the upcoming no-Claude build mode.',
+    'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Running. Usable as a free, on-device AI scene writer (pick it under "AI scene writer").', 'dr.ollama.warn': 'Installed but not running. Run the command below, then click Check again.', 'dr.ollama.off': 'Optional. Install Ollama to have AI write scenes for free on this computer (needs a fairly strong machine).',
     'dr.key.label': 'Paste your Anthropic key', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Save and check', 'dr.key.test': 'Check current key', 'dr.key.remove': 'Remove key from app',
     'dr.key.where': 'Get a key at console.anthropic.com',
     'dr.key.note': 'The key stays on this computer (~/.lumreels/credentials.json, readable only by your account) and is only sent to Anthropic. A key set here wins over one in an environment variable or .env.',
@@ -114,6 +138,30 @@
     'fv.contentH': 'Sample text', 'fv.go': 'Build my first video', 'fv.edit': 'Edit the text first', 'fv.sending': 'Sending…',
     'fv.started': 'Building now. The video appears in the list below in about 3–6 minutes.',
     'fv.err': 'Could not start: {msg}', 'fv.hide': 'Hide this card',
+    'dr.sumPart': 'This computer can already make videos from ready-made scenes (no AI, $0). For AI-written scenes, pick an AI option below.',
+    'fv.stBadge': 'Start here · $0',
+    'fv.stSub': 'No AI, no key. Pick a scene, edit the text, and in about a minute you have a {n}-second video.',
+    'fv.aiAlt': 'Or let AI build template {id} with sample text (3–6 minutes):', 'fv.aiGo': 'Let AI build it',
+    'fv.aiNone': 'Want AI to write new scenes for your own content?', 'fv.aiSetup': 'Pick an AI option (free ones too)',
+    'ap.h': 'AI scene writer: pick one',
+    'ap.on': 'Ready', 'ap.inUse': 'Selected',
+    'ap.claude.tag': 'Claude Pro/Max', 'ap.claude.n': 'Claude Code', 'ap.claude.d': 'Uses the Claude Pro/Max plan you already have. Best-looking scenes.', 'ap.claude.cost': 'Claude Pro from $20/month',
+    'ap.key.tag': 'Pay per use', 'ap.key.n': 'Anthropic key', 'ap.key.d': 'Paste an API key. Fastest, pay per use.', 'ap.key.cost': 'About $0.50 per 8-second scene (internal test)', 'ap.key.go': 'Paste key',
+    'ap.free.tag': 'Free', 'ap.free.n': 'OpenRouter or Ollama', 'ap.free.d': 'Free models online, or a model running on your own computer.', 'ap.free.cost': '$0', 'ap.free.go': 'Set up',
+    'ap.free.h': 'Free AI',
+    'ap.free.warn': 'Free models write weaker scenes than Claude: expect simpler scenes or the odd failure, just build again. For a video that surely looks good, use a ready-made scene ($0 video button).',
+    'ap.ol.h': 'Ollama (on this computer)', 'ap.ol.loading': 'Looking for Ollama at localhost:11434…',
+    'ap.ol.ready': 'Ollama {v} is running with {n} model(s).', 'ap.ol.model': 'Model', 'ap.ol.use': 'Use Ollama',
+    'ap.ol.empty': 'Ollama is running but has no models. Pull one, then click Check again:',
+    'ap.ol.off': 'No Ollama found at localhost:11434. Install and open Ollama, then click Check again:',
+    'ap.ol.note': 'Small models (under ~14B) often write broken scenes. With a strong GPU pick a large model, ideally a coding model.',
+    'ap.or.h': 'OpenRouter (:free models)', 'ap.or.key': 'OpenRouter key', 'ap.or.keyPh': 'sk-or-…', 'ap.or.keyHas': 'saved {hint}, leave empty to keep it',
+    'ap.or.model': 'Free model', 'ap.or.modelPh': 'model-name:free', 'ap.or.use': 'Use OpenRouter for free',
+    'ap.or.get': 'Get a free key at openrouter.ai/keys',
+    'ap.or.note': ':free models are limited to about 50 requests a day (1,000 once the account has bought $10 of credit). Each video uses a few.',
+    'ap.or.noList': 'Could not load the free model list ({e}). Type a model name ending in :free.',
+    'ap.or.needKey': 'Paste your OpenRouter key first.', 'ap.needModel': 'Pick or type a model name.',
+    'ap.saving': 'Saving and testing the connection…', 'ap.okUse': 'Now using {label} · {model}.', 'ap.testOk': 'Connection works ({ms} ms).',
   });
   const t = (k, v) => I.t(k, v);
 
@@ -156,19 +204,24 @@
   const btn = h('button.ghost.dr-open', { type: 'button', id: 'doctorOpen', 'aria-haspopup': 'dialog' },
     h('span.dr-dot', { 'aria-hidden': 'true' }), h('span.dr-btn-t'));
   const top = document.querySelector('.top');
-  top.insertBefore(btn, document.getElementById('packsOpen') || top.querySelector('.lang-sw'));
+  top.insertBefore(btn, document.getElementById('topMenu') || top.querySelector('.lang-sw')); // top-menu.js đưa vào menu "⋯"
   btn.addEventListener('click', () => open(true));
   function paintBtn() {
     btn.querySelector('.dr-btn-t').textContent = t('dr.btn');
     const dot = btn.querySelector('.dr-dot');
-    dot.className = 'dr-dot ' + (!data ? 'wait' : data.requiredOk ? 'ok' : 'bad');
-    btn.setAttribute('aria-label', t('dr.btn') + (data ? ' · ' + (data.requiredOk ? t('dr.sumOk') : t('dr.sumMissing', { n: missingRequired().length })) : ''));
+    dot.className = 'dr-dot ' + (!data ? 'wait' : data.requiredOk ? 'ok' : data.renderOk ? 'part' : 'bad');
+    btn.setAttribute('aria-label', t('dr.btn') + (data ? ' · ' + (data.requiredOk ? t('dr.sumOk') : data.renderOk ? t('dr.sumPart') : t('dr.sumMissing', { n: missingRequired().length })) : ''));
+    // top-menu.js: máy thiếu thứ bắt buộc → nút ra ngoài menu "⋯"
+    if (data && window.LumDoctorState?.requiredOk !== !!data.requiredOk) {
+      window.LumDoctorState = { requiredOk: !!data.requiredOk };
+      window.dispatchEvent(new CustomEvent('lumreels:doctor', { detail: window.LumDoctorState }));
+    }
   }
 
   // ---------- hộp ----------
   const dlg = h('dialog.pk-dlg.dr-dlg', { 'aria-labelledby': 'drTitle' });
   document.body.append(dlg);
-  dlg.addEventListener('close', () => { if (data && !data.requiredOk) store.set(SEEN, missingSig()); });
+  dlg.addEventListener('close', () => { if (data && !data.renderOk) store.set(SEEN, missingSig()); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   const missingRequired = () => (data?.items || []).filter((i) => i.level === 'required' && i.status === 'missing');
@@ -444,6 +497,115 @@
     return wrap;
   }
 
+  // ---------- AI viết cảnh: 3 đường (Claude Code / khoá Anthropic / miễn phí) ----------
+  // Miễn phí: GET /api/doctor/free (Ollama trên máy + danh sách model :free của OpenRouter), lưu bằng POST /api/doctor/llm
+  // (đúng API của form nhà cung cấp bên dưới), rồi thử kết nối 1 lượt rất ngắn.
+  let free = null; let freeBusy = false; let apMsg = null; // { cls, text }
+  const apDraft = { olModel: '', orModel: '', orKey: '' };
+  async function loadFree() {
+    if (freeBusy) return;
+    freeBusy = true;
+    try { const r = await fetch('/api/doctor/free'); free = r.ok ? await r.json() : null; } catch { free = null; }
+    freeBusy = false;
+    if (dlg.open) render();
+  }
+  async function useFree(provider, model, key) {
+    const post = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { r, j: await r.json().catch(() => ({})) }; };
+    apMsg = { cls: '', text: t('ap.saving') };
+    render();
+    try {
+      const { r, j } = await post('/api/doctor/llm', { provider, models: { gen: model }, price: { in: '0', out: '0' }, ...(key ? { key } : {}) });
+      if (!r.ok) apMsg = { cls: 'bad', text: llmErrText(j) };
+      else {
+        if (key) apDraft.orKey = '';
+        const label = t('llm.p.' + provider);
+        apMsg = { cls: 'ok', text: t('ap.okUse', { label, model }) };
+        window.dispatchEvent(new Event('lumreels:config'));
+        await new Promise((ok) => setTimeout(ok, 900)); // server giãn các lượt 0,8 s
+        const tr = await post('/api/doctor/llm/test', { provider }).catch(() => null);
+        const res = tr?.j?.result;
+        if (res) apMsg = { cls: res.ok ? 'ok' : 'bad', text: apMsg.text + ' ' + (res.ok ? t('ap.testOk', { ms: res.ms }) : llmErrText(res)) };
+      }
+    } catch { apMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+    llmCur = null;
+    await load({ quiet: true });
+    document.getElementById('apMsg')?.scrollIntoView({ block: 'nearest' });
+  }
+  function aiPaths() {
+    const it = (id) => (data.items || []).find((i) => i.id === id) || {};
+    const claude = it('claude'); const key = it('apikey'); const ai = it('ai');
+    const active = data.llm?.active;
+    const on = { claude: claude.loggedIn === true, key: active === 'anthropic' && key.status === 'ok', free: ['ollama', 'openrouter'].includes(active) && ai.status === 'ok' && ai.value === 'api' };
+    const card = (id, extra) => h('div.ap-card' + (on[id] ? '.on' : id === 'free' ? '.free' : ''), {},
+      h('span.ap-tag', {}, on[id] ? t('ap.on') : t(`ap.${id}.tag`)),
+      h('b.ap-n', {}, t(`ap.${id}.n`)),
+      h('p.ap-d', {}, t(`ap.${id}.d`)),
+      h('p.ap-cost', {}, t(`ap.${id}.cost`)),
+      extra);
+    let cExtra = null;
+    if (!on.claude && claude.fix?.cmd) cExtra = cmdBox(claude.fix.cmd);
+    const kGo = on.key ? null : h('button.mini', { type: 'button' }, t('ap.key.go'));
+    kGo?.addEventListener('click', () => { const k = document.getElementById('drKey'); k?.scrollIntoView({ block: 'center', behavior: 'smooth' }); k?.focus({ preventScroll: true }); });
+    const fGo = h('button.dr-pri', { type: 'button' }, t('ap.free.go'));
+    fGo.addEventListener('click', () => { const f = document.getElementById('apFree'); f?.scrollIntoView({ block: 'start', behavior: 'smooth' }); f?.querySelector('select, input, button')?.focus({ preventScroll: true }); });
+    const box = h('section.ap', { 'aria-labelledby': 'apH' },
+      h('h3.dr-h', { id: 'apH' }, t('ap.h')),
+      h('div.ap-grid', {}, card('claude', cExtra), card('key', kGo), card('free', fGo)),
+      freeBox());
+    return box;
+  }
+  function freeBox() {
+    const msg = h('p.dr-key-msg', { id: 'apMsg', role: 'status', 'aria-live': 'polite' });
+    if (apMsg) { msg.textContent = apMsg.text; msg.className = 'dr-key-msg ' + apMsg.cls; }
+    const busy = apMsg && apMsg.cls === '';
+    // Ollama
+    const ol = h('div.ap-sec', {}, h('h4', {}, t('ap.ol.h')));
+    const O = free?.ollama;
+    if (!free) ol.append(h('p.ap-d', {}, t('ap.ol.loading')));
+    else if (O.running && O.models.length) {
+      if (!O.models.includes(apDraft.olModel)) apDraft.olModel = O.models[0];
+      const sel = h('select', { id: 'apOlModel', 'aria-label': t('ap.ol.model') }, O.models.map((m) => h('option', { value: m, selected: m === apDraft.olModel }, m)));
+      sel.addEventListener('change', () => { apDraft.olModel = sel.value; });
+      const use = h('button.dr-pri', { type: 'button', disabled: busy }, t('ap.ol.use'));
+      use.addEventListener('click', () => useFree('ollama', apDraft.olModel));
+      ol.append(h('p.ap-d', {}, t('ap.ol.ready', { v: O.version || '', n: O.models.length })), h('div.ap-row', {}, sel, use), h('p.ap-note', {}, t('ap.ol.note')));
+    } else if (O.running) ol.append(h('p.ap-d', {}, t('ap.ol.empty')), cmdBox('ollama pull qwen2.5-coder:14b'), h('p.ap-note', {}, t('ap.ol.note')));
+    else {
+      const fix = (data.items || []).find((i) => i.id === 'ollama')?.fix;
+      ol.append(h('p.ap-d', {}, t('ap.ol.off')));
+      if (fix?.cmd) ol.append(cmdBox(fix.cmd));
+      if (fix?.url) ol.append(h('a.dr-link', { href: fix.url, target: '_blank', rel: 'noopener noreferrer' }, t('dr.open')));
+    }
+    // OpenRouter
+    const orP = (data.llm?.providers || []).find((p) => p.id === 'openrouter') || {};
+    const or = h('div.ap-sec', {}, h('h4', {}, t('ap.or.h')));
+    const keyIn = h('input', { id: 'apOrKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: orP.hasKey ? t('ap.or.keyHas', { hint: orP.hint || '' }) : t('ap.or.keyPh'), 'aria-label': t('ap.or.key') });
+    keyIn.value = apDraft.orKey;
+    keyIn.addEventListener('input', () => { apDraft.orKey = keyIn.value; });
+    const list = free?.openrouter?.models || [];
+    let modelEl;
+    if (list.length) {
+      if (!list.some((m) => m.id === apDraft.orModel)) apDraft.orModel = (orP.models?.gen && list.some((m) => m.id === orP.models.gen)) ? orP.models.gen : list[0].id;
+      modelEl = h('select', { id: 'apOrModel', 'aria-label': t('ap.or.model') }, list.map((m) => h('option', { value: m.id, selected: m.id === apDraft.orModel }, m.name + (m.ctx ? ` · ${Math.round(m.ctx / 1000)}k` : ''))));
+      modelEl.addEventListener('change', () => { apDraft.orModel = modelEl.value; });
+    } else {
+      modelEl = h('input', { id: 'apOrModel', type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: t('ap.or.modelPh'), 'aria-label': t('ap.or.model') });
+      modelEl.value = apDraft.orModel;
+      modelEl.addEventListener('input', () => { apDraft.orModel = modelEl.value.trim(); });
+    }
+    const use = h('button.dr-pri', { type: 'button', disabled: busy }, t('ap.or.use'));
+    use.addEventListener('click', () => {
+      const k = apDraft.orKey.trim();
+      if (!k && !orP.hasKey) { apMsg = { cls: 'bad', text: t('ap.or.needKey') }; render(); document.getElementById('apOrKey')?.focus(); return; }
+      if (!apDraft.orModel) { apMsg = { cls: 'bad', text: t('ap.needModel') }; render(); document.getElementById('apOrModel')?.focus(); return; }
+      useFree('openrouter', apDraft.orModel, k);
+    });
+    or.append(h('div.ap-row', {}, keyIn), h('div.ap-row', {}, modelEl, use));
+    if (free?.openrouter?.error && !list.length) or.append(h('p.ap-note', {}, t('ap.or.noList', { e: free.openrouter.error })));
+    or.append(h('p.ap-note', {}, t('ap.or.note'), ' ', h('a', { href: 'https://openrouter.ai/keys', target: '_blank', rel: 'noopener noreferrer' }, t('ap.or.get'))));
+    return h('div.ap-free', { id: 'apFree', tabindex: '-1' }, h('h4', {}, t('ap.free.h')), h('p.ap-note', {}, t('ap.free.warn')), ol, or, msg);
+  }
+
   function row(it) {
     const label = it.level === 'required' && it.status === 'missing' ? t('dr.st.missing') : t('dr.st.' + it.status);
     const li = h('li.dr-row.st-' + it.status, { 'data-id': it.id },
@@ -467,7 +629,7 @@
     const firstFocus = document.activeElement?.id;
     dlg.replaceChildren();
     const refresh = h('button.mini.dr-refresh', { type: 'button', icon: IC.refresh, disabled: loading }, t('dr.refresh'));
-    refresh.addEventListener('click', () => load({ refresh: true }));
+    refresh.addEventListener('click', () => { load({ refresh: true }); loadFree(); });
     const close = h('button.x', { type: 'button', 'aria-label': t('dr.close') }, '×');
     close.addEventListener('click', () => dlg.close());
     dlg.append(h('div.pk-head', {}, h('h2.pk-h', { id: 'drTitle' }, t('dr.title')), h('div.dr-head-act', {}, refresh, close)));
@@ -475,7 +637,9 @@
     if (!data) body.append(h('p.pk-load', {}, loading ? t('dr.loading') : t('dr.loadErr')));
     else {
       const miss = missingRequired().length;
-      body.append(h('p.dr-sum.' + (data.requiredOk ? 'ok' : 'bad'), { role: 'status', icon: data.requiredOk ? IC.check : IC.x }, data.requiredOk ? t('dr.sumOk') : t('dr.sumMissing', { n: miss })));
+      const part = !data.requiredOk && data.renderOk;
+      body.append(h('p.dr-sum.' + (data.requiredOk ? 'ok' : part ? 'part' : 'bad'), { role: 'status', icon: data.requiredOk ? IC.check : part ? IC.warn : IC.x }, data.requiredOk ? t('dr.sumOk') : part ? t('dr.sumPart') : t('dr.sumMissing', { n: miss })));
+      body.append(aiPaths());
       const req = data.items.filter((i) => i.level === 'required');
       const opt = data.items.filter((i) => i.level !== 'required');
       body.append(h('h3.dr-h', {}, t('dr.req')), h('ul.dr-list', {}, req.map(row)));
@@ -483,9 +647,9 @@
     }
     dlg.append(body);
     const foot = h('div.dr-foot');
-    if (data?.requiredOk) {
+    if (data?.renderOk) {
       const first = h('button.dr-pri', { type: 'button', icon: IC.play }, t('dr.first'));
-      first.addEventListener('click', () => { dlg.close(); fvState = { ...fvState, hidden: false, forced: true, started: false, err: '' }; store.set(FV_HIDE, '0'); renderCard(); document.getElementById('firstVideo')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelector('#firstVideo .fv-go')?.focus({ preventScroll: true }); });
+      first.addEventListener('click', () => { dlg.close(); fvState = { ...fvState, hidden: false, forced: true, started: false, err: '' }; store.set(FV_HIDE, '0'); renderCard(); document.getElementById('firstVideo')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => document.querySelector('#firstVideo .sp-go')?.focus({ preventScroll: true }), 300); });
       foot.append(first);
     }
     const done = h('button.mini', { type: 'button' }, t('dr.done'));
@@ -514,6 +678,7 @@
     if (!dlg.open) dlg.showModal();
     render();
     if (user) load();
+    loadFree();
   }
 
   // ---------- thẻ "Làm video đầu tiên" ----------
@@ -522,30 +687,39 @@
   function renderCard() {
     if (!slot) return;
     const fv = data?.firstVideo;
-    const show = !!fv && data.requiredOk && !fvState.hidden && (fvState.forced || fvState.started || (data.videosCount ?? data.jobsCount) === 0);
+    // Máy render được (Node/ffmpeg/Chrome/ổ đĩa) là đủ: video đầu tiên đi bằng cảnh dựng sẵn, không cần AI.
+    const show = !!fv && !!data.renderOk && !fvState.hidden && (fvState.forced || fvState.started || (data.videosCount ?? data.jobsCount) === 0);
     slot.hidden = !show;
     if (!show) { slot.replaceChildren(); return; }
+    if (slot.querySelector('.fv-st') && slot.dataset.lang === I.lang && slot.dataset.ai === String(!!data.requiredOk)) { // giữ form đang gõ
+      const alt = slot.querySelector('.fv-alt'); if (alt) alt.replaceWith(fvAlt(fv));
+      return;
+    }
+    slot.dataset.lang = I.lang; slot.dataset.ai = String(!!data.requiredOk);
     const hide = h('button.x.fv-x', { type: 'button', 'aria-label': t('fv.hide') }, '×');
     hide.addEventListener('click', () => { fvState.hidden = true; store.set(FV_HIDE, '1'); renderCard(); });
-    const go = h('button.go.fv-go', { type: 'button', icon: IC.play, disabled: fvState.sending || fvState.started }, h('span', {}, fvState.sending ? t('fv.sending') : t('fv.go')));
-    go.addEventListener('click', startFirst);
-    const edit = h('button.mini.fv-edit', { type: 'button' }, t('fv.edit'));
-    edit.addEventListener('click', () => window.dispatchEvent(new CustomEvent('lumreels:prefill', { detail: { templateId: fv.templateId, content: fvContent(), durationS: fv.durationS, ratio: fv.aspect } })));
-    const thumb = h('img', { src: `/thumbs/${fv.templateId}.webp`, alt: '', width: '90', height: '160', loading: 'lazy' });
-    thumb.addEventListener('error', () => { if (!thumb.dataset.f) { thumb.dataset.f = '1'; thumb.src = `/poster/${fv.templateId}.svg`; } }, { once: false });
-    const card = h('article.fv', { 'aria-labelledby': 'fvH' },
-      h('div.fv-thumb', {}, thumb, h('span.fv-ratio', {}, '9:16')),
-      h('div.fv-body', {},
-        h('span.fv-badge', {}, t('fv.badge')),
-        h('h3.fv-h', { id: 'fvH' }, t('fv.h')),
-        h('p.fv-sub', {}, t('fv.sub', { n: fv.durationS })),
-        h('ul.fv-meta', {}, h('li', {}, t('fv.tpl', { id: fv.templateId, name: t('fv.tplName') })), h('li', {}, t('fv.ratio')), h('li', {}, t('fv.dur', { n: fv.durationS }))),
-        h('figure.fv-q', {}, h('figcaption', {}, t('fv.contentH')), h('blockquote', {}, fvContent())),
-        fvState.started ? h('p.fv-ok', { role: 'status', icon: IC.check }, t('fv.started')) : null,
-        fvState.err ? h('p.fv-err', { role: 'alert' }, t('fv.err', { msg: fvState.err })) : null,
-        h('div.fv-act', {}, go, fvState.started ? null : edit)),
+    const stForm = window.LumStarters ? window.LumStarters.form({ idPrefix: 'fvS', source: 'first-video' }) : null;
+    const card = h('article.fv.fv-st', { 'aria-labelledby': 'fvH' },
+      h('span.fv-badge', {}, t('fv.stBadge')),
+      h('h3.fv-h', { id: 'fvH' }, t('fv.h')),
+      h('p.fv-sub', {}, t('fv.stSub', { n: 10 })),
+      stForm,
+      fvAlt(fv),
       hide);
     slot.replaceChildren(card);
+  }
+  /** Dòng phụ dưới form: có AI → nút để AI dựng mẫu 009 như cũ; chưa có → mở Kiểm tra máy để chọn đường AI. */
+  function fvAlt(fv) {
+    if (data.requiredOk) {
+      const go = h('button.mini.fv-go', { type: 'button', disabled: fvState.sending || fvState.started }, fvState.sending ? t('fv.sending') : t('fv.aiGo'));
+      go.addEventListener('click', startFirst);
+      return h('div.fv-alt', {}, h('span', {}, t('fv.aiAlt', { id: fv.templateId })), go,
+        fvState.started ? h('span.fv-ok', { role: 'status' }, t('fv.started')) : null,
+        fvState.err ? h('span.fv-err', { role: 'alert' }, t('fv.err', { msg: fvState.err })) : null);
+    }
+    const setup = h('button.mini', { type: 'button' }, t('fv.aiSetup'));
+    setup.addEventListener('click', () => { open(true); setTimeout(() => document.getElementById('apH')?.scrollIntoView({ block: 'start' }), 50); });
+    return h('div.fv-alt', {}, h('span', {}, t('fv.aiNone')), setup);
   }
   async function startFirst() {
     const fv = data?.firstVideo;
@@ -573,6 +747,7 @@
   // ---------- lần đầu ----------
   paintBtn();
   load({ quiet: true }).then((d) => {
-    if (d && !d.requiredOk && store.get(SEEN) !== missingSig()) open(false);
+    // chỉ tự mở khi máy chưa render được (thiếu Node/ffmpeg/Chrome/ổ đĩa); thiếu AI thôi thì đã có thẻ Video đầu tiên 0 đồng
+    if (d && !d.renderOk && store.get(SEEN) !== missingSig()) open(false);
   });
 })();
