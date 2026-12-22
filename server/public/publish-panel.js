@@ -151,6 +151,14 @@
     'pub.r.at': 'Hẹn {t}',
     'pub.r.auto': 'Tự động',
     'pub.r.autoFail': 'Không tự đăng được',
+    'pub.r.unknown': 'Không rõ, kiểm trên Zernio',
+    'pub.r.unknownM': 'Lumreels mất kết nối khi đang gửi bài này. Xem trên Zernio, hoặc bấm Đăng lại (không tạo bài trùng).',
+    'pub.r.zernio': 'Mở Zernio',
+    'pub.c.over': (v) => `Dài hơn giới hạn ${v.max} ký tự của ${v.p}`,
+    'pub.au.ask': 'Bật Tự động đăng?',
+    'pub.au.askM': 'Video dựng xong sẽ tự đăng. Các mạng khác sẽ đăng công khai ngay; TikTok vào hộp nháp.',
+    'pub.au.yes': 'Bật',
+    'pub.au.no': 'Thôi',
     'pub.r.held': 'Đang giữ: tài khoản cần kết nối lại',
     'pub.r.heldCap': 'Đủ 15 video/24 giờ: Zernio tự đăng khi có chỗ',
     // lỗi theo mã server (publish/zernio.mjs ERR_MSG / FIX_MSG)
@@ -308,6 +316,14 @@
     'pub.r.at': 'Scheduled {t}',
     'pub.r.auto': 'Auto',
     'pub.r.autoFail': 'Could not auto-publish',
+    'pub.r.unknown': 'Unknown, check on Zernio',
+    'pub.r.unknownM': 'Lumreels lost the connection while sending this post. Check Zernio, or press Retry (no duplicate post).',
+    'pub.r.zernio': 'Open Zernio',
+    'pub.c.over': (v) => `Longer than the ${v.max} character limit of ${v.p}`,
+    'pub.au.ask': 'Turn on auto-publish?',
+    'pub.au.askM': 'Each finished video posts by itself. Other networks post publicly right away; TikTok goes to your drafts.',
+    'pub.au.yes': 'Turn on',
+    'pub.au.no': 'Cancel',
     'pub.r.held': 'On hold: account needs reconnecting',
     'pub.r.heldCap': '15 videos in 24 hours: Zernio posts it when a slot frees',
     'pub.err.no_key': 'No Zernio key yet. Paste one above.',
@@ -341,7 +357,7 @@
   const S = {
     state: null, videos: null, accounts: null, accErr: null, posts: [], ...blankForm(), limits: {}, busy: false, err: '', note: '', postErr: {},
     keyEdit: false, keyBusy: false, keyMsg: null, showAll: false, showAllPosts: false, loaded: false, timer: null, vidGrid: null,
-    capBusy: null, capErr: null, aiCache: {}, auto: null, autoErr: false, up: null, upMsg: null, loading: false, autoSetup: false,
+    capBusy: null, capErr: null, drafts: {}, auto: null, autoErr: false, autoAsk: false, up: null, upMsg: null, loading: false, autoSetup: false,
   };
 
   // ---- dựng DOM nhỏ gọn ----
@@ -413,15 +429,30 @@
     const m = /^#publish\/((?:job|edit|file)\/[\w-]{1,80})$/.exec(location.hash);
     if (m && S.videos?.some((v) => v.ref === m[1])) { pickVideo(m[1]); history.replaceState(null, '', '#publish'); }
   }
+  /**
+   * Chú thích + hashtag giữ RIÊNG cho từng video (S.drafts[ref]): đổi video rồi quay lại vẫn thấy đúng chữ đã sửa.
+   * Video chưa có bản nào → chữ gốc của video, hashtag trống → AI tự viết (writeAi auto).
+   */
+  const saveDraft = () => { if (S.captionFor) S.drafts[S.captionFor] = { ...S.drafts[S.captionFor], caption: S.caption, tags: S.tags, capEdited: S.capEdited }; };
   function pickVideo(ref) {
+    if (S.captionFor && S.captionFor !== ref) saveDraft();
     S.pick = ref; S.note = ''; S.capErr = null;
     const v = S.videos?.find((x) => x.ref === ref);
-    // chú thích điền sẵn chỉ từ kịch bản (video dựng từ mẫu); file tự tải lên / edit: không lấy tên file làm chú thích
-    if (v && S.captionFor !== ref) { S.caption = v.caption || (v.kind === 'job' ? v.title || '' : ''); S.captionFor = ref; S.capEdited = false; }
+    if (S.captionFor !== ref) {
+      // chú thích điền sẵn: bản nháp của video đó, không có thì chỉ từ kịch bản (video dựng từ mẫu); file tự tải lên / edit: không lấy tên file làm chú thích
+      const d = S.drafts[ref];
+      S.caption = d ? d.caption : (v?.caption || (v?.kind === 'job' ? v.title || '' : '')); S.tags = d ? d.tags : ''; S.capEdited = d ? d.capEdited : false; S.captionFor = ref;
+    }
     if (S.videos && S.videos.findIndex((x) => x.ref === ref) >= VID_SHOW) S.showAll = true;
-    // ô hashtag trống → AI tự điền (1 lần cho mỗi video; không ghi đè chú thích người dùng đã sửa).
-    // File tự tải lên: không tự gọi AI (chỉ có tên file; người dùng tự viết hoặc bấm "Viết bằng AI").
-    if (!S.tags.trim() && S.state && !needKey() && v?.kind !== 'file') writeAi(ref, { auto: true });
+    autoAiIfEmpty();
+  }
+  /**
+   * Video đang chọn chưa có hashtag → AI tự viết (không ghi đè chú thích người dùng đã sửa).
+   * File tự tải lên: không tự gọi AI (chỉ có tên file; người dùng tự viết hoặc bấm "Viết bằng AI").
+   */
+  function autoAiIfEmpty() {
+    const v = S.videos?.find((x) => x.ref === S.pick);
+    if (S.pick && v?.kind !== 'file' && !S.tags.trim() && !S.capBusy && S.state && !needKey() && !S.drafts[S.pick]?.aiTried) writeAi(S.pick, { auto: true });
   }
   /**
    * Tự hỏi lại trạng thái bài (chỉ khi tab đang mở): đang đăng → 5 giây/lần (trong 2 giờ đầu);
@@ -465,7 +496,7 @@
     const tl = el('div', 'pb-head-t');
     tl.append(el('h2', 'pb-title', t('pub.h')));
     if (S.state?.mock) tl.append(el('span', 'pb-demo', t('pub.mock')));
-    else if (S.state && needKey()) tl.append(el('span', 'pb-micro', t('pub.by')));
+    else if (S.state) tl.append(el('a', 'pb-micro', t('pub.by'), { href: S.state.refUrl, target: '_blank', rel: 'noopener' }));
     h.append(tl);
     if (S.state && !needKey()) {
       const k = el('div', 'pb-key');
@@ -564,8 +595,9 @@
     left.append(videoSec(), accSec());
     if (pickedTikTok().length) left.append(ttSec());
     left.append(resultsSec());
-    const right = el('div', 'pb-col pb-right');
-    if (S.auto?.enabled || S.autoSetup) right.append(autoPanel());
+    const right = el('div', 'pb-col pb-right' + (S.auto?.enabled || S.autoSetup || S.autoAsk ? ' auto-on' : ''));
+    if (S.autoAsk) right.append(autoAskBox());
+    else if (S.auto?.enabled || S.autoSetup) right.append(autoPanel());
     const form = el('div', 'pb-form');
     form.append(captionSec(), whenSec(), goSec());
     right.append(form);
@@ -579,12 +611,29 @@
     const b = el('button', 'pb-switch' + (on ? ' on' : ''), null, { type: 'button', role: 'switch', 'aria-checked': String(on), 'data-f': 'autoSw' });
     b.append(el('span', 'pb-knob', null, { 'aria-hidden': 'true' }), el('span', null, t('pub.au.sw')));
     b.addEventListener('click', () => {
-      // chưa chọn tài khoản: chỉ mở khung chọn (server không cho bật khi chưa có tài khoản); chọn tài khoản đầu tiên thì bật
-      if (on || S.autoSetup) { S.autoSetup = false; if (on) saveAuto({ enabled: false }); else render(); return; }
-      if (S.auto?.accountIds?.length) saveAuto({ enabled: true });
-      else { S.autoSetup = true; render(); }
+      if (on || S.autoSetup || S.autoAsk) { S.autoSetup = false; S.autoAsk = false; if (on) saveAuto({ enabled: false }); else render(); return; }
+      // bật lần đầu: hỏi lại 1 lần (các mạng khác đăng công khai ngay)
+      let ack = false; try { ack = localStorage.getItem('lumreels.autoAck') === '1'; } catch { /* chế độ riêng tư */ }
+      if (ack) autoTurnOn(); else { S.autoAsk = true; render(); root.querySelector('[data-f="au-yes"]')?.focus(); }
     });
     return b;
+  }
+  /** Bật: đã có tài khoản → bật luôn; chưa có → chỉ mở khung chọn (server không cho bật khi chưa có tài khoản), tick tài khoản đầu tiên thì bật. */
+  function autoTurnOn() {
+    if (S.auto?.accountIds?.length) saveAuto({ enabled: true });
+    else { S.autoSetup = true; render(); }
+  }
+  function autoAskBox() {
+    const box = el('section', 'pb-auto pb-ask', null, { role: 'alertdialog', 'aria-labelledby': 'pbAskH', 'aria-describedby': 'pbAskM' });
+    box.append(el('b', 'pb-auto-h', t('pub.au.ask'), { id: 'pbAskH' }), el('p', 'pb-micro', t('pub.au.askM'), { id: 'pbAskM' }));
+    const row = el('div', 'pb-auto-row');
+    const yes = el('button', 'pb-sec-btn pb-aib', t('pub.au.yes'), { type: 'button', 'data-f': 'au-yes' });
+    yes.addEventListener('click', () => { try { localStorage.setItem('lumreels.autoAck', '1'); } catch { /* bỏ qua */ } S.autoAsk = false; autoTurnOn(); });
+    const no = el('button', 'pb-link', t('pub.au.no'), { type: 'button', 'data-f': 'au-no' });
+    no.addEventListener('click', () => { S.autoAsk = false; render(); });
+    row.append(yes, no);
+    box.append(row);
+    return box;
   }
   async function saveAuto(patch) {
     const prev = S.auto;
@@ -785,31 +834,34 @@
 
   // ---- AI viết chú thích + hashtag ----
   /**
-   * auto: true (tự gọi khi chọn video, ô hashtag trống): chỉ điền hashtag + chú thích nếu người dùng chưa sửa; lỗi chưa cấu hình AI thì báo nhẹ.
-   * auto: false (bấm "Viết bằng AI"): thay cả chú thích + hashtag.
+   * auto: true (tự gọi khi chọn video chưa có hashtag): điền hashtag + chú thích nếu người dùng chưa sửa; lỗi chưa cấu hình AI thì báo nhẹ.
+   * auto: false (bấm "Viết bằng AI"): luôn hỏi AI lại (không dùng bản cũ), thay cả chú thích + hashtag.
+   * Kết quả về khi người dùng đã chọn video khác: ghi vào bản nháp của đúng video đó.
    */
   async function writeAi(ref, { auto = false } = {}) {
     if (!ref) { S.capErr = { text: t('pub.c.aiNeed') }; syncCaption(); return; }
     if (S.capBusy) return;
-    const apply = (r) => {
-      if (S.pick !== ref) return;
-      if (!auto || !S.capEdited) { S.caption = r.caption; S.captionFor = ref; S.capEdited = !auto; }
-      if (!auto || !S.tags.trim()) S.tags = r.tags.join(', ');
-    };
-    if (S.aiCache[ref]) { apply(S.aiCache[ref]); if (!auto) S.capErr = null; syncCaption(); return; }
+    const cur = () => (S.captionFor === ref ? { caption: S.caption, tags: S.tags, capEdited: S.capEdited } : S.drafts[ref] || { caption: '', tags: '', capEdited: false });
+    const put = (d) => { if (S.captionFor === ref) { S.caption = d.caption; S.tags = d.tags; S.capEdited = d.capEdited; } S.drafts[ref] = { ...S.drafts[ref], ...d, aiTried: true }; };
+    S.drafts[ref] = { ...(S.drafts[ref] || cur()), aiTried: true };
     S.capBusy = ref; S.capErr = null; syncCaption();
     try {
-      const r = await api('POST', '/api/publish/caption', { video: ref });
-      S.aiCache[ref] = r;
-      apply(r);
+      const r = await api('POST', '/api/publish/caption', { video: ref, accountIds: [...S.picked] });
+      const d = cur();
+      put({
+        caption: !auto || !d.capEdited ? r.caption : d.caption,
+        tags: !auto || !d.tags.trim() ? r.tags.join(', ') : d.tags,
+        capEdited: auto ? d.capEdited : false,
+      });
     } catch (e) {
       // tự gọi khi chọn video: chỉ báo lỗi nếu người dùng cần làm gì (chưa cấu hình / khoá sai); lỗi khác để nút "Viết bằng AI"
-      if (!auto || ['no_ai', 'ai_auth'].includes(e.code)) {
+      if (S.pick === ref && (!auto || ['no_ai', 'ai_auth'].includes(e.code))) {
         S.capErr = { text: hasKey('pub.c.aiErr.' + e.code) ? t('pub.c.aiErr.' + e.code) : errText(e), doctor: ['no_ai', 'ai_auth'].includes(e.code) };
       }
     }
     S.capBusy = null;
     syncCaption();
+    if (S.pick !== ref) autoAiIfEmpty(); // trong lúc chờ đã đổi sang video khác chưa có hashtag
   }
 
   function accSec() {
@@ -884,17 +936,24 @@
   function captionSec() {
     const box = el('div', 'pb-cap');
     const max = S.state.captionMax || 2200;
+    const lim = capLimit();
     const h = el('div', 'pb-sec-h');
     h.append(el('label', 'pb-h3', t('pub.c.h'), { for: 'pbCap' }));
-    const busy = !!S.capBusy;
+    const busy = !!S.capBusy && S.capBusy === S.pick;
     const aiB = el('button', 'pb-sec-btn pb-aib', busy ? t('pub.c.aiBusy') : t('pub.c.ai'), { type: 'button', 'data-f': 'aiw', disabled: busy, 'aria-busy': busy ? 'true' : null });
     aiB.addEventListener('click', () => writeAi(S.pick));
     h.append(aiB);
     box.append(h);
     const ta = el('textarea', 'pb-in pb-ta', null, { id: 'pbCap', rows: '5', maxlength: String(max), placeholder: t('pub.c.ph'), 'data-f': 'cap', 'aria-describedby': 'pbCapM' });
     ta.value = S.caption;
-    const cnt = el('span', 'pb-micro pb-count', t('pub.c.m', { n: S.caption.length, max }), { id: 'pbCapM' });
-    ta.addEventListener('input', () => { S.caption = ta.value; S.capEdited = true; cnt.textContent = t('pub.c.m', { n: ta.value.length, max }); });
+    const cnt = el('span', 'pb-micro pb-count', '', { id: 'pbCapM' });
+    const count = () => {
+      const n = textLen(); const over = n > lim.max;
+      cnt.textContent = over ? t('pub.c.over', { max: lim.max, p: lim.p }) + ` (${n})` : t('pub.c.m', { n, max: lim.max });
+      cnt.classList.toggle('pb-bad', over);
+    };
+    count();
+    ta.addEventListener('input', () => { S.caption = ta.value; S.capEdited = true; count(); });
     box.append(ta);
     const foot = el('div', 'pb-capfoot');
     if (S.capErr) {
@@ -910,13 +969,25 @@
     box.append(foot);
     const tg = el('input', 'pb-in', null, { id: 'pbTags', type: 'text', placeholder: t('pub.tag.ph'), 'data-f': 'tags' });
     tg.value = S.tags;
-    tg.addEventListener('input', () => { S.tags = tg.value; });
+    tg.addEventListener('input', () => { S.tags = tg.value; count(); });
     const tl = el('div', 'pb-field');
     tl.append(el('label', 'pb-h3', t('pub.tag.label'), { for: 'pbTags' }), tg);
     box.append(tl);
     return box;
   }
 
+  /** Giới hạn ký tự (chú thích + hashtag) nhỏ nhất trong các tài khoản đang chọn: { max, p } (p = tên mạng). */
+  function capLimit() {
+    const tm = S.state?.textMax || {}; let out = { max: S.state?.captionMax || 2200, p: '' };
+    for (const a of S.accounts || []) if (S.picked.has(a.id) && tm[a.platform] && tm[a.platform] < out.max) out = { max: tm[a.platform], p: a.platformName || a.platform };
+    return out;
+  }
+  /** Độ dài bài như server ghép: chú thích + dòng trống + "#a #b" (zernio.mjs composeCaption). */
+  function textLen() {
+    const tags = [...new Set(S.tags.split(/[,\s]+/).map((x) => x.trim().replace(/^#+/, '')).filter(Boolean))].map((x) => '#' + x).join(' ');
+    const c = S.caption.trim();
+    return c.length + (c && tags ? 2 : 0) + tags.length;
+  }
   function whenSec() {
     const box = el('div', 'pb-field');
     box.append(el('span', 'pb-h3', t('pub.w.h'), { id: 'pbWhenH' }));
@@ -998,7 +1069,8 @@
       const rec = await api('POST', '/api/publish', { video: S.pick, accountIds: [...S.picked], caption: S.caption, hashtags: S.tags, scheduledFor, tiktokConsent: S.tt, tiktok, aiLabel: S.ai });
       S.posts = S.posts.filter((p) => p.postId !== rec.postId);
       S.posts.unshift(rec);
-      // gửi xong: xoá form để bấm lại không đăng trùng; dải video giữ nguyên (chỉ bỏ chọn)
+      // gửi xong: xoá form + bản nháp của video đó để bấm lại không đăng trùng; dải video giữ nguyên (chỉ bỏ chọn)
+      delete S.drafts[S.pick];
       Object.assign(S, blankForm());
       S.upMsg = null; // dòng "Đã thêm file…" hết tác dụng sau khi đăng
       S.note = rec.again ? 'pub.go.again' : 'pub.go.done';
@@ -1013,12 +1085,13 @@
     const shown = S.showAllPosts ? S.posts.slice(0, 30) : S.posts.slice(0, POSTS_SHOW);
     for (const p of shown) list.append(postItem(p));
     box.append(list);
+    // "Xem thêm" nằm trên dòng tiêu đề (không thêm 1 dòng dưới danh sách: giữ 1 màn không cuộn)
+    let more = null;
     if (!S.showAllPosts && S.posts.length > POSTS_SHOW) {
-      const more = el('button', 'pb-link', t('pub.r.more', { n: S.posts.length - POSTS_SHOW }), { type: 'button' });
+      more = el('button', 'pb-link', t('pub.r.more', { n: S.posts.length - POSTS_SHOW }), { type: 'button' });
       more.addEventListener('click', () => { S.showAllPosts = true; renderResults(); });
-      box.append(more);
     }
-    return section(t('pub.r.h'), box, 'pb-ressec');
+    return section(t('pub.r.h'), box, 'pb-ressec', more);
   }
   function renderResults() {
     const old = root.querySelector('.pb-ressec');
@@ -1027,16 +1100,16 @@
   /** Gọi API cho 1 bài; lỗi hiện ngay dưới bài đó (không phải dưới nút Đăng). */
   async function postAction(p, method, url, btn, body) {
     btn.disabled = true;
-    const id = p.postId || p.autoId;
+    const id = p.postId || p.autoId || p.base;
     try {
       const r = await api(method, url, body);
-      if (p.autoError) await loadPosts(); else replacePost(r);
+      if (p.autoError || p.stale) await loadPosts(); else replacePost(r);
       delete S.postErr[id];
     } catch (e) { S.postErr[id] = errText(e); }
     renderResults(); poll();
   }
   function postItem(p) {
-    const id = p.postId || p.autoId;
+    const id = p.postId || p.autoId || p.base;
     const li = el('li', 'pb-post', null, { 'data-post': id });
     const top = el('div', 'pb-post-h');
     top.append(el('b', null, p.title || p.ref || id));
@@ -1051,6 +1124,18 @@
       r.addEventListener('click', () => postAction(p, 'POST', '/api/publish/auto/run', r, { video: p.ref }));
       row.append(r);
       li.append(row, micro(hasKey('pub.err.' + p.code) ? t('pub.err.' + p.code) : I.srv(p.error || '')));
+      if (S.postErr[id]) li.append(el('p', 'pb-bad pb-micro', S.postErr[id], { role: 'alert' }));
+      return li;
+    }
+    if (p.stale) {
+      // gửi dở (server tắt / mất mạng giữa chừng): không rõ Zernio đã nhận chưa → Đăng lại với ĐÚNG khoá cũ
+      const row = el('div', 'pb-leg st-' + (p.status === 'failed' ? 'failed' : 'pending'));
+      row.append(el('span', 'pb-leg-n', p.status === 'failed' ? t('pub.st.failed') : t('pub.r.unknown')));
+      const r = el('button', 'pb-link', t('pub.r.retry'), { type: 'button' });
+      r.addEventListener('click', () => postAction(p, 'POST', '/api/publish/resend', r, { base: p.base }));
+      row.append(r);
+      if (S.state?.dashUrl) row.append(el('a', 'pb-link', t('pub.r.zernio'), { href: S.state.dashUrl, target: '_blank', rel: 'noopener' }));
+      li.append(row, micro(p.status === 'failed' && p.lastError && hasKey('pub.err.' + p.lastError) ? t('pub.err.' + p.lastError) : t('pub.r.unknownM')));
       if (S.postErr[id]) li.append(el('p', 'pb-bad pb-micro', S.postErr[id], { role: 'alert' }));
       return li;
     }

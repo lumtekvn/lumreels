@@ -205,3 +205,14 @@ p.pb-micro { margin-top: 4px; }
 /* Đăng lại / Cập nhật / Xem bài trong mục Đã gửi: vùng chạm ≥ 44px mà không đổi bố cục */
 .pb-post .pb-link { position: relative; }
 .pb-post .pb-link::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+/* hỏi lại trước khi bật Tự động đăng */
+.pb-ask { display: flex; flex-direction: column; gap: 4px; }
+.pb-ask .pb-micro { color: var(--ink); }
+/* điện thoại: mọi nút / ô bấm cao ≥ 40px */
+@media (max-width: 480px) {
+  .pb-segb, .pb-auto .pb-segb, .pb-link, .pb-acts .pb-link, .pb-leg .pb-link, .pb-sec-btn, .pb-switch, .pb-auto .pb-chip, .pb-auto .pb-check, .pb-check { min-height: 40px; }
+  .pb-vid { min-height: 40px; }
+}
+/* Tự động đăng bật: khung cài đặt chiếm chỗ → ô chú thích thấp lại để vẫn 1 màn (1440x900) */
+.pb-right.auto-on .pb-ta { min-height: 72px; height: 72px; }
+.pb-right.auto-on .pb-form { padding-top: 10px; padding-bottom: 10px; }

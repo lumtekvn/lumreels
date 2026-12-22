@@ -14,14 +14,16 @@
 //   GET    /api/publish/posts            lịch sử đăng trên máy này
 //   GET    /api/publish/posts/:id        hỏi lại trạng thái từng nền tảng
 //   POST   /api/publish/posts/:id/retry  đăng lại các nền tảng lỗi
-//   POST   /api/publish/caption  { video }   AI (nhà cung cấp đang cấu hình) viết chú thích + 3–6 hashtag → { caption, tags[], lang, engine }
+//   POST   /api/publish/caption  { video, accountIds? }   AI (nhà cung cấp đang cấu hình) viết chú thích + 3–6 hashtag, vừa giới hạn
+//                                     ký tự nhỏ nhất của các tài khoản chọn (X 280, Bluesky 300…) → { caption, tags[], max, engine }
 //   GET    /api/publish/auto                 cài đặt Tự động đăng { enabled, accountIds, when, time, aiLabel }
 //   POST   /api/publish/auto  { …cài đặt }   lưu cài đặt (mặc định tắt)
-//   POST   /api/publish/auto/run { video }   chạy lại Tự động đăng cho 1 video (nút Đăng lại của dòng lỗi)
+//   POST   /api/publish/auto/run { video }   chạy lại Tự động đăng cho 1 video ĐANG có dòng lỗi (nút Đăng lại); không có lỗi → 409
+//   POST   /api/publish/resend { base }      đăng lại bản ghi kẹt "Không rõ" với đúng khoá chống trùng cũ
 // Lỗi: { error: câu tiếng Việt, code } (giao diện dịch theo code). Không bao giờ trả khoá: chỉ 4 ký tự cuối.
 import { saveZernioKey, removeZernioKey, zernioKeyShapeOk } from '../generator/user-key.mjs';
-import { ZernioError, verifyKey, listAccounts, keyInfo, zernioBase, getPublishingLimits, ZERNIO_REF_URL, ZERNIO_KEYS_URL, ZERNIO_DASH_URL, LIMITS, CAPTION_MAX } from './zernio.mjs';
-import { listVideos, publishVideo, listPosts, refreshPost, retry } from './publish.mjs';
+import { ZernioError, verifyKey, listAccounts, keyInfo, zernioBase, getPublishingLimits, ZERNIO_REF_URL, ZERNIO_KEYS_URL, ZERNIO_DASH_URL, LIMITS, CAPTION_MAX, TEXT_MAX } from './zernio.mjs';
+import { listVideos, publishVideo, listPosts, refreshPost, retry, resendPost } from './publish.mjs';
 import { writeCaption } from './caption-ai.mjs';
 import { readAuto, saveAuto, autoPost } from './auto.mjs';
 import { saveUpload, uploadView, uploadsDir, MAX_FILE_BYTES } from './uploads.mjs';
@@ -81,7 +83,7 @@ function state() {
   return {
     key, check: lastCheck && lastCheck.hint === key.hint ? lastCheck.result : null,
     refUrl: ZERNIO_REF_URL, keysUrl: ZERNIO_KEYS_URL, dashUrl: ZERNIO_DASH_URL,
-    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX, auto: readAuto(), maxFileBytes: MAX_FILE_BYTES,
+    mock: !!base?.local, apiHost: base ? new URL(base.origin).host : null, limits: LIMITS, captionMax: CAPTION_MAX, textMax: TEXT_MAX, auto: readAuto(), maxFileBytes: MAX_FILE_BYTES,
   };
 }
 /** { <accountId>: { privacyLevel, allowComment, allowDuet, allowStitch } } từ trình duyệt: chỉ giữ đúng dạng. */
@@ -174,7 +176,10 @@ export async function handlePublishRoute(req, res, p, { send, readBody, originOk
       if (captionBusy) { send(res, 429, { error: 'AI đang viết chú thích khác. Chờ xong rồi bấm lại.', code: 'caption_busy' }); return true; }
       captionBusy = true;
       try {
-        const r = await writeCaption(typeof b.video === 'string' ? b.video : '');
+        const ids = Array.isArray(b.accountIds) ? b.accountIds.map(String).slice(0, 20) : [];
+        let platforms = [];
+        if (ids.length) { try { const by = Object.fromEntries((await listAccounts()).map((a) => [a.id, a.platform])); platforms = ids.map((id) => by[id]).filter(Boolean); } catch { /* không lấy được: dùng giới hạn chung */ } }
+        const r = await writeCaption(typeof b.video === 'string' ? b.video : '', { platforms });
         console.log(`[publish] AI viết chú thích cho ${r.ref} (${r.engine || '?'}, ${r.lang}, ${r.tags.length} hashtag)`);
         send(res, 200, r);
       } catch (e) {
@@ -195,8 +200,16 @@ export async function handlePublishRoute(req, res, p, { send, readBody, originOk
     if (p === '/api/publish/auto/run' && req.method === 'POST') {
       const b = await readBody(req, 4096);
       const r = await autoPost(typeof b.video === 'string' ? b.video : '', { force: true, log: (l) => console.log(l) });
+      if (r.skipped === 'not_failed' || r.skipped === 'done') { send(res, 409, { error: 'Video này không có lỗi Tự động đăng để đăng lại.', code: 'not_failed' }); return true; }
       if (r.skipped) { send(res, 400, { error: 'Không thấy video này.', code: 'no_video' }); return true; }
       send(res, r.error ? 200 : 201, r.record || r.error);
+      return true;
+    }
+    if (p === '/api/publish/resend' && req.method === 'POST') {
+      const b = await readBody(req, 4096);
+      const rec = await resendPost(typeof b.base === 'string' ? b.base : '', { log: (l) => console.log(l) });
+      console.log(`[publish] đăng lại bản ghi kẹt (khoá cũ): bài ${rec.postId}${rec.again ? ' (Zernio đã có từ trước)' : ''}`);
+      send(res, rec.again ? 200 : 201, rec);
       return true;
     }
     m = /^\/api\/publish\/posts\/([\w-]{1,80})$/.exec(p);

@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-111?style=for-the-badge">
+  <a href="https://zernio.link/nam-nguyen"><img alt="Publish with Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
@@ -196,7 +197,7 @@ node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (def
 
 ## Publish with Zernio
 
-Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our partner and sponsor; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
+Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our publishing partner; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
 
 1. [Create a Zernio account](https://zernio.link/nam-nguyen), connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
 2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
@@ -213,7 +214,7 @@ node cli.mjs publish --file ./clip.mp4 --platforms youtube --caption "Hello" --w
 node cli.mjs publish-status <postId>
 ```
 
-MCP tools: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI and MCP answer in English unless `LUMREELS_LANG`/`LANG` starts with `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (raw file body + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI caption + hashtags), `GET|POST /api/publish/auto` (auto-publish settings). TikTok needs `--consent` (you reviewed the video and agree to post) and `--privacy` (who can watch, one of the levels `publish-accounts` lists for that account; `--comments`, `--duet`, `--stitch` are off unless you add them). MCP: `tiktokPrivacy`. Zernio limits: 25 posts an hour per account; 15 TikTok videos per rolling 24 hours (beyond that Zernio holds the post and publishes it when a slot frees). Try the tab without a key: `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio, nothing is posted; add `LUMREELS_CAPTION_MOCK=1` for a fake AI caption).
+MCP tools: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI and MCP answer in English unless `LUMREELS_LANG`/`LANG` starts with `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (raw file body + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI caption + hashtags), `GET|POST /api/publish/auto` (auto-publish settings), `POST /api/publish/auto/run` (retry a failed auto-publish; only for a video with an auto-publish error), `POST /api/publish/resend` (retry a post stuck in "Unknown" with the same idempotency key). AI captions fit the smallest text limit of the picked accounts (X 280, Bluesky 300, hashtags included) and use the language of the video content. TikTok needs `--consent` (you reviewed the video and agree to post) and `--privacy` (who can watch, one of the levels `publish-accounts` lists for that account; `--comments`, `--duet`, `--stitch` are off unless you add them). MCP: `tiktokPrivacy`. Zernio limits: 25 posts an hour per account; 15 TikTok videos per rolling 24 hours (beyond that Zernio holds the post and publishes it when a slot frees). Try the tab without a key: `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio, nothing is posted; add `LUMREELS_CAPTION_MOCK=1` for a fake AI caption).
 
 ## How it works
 

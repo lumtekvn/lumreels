@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-s%E1%BA%B5n_s%C3%A0ng-111?style=for-the-badge">
+  <a href="https://zernio.link/nam-nguyen"><img alt="Đăng qua Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
@@ -192,7 +193,7 @@ Hướng dẫn có hình từng bước: **[docs/HUONG-DAN-KET-NOI-AGENT.md](doc
 
 ## Đăng qua Zernio
 
-Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (đối tác và nhà tài trợ; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
+Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (đối tác đăng bài; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
 
 1. [Tạo tài khoản Zernio](https://zernio.link/nam-nguyen), kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
 2. Trong app mở tab **Đăng**, dán khoá (`sk_…` hoặc khoá giới hạn quyền `zrk_…`), bấm *Lưu và kiểm khoá*. Khoá được kiểm trước, dùng được mới lưu: dán nhầm khoá hỏng không đè khoá đang chạy. Khoá nằm ở `~/.lumreels/credentials.json` (hoặc đặt biến `ZERNIO_API_KEY`).
@@ -209,7 +210,7 @@ node cli.mjs publish --file ./clip.mp4 --platforms youtube --caption "Chào" --w
 node cli.mjs publish-status <postId>
 ```
 
-Tool MCP: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI và MCP trả lời tiếng Anh, trừ khi `LUMREELS_LANG`/`LANG` bắt đầu bằng `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (thân là byte file + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI viết chú thích + hashtag), `GET|POST /api/publish/auto` (cài đặt tự động đăng). Đăng TikTok cần `--consent` (bạn đã xem lại video và đồng ý đăng) và `--privacy` (ai được xem, chọn 1 mức `publish-accounts` liệt kê cho tài khoản đó; `--comments`, `--duet`, `--stitch` tắt nếu không thêm). MCP: `tiktokPrivacy`. Giới hạn Zernio: 25 bài/giờ mỗi tài khoản; TikTok 15 video trong 24 giờ trượt (quá thì Zernio giữ bài, tự đăng khi có chỗ). Thử tab khi chưa có khoá: `LUMREELS_ZERNIO_MOCK=1 npm start` (Zernio giả, không đăng thật; thêm `LUMREELS_CAPTION_MOCK=1` để AI viết chú thích giả).
+Tool MCP: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI và MCP trả lời tiếng Anh, trừ khi `LUMREELS_LANG`/`LANG` bắt đầu bằng `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (thân là byte file + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI viết chú thích + hashtag), `GET|POST /api/publish/auto` (cài đặt tự động đăng), `POST /api/publish/auto/run` (đăng lại 1 video tự đăng bị lỗi; chỉ cho video đang có dòng lỗi), `POST /api/publish/resend` (đăng lại bài kẹt "Không rõ" với đúng khoá chống trùng cũ). Chú thích AI vừa giới hạn ký tự nhỏ nhất của các tài khoản chọn (X 280, Bluesky 300, tính cả hashtag) và viết cùng ngôn ngữ với nội dung video. Đăng TikTok cần `--consent` (bạn đã xem lại video và đồng ý đăng) và `--privacy` (ai được xem, chọn 1 mức `publish-accounts` liệt kê cho tài khoản đó; `--comments`, `--duet`, `--stitch` tắt nếu không thêm). MCP: `tiktokPrivacy`. Giới hạn Zernio: 25 bài/giờ mỗi tài khoản; TikTok 15 video trong 24 giờ trượt (quá thì Zernio giữ bài, tự đăng khi có chỗ). Thử tab khi chưa có khoá: `LUMREELS_ZERNIO_MOCK=1 npm start` (Zernio giả, không đăng thật; thêm `LUMREELS_CAPTION_MOCK=1` để AI viết chú thích giả).
 
 ## Cách hoạt động
 
