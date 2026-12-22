@@ -531,7 +531,7 @@ class Studio {
         const steps = v.steps || []; const from = Number.isInteger(v.stepFrom) ? v.stepFrom : 0;
         const i = Math.max(from, v.stepIndex ?? from);
         const pct = clamp(((i - from) + (v.pct || 0) / 100) / Math.max(1, steps.length - from), 0, 1) * 100;
-        const line = v.status === 'queued' ? t('ed.waitTurn') : t('ed.stepOf', { i: i + 1, n: steps.length, step: I.srv(steps[i] || ''), p: v.pct || 0 });
+        const line = v.status === 'queued' ? t(v.queuedBehind ? 'ed.waitTurn' : 'ed.starting') : t('ed.stepOf', { i: i + 1, n: steps.length, step: I.srv(steps[i] || ''), p: v.pct || 0 });
         if (mine || this.store.view) { this.setProg(Math.max(3, pct)); this.prog.title = line; this.toast(`${t(this.publishing === 'revise' ? 'ed.revising' : 'st.publishing')} · ${line}`, null, true); }
         else this.showWait(`${t(v.action === 'edit' ? 'ed.st.running' : 'st.publishing')} · ${line}`, pct);
         this.paintTop();

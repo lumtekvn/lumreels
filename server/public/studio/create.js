@@ -393,8 +393,8 @@ function paintBuild(v) {
   $('#crBuildName').textContent = v.sourceName || v.id;
   $('#crBuildSub').textContent = viewStyleName(v) || '';
   const st = $('#crBuildStatus'); st.className = 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run');
-  st.textContent = v.status === 'queued' ? t('ed.waitTurn') : stLabel(v.status);
-  st.title = v.status === 'queued' ? t('ed.waitTip') : '';
+  st.textContent = v.status === 'queued' ? t(v.queuedBehind ? 'ed.waitTurn' : 'ed.starting') : stLabel(v.status);
+  st.title = v.status === 'queued' && v.queuedBehind ? t('ed.waitTip') : '';
   const steps = v.steps || []; const i = Math.max(0, Math.min(steps.length - 1, v.stepIndex ?? 0));
   const p = v.status === 'done' ? 100 : busy ? Math.min(100, ((i + (v.pct || 0) / 100) / Math.max(1, steps.length)) * 100) : 0;
   $('#crBuildBar').style.transform = `scaleX(${p / 100})`;
@@ -434,7 +434,7 @@ function renderList() {
     meta.append(el('b', null, v.sourceName || v.id), el('span', 's', viewStyleName(v)));
     const foot = el('span', 'f');
     const busy = ['queued', 'running'].includes(v.status);
-    foot.append(el('span', 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run'), v.status === 'queued' ? t('ed.waitList') : busy && v.action !== 'edit' ? t('st.publishing') : stLabel(v.status), v.status === 'queued' ? { title: t('ed.waitTip') } : undefined));
+    foot.append(el('span', 'st ' + (v.status === 'done' ? 'done' : v.status === 'error' ? 'error' : 'run'), v.status === 'queued' ? t(v.queuedBehind ? 'ed.waitList' : 'ed.starting') : busy && v.action !== 'edit' ? t('st.publishing') : stLabel(v.status), v.status === 'queued' && v.queuedBehind ? { title: t('ed.waitTip') } : undefined));
     const nr = (v.revisions || []).length;
     if (nr) foot.append(el('span', 'v mono', `r${nr}`));
     meta.append(foot);

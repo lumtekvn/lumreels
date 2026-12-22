@@ -255,6 +255,15 @@ export function injectCsp(html) {
   return CSP_TAG + '\n' + clean;
 }
 
+/**
+ * Gỡ ĐÚNG thẻ CSP + script chặn mà app tự chèn (so khớp nguyên văn CSP_TAG, không theo regex), ví dụ khi tiến trình
+ * bị tắt giữa withCsp nên finally chưa kịp trả file gốc. Thẻ giả mạo / sửa dù 1 ký tự thì không khớp, vẫn bị bộ kiểm bắt.
+ */
+export function stripInjectedCsp(html) {
+  const s = String(html);
+  return s.includes(CSP_TAG) ? s.split(CSP_TAG + '\n').join('').split(CSP_TAG).join('') : s;
+}
+
 /** Chạy fn() trong lúc index.html của cảnh mang CSP; xong thì trả lại đúng byte + mtime cũ (Claude đang sửa file này). */
 export async function withCsp(sceneDir, fn, on = true) {
   if (!on) return fn();
@@ -262,6 +271,8 @@ export async function withCsp(sceneDir, fn, on = true) {
   let orig = null;
   let st = null;
   try { orig = fs.readFileSync(file); st = fs.statSync(file); } catch { return fn(); }
+  // lần trước bị ngắt giữa chừng: file còn thẻ app chèn → trả lại bản sạch
+  { const s = orig.toString('utf8'); const c = stripInjectedCsp(s); if (c !== s) orig = Buffer.from(c, 'utf8'); }
   fs.writeFileSync(file, injectCsp(orig.toString('utf8')));
   try {
     return await fn();

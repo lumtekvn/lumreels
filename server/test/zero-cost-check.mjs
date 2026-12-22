@@ -176,6 +176,10 @@ try {
   const th = await req('GET', '/starter-thumbs/chat.webp');
   ok(th.status === 200 && th.type.startsWith('image/webp') && th.size > 1000, 'ảnh thẻ /starter-thumbs/chat.webp');
   ok((await req('GET', '/starter-thumbs/..%2Fstarters.webp')).status !== 200, 'ảnh thẻ: chặn đường dẫn lạ');
+  ok(ls.json.every((x) => x.thumbEn === `/starter-thumbs/${x.id}.en.webp`), 'GET /api/starters: có thumbEn (ảnh thẻ chữ tiếng Anh) cho mọi cảnh');
+  const thEn = await req('GET', '/starter-thumbs/poster.en.webp');
+  ok(thEn.status === 200 && thEn.type.startsWith('image/webp') && thEn.size > 1000 && thEn.size !== th.size, 'ảnh thẻ EN /starter-thumbs/poster.en.webp phục vụ được');
+  ok((await req('GET', '/starter-thumbs/..%2Fposter.en.webp')).status !== 200 && (await req('GET', '/starter-thumbs/nope.en.webp')).status !== 200, 'ảnh thẻ EN: đường dẫn lạ / cảnh không có → không 200');
   const fr = await req('GET', '/api/doctor/free');
   const F = fr.json || {};
   ok(fr.status === 200 && typeof F.ollama?.running === 'boolean' && Array.isArray(F.ollama.models) && Array.isArray(F.openrouter?.models), 'GET /api/doctor/free: dạng { ollama, openrouter }', fr.text.slice(0, 200));
@@ -209,5 +213,53 @@ try {
   for (const id of made) { try { fs.rmSync(J.jobDir(id), { recursive: true, force: true }); } catch { /* bỏ qua */ } }
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+// ---- 7. giao diện EN (lượt sửa 57): ảnh thẻ EN, nhãn ô, dòng log / lỗi server dịch được, số ít ----
+{
+  for (const s of list) ok(fs.existsSync(S.starterThumb(s.id, 'en')) && S.starterThumb(s.id, 'en').endsWith('thumb-en.webp'), `${s.id}: có thumb-en.webp`);
+  ok(S.publicStarters().every((x) => x.thumb && x.thumbEn), 'publicStarters: thumb + thumbEn');
+  // nạp i18n.js + slot-labels.js thật trong vm
+  const ctx = (lang) => {
+    const store = { 'lumreels.lang': lang };
+    const sb = { navigator: { language: lang }, localStorage: { getItem: (k) => store[k] ?? null, setItem() {} }, CustomEvent: class {}, console };
+    sb.window = sb; sb.addEventListener = () => {}; sb.dispatchEvent = () => {};
+    sb.document = { querySelectorAll: () => [], addEventListener() {}, documentElement: {} };
+    vm.createContext(sb);
+    for (const f of ['i18n.js', 'slot-labels.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'server', 'public', f), 'utf8'), sb, { timeout: 2000 });
+    return sb;
+  };
+  const en = ctx('en'); const vi = ctx('vi');
+  const T = en.LumJobText; const Tv = vi.LumJobText;
+  const VI = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
+  const body = 'tieu_de_nho: Làm video?\nnhan_vat: Minh\ncau_2: Câu hai\nla_ma_hiem: x\nNormal sentence: giữ nguyên\n<img src=x onerror=alert(1)>';
+  ok(T.formatSlots(body) === 'Small title: Làm video?\nCharacter: Minh\nLine 2: Câu hai\nLa ma hiem: x\nNormal sentence: giữ nguyên\n<img src=x onerror=alert(1)>', 'formatSlots EN: nhãn tiếng Anh, số cuối giữ, câu thường và HTML giữ nguyên (chỗ gọi tự esc)', T.formatSlots(body));
+  ok(Tv.formatSlots(body).startsWith('Tiêu đề nhỏ: Làm video?\nNhân vật: Minh\nCâu 2: Câu hai'), 'formatSlots VI: nhãn tiếng Việt có dấu');
+  ok(T.formatSlots('__proto__: a\nconstructor: b\ncau2: c') === '__proto__: a\nconstructor: b\ncau2: c', 'formatSlots: khoá lạ (__proto__, constructor, không "_") giữ nguyên');
+  const logs = ['[14:41:34] tạo job dựng sẵn: cảnh poster (mẫu 042), 10s, khung 9:16, 3 dòng, không AI, 0 đồng (từ starter)', '[14:41:35] trạng thái → previewing',
+    '[14:41:40] render 45% render 12/30', '[14:41:41] trạng thái → error: server khởi động lại khi job đang chạy', '[14:41:42] một dòng lạ chưa có bản dịch', 'đã nối 3 đoạn'];
+  const outEn = logs.map((l) => T.liveLine(l, 'Rendering'));
+  ok(outEn.every((s) => !VI.test(s)) && outEn[0].startsWith('[14:41:34] created ready-made job: scene poster (template 042)') && outEn[1] === '[14:41:35] status → Building preview' && outEn[3].endsWith('the server restarted while the job was running') && outEn[4] === '[14:41:42] Working: Rendering',
+    'dòng log cuối ở EN: dịch dòng hay gặp, dòng lạ → trạng thái đã dịch, không còn chữ Việt', outEn.join(' | '));
+  ok(logs.every((l) => Tv.liveLine(l, 'x') === l), 'dòng log cuối ở VI giữ nguyên như cũ');
+  const srv = en.I18N.srv;
+  const errs = { 'phân tích lỗi: NeedSetup: x': 'analysis failed: NeedSetup: x', 'xem trước lỗi: FileNotFoundError: y': 'preview failed: FileNotFoundError: y', 'bản xem trước lỗi: z': 'preview failed: z',
+    'server khởi động lại khi job đang chạy': 'the server restarted while the job was running',
+    'Cảnh chạy khoá không được dùng iframe / frames[…] (chỉ dùng ./lib, không gọi mạng, không mở trang khác).': 'Locked scenes may not use iframe / frames[…] (only ./lib, no network, no other pages).' };
+  ok(Object.entries(errs).every(([a, b]) => srv(a) === b) && Object.keys(errs).every((a) => vi.I18N.srv(a) === a), 'lỗi server hay gặp: EN dịch, VI giữ nguyên', Object.keys(errs).map(srv).join(' | '));
+  ok(en.I18N.t('br.upOk', { n: 1 }).startsWith('Added 1 clip.') && en.I18N.t('br.upOk', { n: 2 }).startsWith('Added 2 clips.') && en.I18N.t('br.ytDone', { n: 1 }).startsWith('Added 1 clip from'), '"Added 1 clip." số ít / số nhiều đúng');
+  ok(!/Vietnamese/.test(en.I18N.t('glang.hint.autoEmpty')) && !/Vietnamese/.test(en.I18N.t('glang.hint.fixedEmpty', { lang: 'English' })), 'gợi ý bản hướng dẫn khi ô trống (EN) không khẳng định "Vietnamese"');
+  ok(en.I18N.t('job.starting') === 'Starting…' && en.I18N.t('ed.starting') === 'Starting…' && /before it/.test(en.I18N.t('job.queued')), 'queued: có câu trung tính "Starting…" khi không có job phía trước');
+  ok(/Technical log/.test(en.I18N.t('job.log', { n: 3 })) && /kỹ thuật/.test(vi.I18N.t('job.log', { n: 3 })), 'mục Log ghi rõ là log kỹ thuật');
+  // L2: withCsp bị ngắt giữa chừng → index.html còn thẻ CSP + script chặn app chèn; bộ kiểm chỉ bỏ qua đúng thẻ đó
+  const { injectCsp, stripInjectedCsp } = await import('../../engine/sandbox.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumreels-csp-'));
+  const html = S.buildStarterScene('chat', {}, 'en').html;
+  const lintW = (h) => { fs.writeFileSync(path.join(dir, 'index.html'), h); return lintScene(dir, { restricted: true }).errors; };
+  ok(lintW(html).length === 0 && lintW(injectCsp(html)).length === 0, 'cảnh $0 còn thẻ chặn do app chèn (bị ngắt giữa chừng) → vẫn qua bộ kiểm khoá');
+  ok(stripInjectedCsp(injectCsp(html)) === html, 'stripInjectedCsp trả đúng bản gốc');
+  ok(lintW(injectCsp(html).replace('</body>', '<iframe src="x"></iframe></body>')).some((e) => /<iframe/.test(e)), 'thẻ app chèn + iframe thật của cảnh → vẫn bị chặn');
+  ok(lintW(injectCsp(html).replace("var DROP = 'iframe,", "var DROP = 'iframe ,")).some((e) => /iframe/.test(e)), 'thẻ chặn bị sửa 1 ký tự (không phải bản app chèn) → không được bỏ qua');
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

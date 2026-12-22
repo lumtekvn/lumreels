@@ -102,8 +102,10 @@
     const want = glang === 'auto' ? lang : glang;
     const ids = missing.join(', ');
     let msg;
-    if (glang === 'auto') msg = t('glang.hint.auto', { lang: t('glang.name.' + lang) });
-    else msg = t('glang.hint.fixed', { lang: t('glang.name.' + glang), text: t('glang.name.' + lang) });
+    // ô trống ở giao diện EN: chưa biết ngôn ngữ nội dung, không khẳng định "is in Vietnamese" (VI giữ câu cũ)
+    const empty = I.lang === 'en' && !/\p{L}/u.test($('#content').value);
+    if (glang === 'auto') msg = empty ? t('glang.hint.autoEmpty') : t('glang.hint.auto', { lang: t('glang.name.' + lang) });
+    else msg = empty ? t('glang.hint.fixedEmpty', { lang: t('glang.name.' + glang) }) : t('glang.hint.fixed', { lang: t('glang.name.' + glang), text: t('glang.name.' + lang) });
     if (want === 'en' && missing.length) msg += ' ' + t('glang.hint.missing', { ids, n: missing.length });
     $('#glangHint').textContent = msg;
   }
@@ -573,6 +575,8 @@
     try { jobs = await (await fetch('/api/jobs')).json(); } catch { return; }
     // log chi tiết cho job đang chạy
     allJobsCount = jobs.length;
+    const ACTIVE = ['generating', 'previewing', 'rendering'];
+    jobsAhead = new Set(jobs.filter((j) => j.status === 'queued' && jobs.some((x) => x.id !== j.id && (ACTIVE.includes(x.status) || (x.status === 'queued' && x.createdAt < j.createdAt)))).map((j) => j.id));
     const detailed = await Promise.all(jobs.slice(0, showAll ? 60 : JOB_PAGE).map(async (j) =>
       (RUNNING.includes(j.status) || j.status === 'error' || j.status === 'waiting_agent')
         ? (await fetch('/api/jobs/' + j.id)).json().catch(() => j) : j));
@@ -627,24 +631,18 @@
     box.replaceChildren(...frag);
   }
 
-  /** Tên ô thô "tieu_de_nho:" → nhãn người đọc theo ngôn ngữ giao diện (slot-labels.js: khoá slot.<tên>). Số cuối giữ lại: cau_2 → "Câu 2". */
-  function slotLabel(key) {
-    const m = /^(.*?)(?:_(\d{1,2}))?$/.exec(key); const base = m[1]; const n = m[2] ? ' ' + m[2] : '';
-    const k = 'slot.' + base; const v = t(k);
-    if (v !== k) return v + n;
-    const h = base.replace(/_+/g, ' ');
-    return h.charAt(0).toUpperCase() + h.slice(1) + n;
-  }
-  /** Chỉ đổi dòng bắt đầu bằng tên ô (có "_" hoặc có trong bảng), không đụng câu thường của người dùng. */
-  const formatSlots = (s) => String(s ?? '').replace(/^([ \t]*(?:[-•*][ \t]*)?)([a-z][a-z0-9_]{1,40})([ \t]*):/gm,
-    (all, pre, key, sp) => (key.includes('_') || t('slot.' + key) !== 'slot.' + key ? `${pre}${slotLabel(key)}${sp}:` : all));
+  // Tên ô thô → nhãn, dòng log cuối → câu đã dịch: hàm chung ở slot-labels.js (window.LumJobText, có test trong zero-cost-check).
+  const formatSlots = (s) => window.LumJobText.formatSlots(s);
+  const liveLine = (line, j) => window.LumJobText.liveLine(line, status(j.status));
+  // job "queued" có job khác đang chạy / xếp trước → "đang chờ job trước"; không có → "đang bắt đầu" (loadJobs tính)
+  let jobsAhead = new Set();
 
   function jobHtml(j) {
     const running = RUNNING.includes(j.status);
     const media = j.links?.mp4
       ? `<video src="${j.links.mp4}" controls playsinline preload="metadata"></video>`
       : j.links?.preview ? `<img src="${j.links.preview}?v=${encodeURIComponent(j.updatedAt)}" alt="${esc(t('job.previewAlt'))}">`
-      : `<span${j.status === 'queued' ? ` title="${esc(t('job.queuedTip'))}"` : ''}>${esc(t(j.status === 'queued' ? 'job.queued' : running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
+      : `<span${j.status === 'queued' && jobsAhead.has(j.id) ? ` title="${esc(t('job.queuedTip'))}"` : ''}>${esc(t(j.status === 'queued' ? (jobsAhead.has(j.id) ? 'job.queued' : 'job.starting') : running ? 'job.building' : j.status === 'waiting_agent' ? 'job.waitScene' : 'job.noImage'))}</span>`;
     const last = (j.log || []).slice(-1)[0] || '';
     const out = j.output ? `${j.output.width}×${j.output.height} · ${j.output.fps} · ${Number(j.output.duration).toFixed(1)}s` : '';
     const ar = RATIO_DIMS[j.aspect] ? j.aspect : '9:16';
@@ -658,8 +656,8 @@
         ${j.usage ? `<div class="cost">${esc(t(j.usage.costUSD == null ? 'job.apiNoCost' : 'job.api', { i: (j.usage.inputTokens / 1000).toFixed(1), o: (j.usage.outputTokens / 1000).toFixed(1), c: Number(j.usage.costUSD || 0).toFixed(3) }))}${j.usage.provider ? ' · ' + esc(j.usage.provider) : ''}</div>` : ''}
         ${j.output?.exported ? `<div class="cost">${esc(t('job.exported', { p: j.output.exported }))}</div>` : ''}
         <div class="content">${esc(formatSlots(j.content))}</div>
-        ${running && last ? `<div class="jid">${esc(last)}</div>` : ''}
-        ${j.status === 'error' ? `<div class="errmsg">${esc(j.error || t('job.errUnknown'))}${resumeBtn(j) ? '' : esc(t('job.errTail'))}</div>` : ''}
+        ${running && last ? `<div class="jid">${esc(liveLine(last, j))}</div>` : ''}
+        ${j.status === 'error' ? `<div class="errmsg">${esc(j.error ? I.srv(j.error) : t('job.errUnknown'))}${resumeBtn(j) ? '' : esc(t('job.errTail'))}</div>` : ''}
         ${resumeNote(j)}
         ${j.status === 'rendering' && j.render?.total > 1 ? `<div class="jid">${esc(t('job.segProg', { d: j.render.segments.filter((s) => s.status === 'done').length, t: j.render.total }))}</div>` : ''}
         ${j.status === 'waiting_agent' ? `<div class="cmd">${esc(t('job.agent', { prompt: j.paths?.prompt, scene: j.paths?.scene, id: j.id }))}</div>` : ''}

@@ -571,6 +571,24 @@ const up = async (file, name, headers = {}) => {
     const m0 = fs.statSync(fj).mtimeMs;
     const r2b = await run1();
     check(r2b.job?.state === 'done' && fs.statSync(fj).mtimeMs === m0 && !fs.readdirSync(path.dirname(fj)).some((f) => f.startsWith('preview.')), `chạy lại cùng clip: dùng cache theo id (không tải/dò lại, ${r2b.ms} ms), không giữ bản xem trước`);
+    {
+      // lý do AI theo ngôn ngữ giao diện: uiLang chỉ nhận vi | en (zod enum), mặc định / vi giữ lý do tiếng Việt
+      const bad = await post(`/api/edits/${eid}/broll/ai`, { clips: sel, broll: [], uiLang: 'fr' });
+      const bad2 = await post(`/api/edits/${eid}/broll/ai`, { clips: sel, broll: [], uiLang: 'en<script>' });
+      check(bad.status === 400 && bad2.status === 400, `REST: uiLang ngoài vi|en → 400 (${bad.status} ${bad2.status})`);
+      const r = await post(`/api/edits/${eid}/broll/ai`, { clips: sel, broll: [], uiLang: 'en' }); const j0 = await r.json();
+      let j = j0.job || {}; const t0 = Date.now();
+      while (r.status === 202 && !['done', 'error', 'cancelled'].includes(j.state) && Date.now() - t0 < 120e3) { await new Promise((res) => setTimeout(res, 200)); j = (await (await fetch(base + `/api/broll/ai/jobs/${j0.job.id}`)).json()).job; }
+      const ws = (j.result?.picks || []).map((p) => p.why);
+      check(r.status === 202 && ws.length && ws.every((w) => /\(simulated\)$/.test(w)), `uiLang en → lý do AI tiếng Anh (${ws[0]})`);
+      check((res1.picks || []).every((p) => /\(giả lập\)$/.test(p.why)), 'không gửi uiLang → lý do tiếng Việt như cũ');
+      const pr = (lang) => A.aiPrompt({ clips: clips.map((c) => ({ ...c, title: 't', duration: c.analyzed, times: [0.5, 3] })), lines, duration: 12, lang });
+      check(/why: [^\n]*tiếng Anh\)/.test(pr('en')) && pr('vi') === pr(undefined) && /why: [^\n]*tiếng Việt\)/.test(pr('vi')), 'prompt b-roll: lang en đòi lý do tiếng Anh, vi/mặc định như cũ');
+      // tên đoạn cắt: "-clip-", cắt tiếp từ đoạn đã cắt không chồng hậu tố (kể cả tên "-doan-" bản cũ)
+      check(A.cutName('coffee.mp4', 1.2, 4.5) === 'coffee-clip-1-5s.mp4', `cắt đoạn: tên <gốc>-clip-a-bs.mp4 (${A.cutName('coffee.mp4', 1.2, 4.5)})`);
+      check(A.cutName('coffee-clip-10-16s.mp4', 1, 3, { type: 'cut', from: 10 }) === 'coffee-clip-11-13s.mp4' && A.cutName('coffee-clip-0-3s-2.mp4', 0, 2, { type: 'cut', from: 0 }) === 'coffee-clip-0-2s.mp4' && A.cutName('old-doan-5-9s.mp4', 0, 2, { type: 'cut', from: 5 }) === 'old-clip-5-7s.mp4',
+        'cắt từ đoạn đã cắt: không ra "-clip-…-clip-…", mốc giây quy về clip gốc');
+    }
     // Nhận: cảnh miễn phí → tải + cắt đúng đoạn; YouTube → việc tải đoạn bản nét vào kho
     const pS = res1.picks.find((p) => p.clip_id.startsWith('pexels-') || p.clip_id.startsWith('pixabay-'));
     const pY = res1.picks.find((p) => p.clip_id.startsWith('yt-'));

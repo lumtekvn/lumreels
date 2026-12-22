@@ -77,7 +77,8 @@ export function parseRewrite(text) {
   return { script: script?.trim() || '', notes: tag('ghi_chu')?.trim() || '' };
 }
 
-function validate(input) {
+/** Chuẩn hoá + kiểm đầu vào (export cho test). uiLang/notesLang chỉ nhận 'vi' | 'en', giá trị khác → null. */
+export function validate(input) {
   const t = resolveTemplate(String(input.templateId || '').trim());
   if (!t) throw new Error(`Không có mẫu ${String(input.templateId || '').trim()}`);
   const templateId = t.ref;

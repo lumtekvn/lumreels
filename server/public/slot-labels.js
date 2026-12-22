@@ -125,4 +125,50 @@
   const vi = {}; const en = {};
   for (const [k, [a, b]] of Object.entries(L)) { vi['slot.' + k] = a; en['slot.' + k] = b; }
   window.I18N?.extend(vi, en);
+
+  const I = () => window.I18N;
+  /** Tên ô thô "tieu_de_nho:" → nhãn theo ngôn ngữ giao diện. Số cuối giữ lại: cau_2 → "Câu 2". Ô lạ: "_" → dấu cách. */
+  function slotLabel(key) {
+    const m = /^(.*?)(?:_(\d{1,2}))?$/.exec(key); const base = m[1]; const n = m[2] ? ' ' + m[2] : '';
+    const k = 'slot.' + base; const v = I().t(k);
+    if (v !== k) return v + n;
+    const h = base.replace(/_+/g, ' ');
+    return h.charAt(0).toUpperCase() + h.slice(1) + n;
+  }
+  /** Chỉ đổi dòng bắt đầu bằng tên ô (có "_" hoặc có trong bảng), không đụng câu thường của người dùng. Trả chuỗi thô: chỗ gọi tự esc. */
+  const formatSlots = (s) => String(s ?? '').replace(/^([ \t]*(?:[-•*][ \t]*)?)([a-z][a-z0-9_]{1,40})([ \t]*):/gm,
+    (all, pre, key, sp) => (key.includes('_') || I().t('slot.' + key) !== 'slot.' + key ? `${pre}${slotLabel(key)}${sp}:` : all));
+
+  // Dòng log cuối trên thẻ job: log.txt viết tiếng Việt (công cụ khác đọc nó), nên giao diện EN dịch các dòng hay gặp,
+  // dòng lạ thì thay bằng trạng thái đã dịch. VI giữ nguyên dòng log. Log đầy đủ vẫn ở mục "Log kỹ thuật".
+  const VI_CHARS = /[ăâđêôơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉĩịọỏõốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/i;
+  const STATUS = ['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error'];
+  const st = (s) => (STATUS.includes(s) ? I().t('st.' + s) : s);
+  const LOG_EN = [
+    [/^trạng thái → (\w+)(?:: (.*))?$/, (m) => `status → ${st(m[1])}${m[2] ? ': ' + I().srv(m[2]) : ''}`],
+    [/^tạo job dựng sẵn: cảnh ([\w-]+) \(mẫu (\w+)\), (\d+)s/, (m) => `created ready-made job: scene ${m[1]} (template ${m[2]}), ${m[3]}s, no AI, $0`],
+    [/^tạo job: mẫu (\S+)/, (m) => `created job: template ${m[1]}`],
+    [/^render theo (\d+) đoạn/, (m) => `rendering in ${m[1]} parts`],
+    [/^render (\d+)%/, (m) => `rendering ${m[1]}%`],
+    [/^preview: /, () => 'preview ready'],
+    [/^khung ([\d.]+)s: /, (m) => `frame at ${m[1]}s ready`],
+    [/^đã nối (\d+) đoạn/, (m) => `joined ${m[1]} parts`],
+    [/^out: \S+\s+(.*)$/, (m) => `output: ${m[1]}`],
+    [/^nhận scene\/index\.html \((\d+) ký tự\)/, (m) => `scene received (${m[1]} characters)`],
+    [/^giữ .*: đã render xong lần trước$/, () => 'kept a part rendered earlier'],
+    [/^làm tiếp/, () => 'resuming'],
+    [/^CẢNH BÁO:? (.*)$/, (m) => `warning: ${I().srv(m[1])}`],
+    [/^LỖI: (.*)$/, (m) => `error: ${I().srv(m[1])}`],
+  ];
+  /** statusLabel: nhãn trạng thái hiện tại của job (đã dịch), dùng khi dòng log không dịch được. */
+  function liveLine(line, statusLabel) {
+    if (I().lang !== 'en') return line;
+    const m0 = /^(\[\d\d:\d\d:\d\d\] )?([\s\S]*)$/.exec(String(line ?? '')); const ts = m0[1] || '';
+    for (const [re, f] of LOG_EN) {
+      const m = re.exec(m0[2]);
+      if (m) { const s = f(m); if (!VI_CHARS.test(s)) return ts + s; break; }
+    }
+    return ts + I().t('job.logLive', { st: statusLabel });
+  }
+  window.LumJobText = { slotLabel, formatSlots, liveLine };
 })();

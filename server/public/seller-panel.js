@@ -186,7 +186,7 @@
     // 4. giọng, nhạc, nhãn AI
     const vs = (S.audio?.voices || []).filter((v) => v.lang === 'vi' || v.id === 'none');
     const voiceSel = h('select', { id: 'vsVoice', class: 'vs-in', on: { change: (e) => { S.f.voice = e.target.value; syncAiBox(); scheduleCheck(); } } },
-      vs.filter((v) => v.id !== 'auto').map((v) => h('option', { value: v.id, selected: S.f.voice === v.id }, srv(v.name) + (v.region ? ` · ${v.gender || ''} ${v.region}` : '') + (v.mine ? ` · ${t('vs.mine')}` : ''))));
+      vs.filter((v) => v.id !== 'auto').map((v) => h('option', { value: v.id, selected: S.f.voice === v.id }, srv(v.name) + (v.region ? ` · ${srv(v.gender || '')} ${srv(v.region)}` : '') + (v.mine ? ` · ${t('vs.mine')}` : ''))));
     const musicSel = h('select', { id: 'vsMusic', class: 'vs-in', on: { change: (e) => { S.f.music = e.target.value; } } },
       (S.audio?.music || [{ id: 'upbeat', name: 'upbeat' }]).filter((m) => m.id !== 'auto').map((m) => h('option', { value: m.id, selected: S.f.music === m.id }, srv(m.name))));
     const ai = h('div.vs-ai', { id: 'vsAi' });

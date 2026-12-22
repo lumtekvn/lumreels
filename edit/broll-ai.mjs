@@ -626,6 +626,17 @@ export async function takeStock(editDir, { ref, from, to }, { orientation = 'por
   fs.writeFileSync(out.replace(/\.mp4$/, '.json'), JSON.stringify({ ...src, cut: { from, to: r2(from + len), of: path.basename(full.file) }, duration: info.duration, width: info.width, height: info.height, downloadedAt: new Date().toISOString(), pickedBy: 'ai' }, null, 1));
   return { file: out, name, source: ref.provider, credit: full.credit, duration: info.duration };
 }
+/**
+ * Tên đoạn cắt: <gốc>-clip-<a>-<b>s.mp4. Cắt tiếp từ 1 đoạn đã cắt thì không chồng hậu tố: bỏ "-clip-a-bs" (và
+ * "-doan-a-bs" của bản cũ) khỏi tên, đổi mốc giây về clip gốc nếu biết đoạn cha bắt đầu ở đâu.
+ */
+export function cutName(name, from, to, src = null) {
+  const SUF = /-(?:clip|doan)-\d+-\d+s(?:-\d+)?$/;
+  let stem = String(name).replace(/\.[^.]+$/, '');
+  let off = 0;
+  if (SUF.test(stem)) { stem = stem.replace(SUF, ''); if (src?.type === 'cut' && Number.isFinite(Number(src.from))) off = Number(src.from); }
+  return `${stem.slice(0, 40)}-clip-${Math.floor(off + from)}-${Math.ceil(off + to)}s.mp4`;
+}
 /** Cảnh trong kho: cắt đúng đoạn thành 1 cảnh mới trong kho (nguồn ghi "cắt từ <tên> giây a–b"), file gốc giữ nguyên. */
 export async function takeMine({ ref, from, to }) {
   const src = libPath(ref.name);
@@ -640,8 +651,7 @@ export async function takeMine({ ref, from, to }) {
     const r = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', from.toFixed(3), '-i', src, '-t', (to - from).toFixed(3), '-an', '-map', '0:v:0',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { timeoutMs: 5 * 60e3 });
     if (r.code !== 0) throw httpErr(422, 'cắt đoạn lỗi: ' + r.out.trim().split(/\r?\n/).pop());
-    const stem = ref.name.replace(/\.[^.]+$/, '').slice(0, 40);
-    return await addToLib(tmp, `${stem}-clip-${Math.floor(from)}-${Math.ceil(to)}s.mp4`, { source: { type: 'cut', of: ref.name, from, to, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
+    return await addToLib(tmp, cutName(ref.name, from, to, orig?.source), { source: { type: 'cut', of: ref.name, from, to, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
   } finally { fs.rmSync(tmp, { force: true }); }
 }
 /** YouTube: tải đúng đoạn bản nét bằng việc tải sẵn có (vào kho, như "Tìm trên YouTube"). */
