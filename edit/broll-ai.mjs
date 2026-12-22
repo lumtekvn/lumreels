@@ -629,12 +629,24 @@ export async function takeStock(editDir, { ref, from, to }, { orientation = 'por
 /**
  * Tên đoạn cắt: <gốc>-clip-<a>-<b>s.mp4. Cắt tiếp từ 1 đoạn đã cắt thì không chồng hậu tố: bỏ "-clip-a-bs" (và
  * "-doan-a-bs" của bản cũ) khỏi tên, đổi mốc giây về clip gốc nếu biết đoạn cha bắt đầu ở đâu.
+ * Chỉ bỏ hậu tố khi tệp đúng là đoạn cắt (source.type 'cut'): tệp tải lên tình cờ tên "x-clip-1-2s.mp4" giữ nguyên tên.
  */
+const CUT_SUF = /-(?:clip|doan)-(\d+)-\d+s(?:-\d+)?$/;
+const stemOf = (name) => String(name).replace(/\.[^.]+$/, '');
+/** Đoạn cắt `name` (nguồn `src`) bắt đầu ở giây thứ mấy của clip gốc; không phải đoạn cắt → 0. Cắt lồng nhiều tầng vẫn quy về gốc. */
+export function cutRootFrom(name, src = null) {
+  if (src?.type !== 'cut') return 0;
+  if (Number.isFinite(Number(src.rootFrom)) && src.rootFrom !== null) return Number(src.rootFrom);
+  const from = Number.isFinite(Number(src.from)) ? Number(src.from) : 0;
+  // bản ghi cũ chưa có rootFrom: đoạn cha cũng là đoạn cắt (tầng 3+) → source.from chỉ tính theo cha, lấy mốc trong tên mình
+  const own = CUT_SUF.exec(stemOf(name));
+  if (src.of && CUT_SUF.test(stemOf(src.of)) && own) return Number(own[1]);
+  return from;
+}
 export function cutName(name, from, to, src = null) {
-  const SUF = /-(?:clip|doan)-\d+-\d+s(?:-\d+)?$/;
-  let stem = String(name).replace(/\.[^.]+$/, '');
+  let stem = stemOf(name);
   let off = 0;
-  if (SUF.test(stem)) { stem = stem.replace(SUF, ''); if (src?.type === 'cut' && Number.isFinite(Number(src.from))) off = Number(src.from); }
+  if (src?.type === 'cut' && CUT_SUF.test(stem)) { stem = stem.replace(CUT_SUF, ''); off = cutRootFrom(name, src); }
   return `${stem.slice(0, 40)}-clip-${Math.floor(off + from)}-${Math.ceil(off + to)}s.mp4`;
 }
 /** Cảnh trong kho: cắt đúng đoạn thành 1 cảnh mới trong kho (nguồn ghi "cắt từ <tên> giây a–b"), file gốc giữ nguyên. */
@@ -651,7 +663,7 @@ export async function takeMine({ ref, from, to }) {
     const r = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', from.toFixed(3), '-i', src, '-t', (to - from).toFixed(3), '-an', '-map', '0:v:0',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { timeoutMs: 5 * 60e3 });
     if (r.code !== 0) throw httpErr(422, 'cắt đoạn lỗi: ' + r.out.trim().split(/\r?\n/).pop());
-    return await addToLib(tmp, cutName(ref.name, from, to, orig?.source), { source: { type: 'cut', of: ref.name, from, to, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
+    return await addToLib(tmp, cutName(ref.name, from, to, orig?.source), { source: { type: 'cut', of: ref.name, from, to, rootFrom: Math.round((cutRootFrom(ref.name, orig?.source) + from) * 1000) / 1000, origType: (orig?.source?.type === 'cut' ? orig.source.origType : orig?.source?.type) || null, license: orig?.source?.license || null } });
   } finally { fs.rmSync(tmp, { force: true }); }
 }
 /** YouTube: tải đúng đoạn bản nét bằng việc tải sẵn có (vào kho, như "Tìm trên YouTube"). */

@@ -588,6 +588,14 @@ const up = async (file, name, headers = {}) => {
       check(A.cutName('coffee.mp4', 1.2, 4.5) === 'coffee-clip-1-5s.mp4', `cắt đoạn: tên <gốc>-clip-a-bs.mp4 (${A.cutName('coffee.mp4', 1.2, 4.5)})`);
       check(A.cutName('coffee-clip-10-16s.mp4', 1, 3, { type: 'cut', from: 10 }) === 'coffee-clip-11-13s.mp4' && A.cutName('coffee-clip-0-3s-2.mp4', 0, 2, { type: 'cut', from: 0 }) === 'coffee-clip-0-2s.mp4' && A.cutName('old-doan-5-9s.mp4', 0, 2, { type: 'cut', from: 5 }) === 'old-clip-5-7s.mp4',
         'cắt từ đoạn đã cắt: không ra "-clip-…-clip-…", mốc giây quy về clip gốc');
+      // M6: cắt lồng tầng 3 — source.from chỉ tính theo đoạn cha; mốc trong tên phải theo clip gốc (rootFrom, hoặc tên cha nếu bản ghi cũ)
+      const lv3 = { type: 'cut', of: 'coffee-clip-10-16s.mp4', from: 1, to: 3 };
+      check(A.cutName('coffee-clip-11-13s.mp4', 0.5, 1.5, lv3) === 'coffee-clip-11-13s.mp4' && A.cutName('coffee-clip-11-13s.mp4', 0.5, 1.5, { ...lv3, rootFrom: 11 }) === 'coffee-clip-11-13s.mp4'
+        && A.cutName('coffee-clip-12-14s.mp4', 0.25, 1, { ...lv3, from: 2.4, rootFrom: 12.4 }) === 'coffee-clip-12-14s.mp4' && A.cutRootFrom('coffee-clip-11-13s.mp4', lv3) + 0.5 === 11.5 && A.cutRootFrom('coffee.mp4', { type: 'yt' }) === 0,
+        `M6: cắt lồng 3 tầng, mốc giây theo clip gốc (${A.cutName('coffee-clip-11-13s.mp4', 0.5, 1.5, lv3)})`);
+      // M7: tệp không phải đoạn cắt mà tình cờ tên có "-clip-a-bs" → giữ nguyên tên gốc
+      check(A.cutName('x-clip-1-2s.mp4', 0, 2, { type: 'youtube' }) === 'x-clip-1-2s-clip-0-2s.mp4' && A.cutName('x-clip-1-2s.mp4', 0, 2) === 'x-clip-1-2s-clip-0-2s.mp4' && A.cutName('x-clip-1-2s.mp4', 0, 2, { type: 'cut', from: 1 }) === 'x-clip-1-3s.mp4',
+        `M7: chỉ bỏ hậu tố khi tệp đúng là đoạn cắt (${A.cutName('x-clip-1-2s.mp4', 0, 2, { type: 'youtube' })})`);
     }
     // Nhận: cảnh miễn phí → tải + cắt đúng đoạn; YouTube → việc tải đoạn bản nét vào kho
     const pS = res1.picks.find((p) => p.clip_id.startsWith('pexels-') || p.clip_id.startsWith('pixabay-'));

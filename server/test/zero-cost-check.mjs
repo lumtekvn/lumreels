@@ -258,6 +258,9 @@ try {
   ok(stripInjectedCsp(injectCsp(html)) === html, 'stripInjectedCsp trả đúng bản gốc');
   ok(lintW(injectCsp(html).replace('</body>', '<iframe src="x"></iframe></body>')).some((e) => /<iframe/.test(e)), 'thẻ app chèn + iframe thật của cảnh → vẫn bị chặn');
   ok(lintW(injectCsp(html).replace("var DROP = 'iframe,", "var DROP = 'iframe ,")).some((e) => /iframe/.test(e)), 'thẻ chặn bị sửa 1 ký tự (không phải bản app chèn) → không được bỏ qua');
+  const crlf = (h) => h.replace(/\r?\n/g, '\r\n');
+  ok(lintW(crlf(injectCsp(html))).length === 0 && stripInjectedCsp(crlf(injectCsp(html))) === crlf(html), 'P1: thẻ sót bị đổi sang CRLF → vẫn gỡ được, qua bộ kiểm khoá');
+  ok(lintW(crlf(injectCsp(html)).replace("var DROP = 'iframe,", "var DROP = 'iframe ,")).some((e) => /iframe/.test(e)) && lintW(crlf(injectCsp(html)).replace('</body>', '<iframe src="x"></iframe></body>')).some((e) => /<iframe/.test(e)), 'P1: bản CRLF sửa 1 ký tự hoặc kèm iframe thật → vẫn bị chặn');
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
