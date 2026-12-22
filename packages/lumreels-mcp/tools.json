@@ -1,5 +1,5 @@
 {
-  "appVersion": "0.6.1",
+  "appVersion": "0.6.2",
   "tools": [
     {
       "name": "list_templates",
@@ -699,6 +699,145 @@
         "required": [
           "longId"
         ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_publish_accounts",
+      "title": "Tài khoản mạng xã hội (Zernio)",
+      "description": "Tài khoản TikTok / Instagram / YouTube / … người dùng đã kết nối trên zernio.com: id (dùng cho publish_video.accountIds), nền tảng, tên, ok=false nghĩa là cần kết nối lại. TikTok kèm tiktok.privacyLevels (mức tiktokPrivacy được chọn) và tiktok.interactions (false = creator đã tắt bình luận/duet/stitch). Không tốn lượt đăng.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_publish_videos",
+      "title": "Video đăng được",
+      "description": "Video đăng được qua publish_video: dựng từ mẫu (job/<id>), edit (edit/<id>) và file người dùng đã tải lên ở tab Đăng (file/<id>). Mới trước. Dùng ref làm publish_video.video. Không tốn lượt đăng.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "publish_video",
+      "title": "Đăng video lên mạng xã hội",
+      "description": "Đăng 1 video ĐÃ DỰNG XONG lên TikTok / Instagram Reels / YouTube Shorts / … qua Zernio: tải file lên, tạo bài, đăng ngay hoặc hẹn giờ. Đây là hành động CÔNG KHAI: chỉ gọi khi người dùng đã bảo rõ đăng video nào, lên đâu, chú thích gì. video: \"job/<jobId>\" (dựng từ mẫu), \"edit/<editId>\" hoặc \"file/<id>\" (file đã tải lên ở tab Đăng); HOẶC file: đường dẫn TUYỆT ĐỐI tới 1 file .mp4/.mov (≤ 1 GB, kiểm là video thật) NẰM TRONG thư mục dữ liệu LumReels (jobs, edits, publish-uploads) hoặc OUTPUT_DIR; file ở chỗ khác: người dùng tải lên trong app (tab Đăng > Dùng file video) rồi dùng video \"file/<id>\", hoặc chạy CLI publish --file. Đưa đúng 1 trong 2. Chọn đích bằng accountIds (xem list_publish_accounts) hoặc platforms (mọi tài khoản dùng được của nền tảng đó). caption bỏ trống: lấy từ kịch bản của video. TikTok bắt buộc tiktokConsent=true (người dùng đã xem lại video và đồng ý đăng) VÀ tiktokPrivacy do NGƯỜI DÙNG chọn (không tự chọn hộ; mức được phép: list_publish_accounts). Bình luận/duet/stitch mặc định tắt, chỉ bật khi người dùng muốn. Trả postId + trạng thái từng nền tảng; gọi get_publish_status để xem link bài / lỗi + cách sửa. Giới hạn: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "video": {
+            "type": "string",
+            "pattern": "^(?:(?:job|edit|file)[/:])?[\\w-]{1,80}$"
+          },
+          "file": {
+            "description": "đường dẫn tuyệt đối tới file .mp4/.mov trong thư mục dữ liệu LumReels / OUTPUT_DIR (thay cho video)",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "accountIds": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,80}$"
+            }
+          },
+          "platforms": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tiktok",
+                "instagram",
+                "youtube",
+                "facebook",
+                "threads",
+                "twitter",
+                "linkedin",
+                "pinterest",
+                "bluesky",
+                "snapchat"
+              ]
+            }
+          },
+          "caption": {
+            "type": "string",
+            "maxLength": 2200
+          },
+          "hashtags": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          "title": {
+            "description": "tiêu đề (YouTube); mặc định dòng đầu chú thích",
+            "type": "string",
+            "maxLength": 100
+          },
+          "scheduledFor": {
+            "description": "giờ hẹn ISO 8601 CÓ múi giờ, vd 2026-12-20T19:00:00+07:00; bỏ trống = đăng ngay",
+            "type": "string"
+          },
+          "tiktokConsent": {
+            "type": "boolean"
+          },
+          "tiktokPrivacy": {
+            "description": "TikTok: ai được xem. Bắt buộc khi có TikTok; người dùng chọn",
+            "type": "string",
+            "enum": [
+              "PUBLIC_TO_EVERYONE",
+              "MUTUAL_FOLLOW_FRIENDS",
+              "FOLLOWER_OF_CREATOR",
+              "SELF_ONLY"
+            ]
+          },
+          "tiktokAllowComment": {
+            "type": "boolean"
+          },
+          "tiktokAllowDuet": {
+            "type": "boolean"
+          },
+          "tiktokAllowStitch": {
+            "type": "boolean"
+          },
+          "aiLabel": {
+            "description": "gắn nhãn nội dung làm bằng AI (TikTok / YouTube / Instagram)",
+            "type": "boolean"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_publish_status",
+      "title": "Trạng thái bài đăng",
+      "description": "Trạng thái từng nền tảng của 1 bài đã gửi qua publish_video: pending (chờ giờ) / publishing / published + url / failed + error + fix (cách sửa). retry=true: đăng lại các nền tảng lỗi. Không có postId: 10 bài gần nhất trên máy này.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,80}$"
+          },
+          "retry": {
+            "type": "boolean"
+          }
+        },
         "$schema": "http://json-schema.org/draft-07/schema#"
       }
     }

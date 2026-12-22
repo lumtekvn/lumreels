@@ -43,6 +43,10 @@ const TOOLS_EN = {
   cut_long_video: 'Scan a long video (podcast, livestream, up to 4 hours) and pick the moments that work as standalone reels.',
   get_long: 'Progress of a long-video scan and its scored clip list.',
   build_reels: 'Build reels from the chosen clips of a long video.',
+  list_publish_accounts: 'List the social accounts (TikTok, Instagram, YouTube and more) you connected on Zernio.',
+  list_publish_videos: 'List the videos that can be published: rendered jobs, edits and files you uploaded.',
+  publish_video: 'Publish or schedule a video to your connected social accounts through Zernio, or send it as a TikTok draft.',
+  get_publish_status: 'Check whether a published or scheduled post went live on each account.',
 };
 
 // 1. version

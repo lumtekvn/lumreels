@@ -18,13 +18,13 @@
       ]
     }
   ],
-  "version": "0.6.1",
+  "version": "0.6.2",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lumreels-mcp",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -40,9 +40,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/lumtekvn/lumreels/releases/download/v0.6.1/lumreels-mcp-0.6.1.mcpb",
-      "version": "0.6.1",
-      "fileSha256": "8cb8add4cddec9af6bce66889bacdc7361a62a4fa34e330078cfa29cb9e95922",
+      "identifier": "https://github.com/lumtekvn/lumreels/releases/download/v0.6.2/lumreels-mcp-0.6.2.mcpb",
+      "version": "0.6.2",
+      "fileSha256": "21cb19fce9c2940ce30eb3410b15e906c88d66b07bdc636851fa787f47d4df69",
       "transport": {
         "type": "stdio"
       }
