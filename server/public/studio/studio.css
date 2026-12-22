@@ -318,8 +318,12 @@ button.st-pill:hover { color: var(--ink); }
   .st-rail .sep { width: 1px; height: 24px; margin: 0 2px; }
   .st-rail .dot { top: 1px; right: calc(50% - 20px); }
   .st-stage { order: 1; flex: 1; min-height: 0; padding: 8px; gap: 8px; }
-  .st-ctrl { gap: 10px; }
+  /* hàng điều khiển bị giới hạn theo bề ngang khung video: không co nút (Play 40, tua 36), chật thì xuống hàng 2 */
+  .st-ctrl { gap: 6px 8px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+  .st-ctrl > * { flex: none; }
+  .st-ctrl .st-ratiosel { width: auto; } /* select chung của app rộng 100% → khi xuống hàng sẽ chiếm cả hàng */
   .st-time { min-width: 0; font-size: 12px; }
+  .st-ctrl .st-outsw { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .st-ratio, .st-ctrl .mono.st-pill { display: none; }
   .st-insp { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh; border-left: 0; border-top: 1px solid var(--line-2); border-radius: 16px 16px 0 0; z-index: 40; transform: translateY(105%); transition: transform .22s ease-out; box-shadow: 0 -16px 40px rgba(0,0,0,.5); padding-bottom: env(safe-area-inset-bottom); }
   .st-insp.open { transform: none; }
