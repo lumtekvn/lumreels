@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import {
-  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, readJob, listJobs, readLog, markStale,
+  ROOT, JOBS, TEMPLATES, loadCatalog, templateName, createJob, runJob, renderJob, onJobDone, readJob, listJobs, readLog, markStale,
   dueJobs, resolveMode, submitScene, previewJob, createJobs, MAX_BATCH,
 } from '../generator/jobs.mjs';
 import { findClaude } from '../generator/claude.mjs';
@@ -28,6 +28,21 @@ import { handleDraftRoute, initDrafts } from '../packs/drafts-http.mjs';
 import { handleLogRoute, installLogCapture, redact } from './logs.mjs';
 import { readEditJob, EDITS } from '../edit/jobs.mjs';
 import { handleDoctorRoute } from './doctor.mjs';
+import { handlePublishRoute } from '../publish/http.mjs';
+import { autoOnJobDone, recoverAuto } from '../publish/auto.mjs';
+
+// Chế độ demo tab "Đăng" (không cần khoá thật): LUMREELS_ZERNIO_MOCK=1 bật máy chủ Zernio giả trên 127.0.0.1.
+// Cổng cố định (LUMREELS_ZERNIO_MOCK_PORT, mặc định 4409): khoá demo lưu gắn với địa chỉ API, đổi cổng là phải dán lại khoá.
+if (process.env.LUMREELS_ZERNIO_MOCK === '1') {
+  const { startMockZernio } = await import('../publish/mock-zernio.mjs');
+  const mock = await startMockZernio({ port: Number(process.env.LUMREELS_ZERNIO_MOCK_PORT) || 4409 });
+  process.env.ZERNIO_BASE_URL = mock.url;
+  console.log(`[publish] Zernio GIẢ (demo): ${mock.url}`);
+}
+
+// Tự động đăng (tab Đăng): job render xong → AI viết chú thích → đăng (chỉ khi người dùng đã bật, mặc định tắt)
+onJobDone((job) => autoOnJobDone(job));
+try { recoverAuto(); } catch (e) { console.warn('[publish/auto] ' + e.message); } // lần tự đăng bị ngắt khi tắt server → dòng lỗi + Đăng lại
 
 installLogCapture(ROOT); // log server vào ring buffer (GET /api/logs/server)
 
@@ -270,6 +285,8 @@ const server = http.createServer(async (req, res) => {
     if (await handleVoiceRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS })) return;
     // ---- Tạo mẫu từ video (packs/drafts-http.mjs): job dựng thử đi qua hàng đợi chung ----
     if (await handleDraftRoute(req, res, p, { send, readBody, serveFile, allowedHosts: ALLOWED_HOSTS, runTest: draftTestRunner })) return;
+    // ---- Đăng video qua Zernio (publish/http.mjs) ----
+    if (await handlePublishRoute(req, res, p, { send, readBody, serveFile, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- Kiểm tra máy + khoá Anthropic (server/doctor.mjs) ----
     if (await handleDoctorRoute(req, res, p, url, { send, readBody, originOk: (r) => originOk(r, ALLOWED_HOSTS) })) return;
     // ---- API ----

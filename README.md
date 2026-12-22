@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-111?style=for-the-badge">
+  <a href="https://zernio.link/nam-nguyen"><img alt="Publish with Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
 
@@ -27,6 +28,23 @@
 - **Windows:** download [`LumReels-Setup.zip`](https://github.com/lumtekvn/lumreels/releases/latest/download/LumReels-Setup.zip), extract it, double-click `LumReels-Setup.cmd`
 
 Then paste an Anthropic key, or use Claude Code or a local model, and make your first video. Watch every style with sound on **[reels.lumtek.net](https://reels.lumtek.net)** · [Install details](#install)
+
+<p align="center">
+  <br>
+  <a href="https://zernio.link/nam-nguyen">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/img/partners/zernio-logo-white.svg">
+      <img src="docs/img/partners/zernio-logo-primary.svg" alt="Zernio" height="32">
+    </picture>
+  </a>
+  <br><br>
+</p>
+
+<p align="center">
+  <b>Publishing partner: Zernio.</b> Post finished videos from the <b>Publish</b> tab to TikTok, YouTube, Facebook, X and more. We test-posted to all four through LumReels.<br>
+  The first 2 connected accounts are free. Posting to X is billed separately, per API call, from your Zernio balance.<br>
+  <sub>Zernio links in this README are affiliate links: Lumtek earns a commission if you subscribe through them. Setup: <a href="#publish-with-zernio">Publish with Zernio</a>.</sub>
+</p>
 
 ---
 
@@ -193,6 +211,27 @@ Tools include `list_templates`, `rewrite_script`, `create_video`, `submit_scene`
 node cli.mjs make --template 009 --content script.txt --duration 30 --at 2026-12-01T07:00
 node cli.mjs make --template 009 --content script.txt --ratio 16:9   # 9:16 (default) · 16:9 · 4:3 · 3:4
 ```
+
+## Publish with Zernio
+
+Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our publishing partner; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
+
+1. [Create a Zernio account](https://zernio.link/nam-nguyen), connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
+2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
+3. Pick a video, tick accounts, for TikTok choose who can watch (no preset, as TikTok requires) and whether to allow comments, Duet and Stitch, edit the caption (prefilled from the script), post now or schedule, press **Publish**. The form clears after sending, and pressing Publish twice with the same content returns the first post instead of posting again. Each platform shows publishing / published + link / failed + how to fix. Every finished video card also has a **Publish** button.
+4. **Write with AI**: next to the caption, one click writes a short caption in the language of the video plus 3 to 6 hashtags, using the same AI LumReels already uses (the provider set in *System check*, or Claude Code). Picking a video with an empty hashtag box fills the hashtags on its own and never overwrites a caption you edited. No AI set up: the tab says so and links to *System check*.
+5. **Use a video file**: no finished video yet, or a video made elsewhere? Press *Use a video file* (or *Choose a video file on this computer* when the strip is empty) and pick an `.mp4` or `.mov` up to 1 GB. It is checked (extension, file signature, ffprobe), saved in `~/.lumreels/publish-uploads/`, shows up in the video strip, and posts like any other video. No AI key needed. CLI: `publish --file <path>`; MCP: `publish_video` with `video: "file/<id>"` (see `list_publish_videos`) or `file` (absolute path inside the LumReels data folders or `OUTPUT_DIR`). The YouTube title is the first line of the caption unless you set one.
+6. **Auto-publish** (off by default): turn on the switch in the Publish tab, tick the accounts, choose *right away* or a fixed daily time, and the AI label. Every video rendered from a template while the app is running then gets an AI caption + hashtags and is posted. TikTok never gets a privacy level picked for you: the video goes to your TikTok drafts (Creator Inbox) and you post it in the TikTok app. Other platforms post directly. Each video is auto-posted once (a re-render does not post again, a retry reuses the same caption and the same Idempotency-Key); failures show under *Sent* with a Retry button. Settings live in `~/.lumreels/publish-auto.json`. Videos rendered from the CLI are not auto-posted.
+
+```bash
+node cli.mjs publish-accounts
+node cli.mjs publish <jobId> --platforms tiktok,youtube --hashtags "money, tips" --consent --privacy SELF_ONLY --wait
+node cli.mjs publish <jobId> --accounts <id> --at 2026-12-20T19:00     # schedule (local time)
+node cli.mjs publish --file ./clip.mp4 --platforms youtube --caption "Hello" --wait   # any .mp4/.mov on disk
+node cli.mjs publish-status <postId>
+```
+
+MCP tools: `list_publish_accounts`, `list_publish_videos`, `publish_video`, `get_publish_status` (CLI and MCP answer in English unless `LUMREELS_LANG`/`LANG` starts with `vi`). REST: `GET /api/publish/accounts`, `POST /api/publish/upload` (raw file body + `X-File-Name`), `POST /api/publish`, `GET /api/publish/posts/:id`, `POST /api/publish/caption` (AI caption + hashtags), `GET|POST /api/publish/auto` (auto-publish settings), `POST /api/publish/auto/run` (retry a failed auto-publish; only for a video with an auto-publish error), `POST /api/publish/resend` (retry a post stuck in "Unknown" with the same idempotency key). AI captions fit the smallest text limit of the picked accounts (X 280, Bluesky 300, hashtags included) and use the language of the video content. TikTok needs `--consent` (you reviewed the video and agree to post) and `--privacy` (who can watch, one of the levels `publish-accounts` lists for that account; `--comments`, `--duet`, `--stitch` are off unless you add them). MCP: `tiktokPrivacy`. Zernio limits: 25 posts an hour per account; 15 TikTok videos per rolling 24 hours (beyond that Zernio holds the post and publishes it when a slot frees). Try the tab without a key: `LUMREELS_ZERNIO_MOCK=1 npm start` (fake Zernio, nothing is posted; add `LUMREELS_CAPTION_MOCK=1` for a fake AI caption).
 
 ## How it works
 

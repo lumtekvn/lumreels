@@ -17,12 +17,15 @@ function show(which) {
   $('main.layout').hidden = which !== 'tpl';
   $('#editTab').hidden = which !== 'edit';
   const lg = $('#longTab'); if (lg) lg.hidden = which !== 'long';
+  const pb = $('#publishTab'); if (pb) pb.hidden = which !== 'publish';
   try { localStorage.setItem('lumreels.tab', which); } catch { /* bỏ qua */ }
   if (which === 'edit' && !S.opts && !S.noServer) init();
   if (which === 'edit' && location.hash !== '#edit' && !/^#\/edit\//.test(location.hash)) history.replaceState(null, '', '#edit');
   if (which === 'long' && !/^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', '#long');
   if (which !== 'long' && /^#long(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : location.pathname + location.search);
   if (which === 'tpl' && location.hash === '#edit') history.replaceState(null, '', location.pathname + location.search);
+  if (which === 'publish' && !/^#publish(\/|$)/.test(location.hash)) history.replaceState(null, '', '#publish');
+  if (which !== 'publish' && /^#publish(\/|$)/.test(location.hash)) history.replaceState(null, '', which === 'edit' ? '#edit' : which === 'long' ? '#long' : location.pathname + location.search);
   window.dispatchEvent(new CustomEvent('lumreels:tab', { detail: { tab: which } })); // long.js nạp khi tab mở
 }
 tabs.forEach((x) => x.addEventListener('click', () => show(x.dataset.tab)));
@@ -489,5 +492,7 @@ let saved = 'tpl';
 try { saved = localStorage.getItem('lumreels.tab') || 'tpl'; } catch { /* bỏ qua */ }
 if (location.hash === '#edit' || /^#\/edit\//.test(location.hash)) saved = 'edit';
 else if (/^#long(\/|$)/.test(location.hash)) saved = 'long';
+else if (/^#publish(\/|$)/.test(location.hash)) saved = 'publish';
 if (saved === 'long' && !$('#longTab')) saved = 'edit';
+if (saved === 'publish' && !$('#publishTab')) saved = 'tpl';
 show(saved);

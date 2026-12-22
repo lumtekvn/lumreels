@@ -16,6 +16,8 @@
 //   node cli.mjs learn <video> --kind template --consent [--name "…"] [--from 0] [--note "…"] [--no-test] [--json]
 //   node cli.mjs drafts [--json]  ·  draft-show <id>  ·  draft-save <id> --slug <slug> --name "…"  ·  draft-rm <id>
 //   node cli.mjs voices [--json]   ·   voice-add <file> --name "Tên" --consent [--text "lời đoạn mẫu"]   ·   voice-rename <id> "Tên"   ·   voice-rm <id>
+//   node cli.mjs publish <jobId|edit/<id>|file/<id>> | --file <video.mp4|.mov> --platforms tiktok,youtube | --accounts <id,…> [--caption …] [--hashtags …] [--at <giờ>] [--consent --privacy <mức>] [--wait] [--json]
+//   node cli.mjs publish-accounts [--json]  ·  publish-status <postId> [--json]  ·  publish-retry <postId>   (đăng qua Zernio, publish/)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createJob, createJobs, parseTemplateIds, MAX_BATCH, runJob, renderJob, runDue, listJobs, readJob, readLog, jobPaths, loadCatalog, hasGuidance, exportOutput } from './generator/jobs.mjs';
@@ -106,7 +108,21 @@ function usage() {
                        Nháp ở ~/.lumreels/drafts/<id>/ (đổi bằng LUMREELS_HOME); video tham khảo không bao giờ vào gói.
   drafts [--json]      danh sách nháp  ·  draft-show <id> [--json] [--text]  (in guidance nháp với --text)
   draft-save <id> --slug <ten-ma> --name "Tên"   lưu thành mẫu "Của tôi": make --template local.mine/<ten-ma>
-  draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)`);
+  draft-rm <id>        bỏ nháp (xoá video tham khảo + bản nháp)
+  publish <jobId | edit/<editId> | file/<id>> | --file <đường dẫn .mp4/.mov>   --platforms tiktok,instagram,youtube | --accounts <id,id…>
+          [--caption "…" | --caption-file f] [--hashtags "tien, meo"] [--title "…"] [--at 2026-12-20T19:00]
+          [--consent --privacy PUBLIC_TO_EVERYONE|MUTUAL_FOLLOW_FRIENDS|FOLLOWER_OF_CREATOR|SELF_ONLY [--comments] [--duet] [--stitch]] [--ai-label] [--wait] [--json]
+                       đăng video đã dựng lên mạng xã hội qua Zernio (khoá: nhập trong app, tab Đăng, hoặc biến ZERNIO_API_KEY).
+                       --file: đăng 1 file video có sẵn trên máy (.mp4/.mov ≤ 1 GB, không cần dựng, không cần AI).
+                       --platforms: mọi tài khoản đã kết nối của nền tảng đó · --accounts: đúng id (xem publish-accounts).
+                       Không có --caption: lấy từ kịch bản của video. --at: hẹn giờ (giờ máy, hoặc ISO có múi giờ); không có = đăng ngay.
+                       TikTok BẮT BUỘC: --consent (bạn đã xem lại video và đồng ý đăng) + --privacy (ai được xem; không có mặc định,
+                       chỉ nhận mức tài khoản cho phép: xem publish-accounts). --comments/--duet/--stitch: cho bình luận/duet/stitch
+                       (mặc định tắt; ô creator đã tắt trong app TikTok thì luôn tắt). --wait: chờ tới khi có kết quả (≤ 5 phút).
+                       Giới hạn Zernio: 25 bài/giờ mỗi tài khoản; TikTok 15 video/24 giờ (quá thì Zernio giữ bài, tự đăng sau).
+  publish-accounts [--json]       tài khoản mạng xã hội đã kết nối trên Zernio (id, nền tảng, tên; TikTok: mức --privacy được chọn)
+  publish-status <postId> [--json]   trạng thái từng nền tảng (đang đăng / đã đăng + link / lỗi + cách sửa)
+  publish-retry <postId>          đăng lại các nền tảng bị lỗi`);
 }
 
 // ---- cắt clip dài (edit/long.mjs) ----
@@ -274,6 +290,94 @@ async function packCmd() {
     return;
   }
   usage(); process.exit(2);
+}
+
+// ---- đăng qua Zernio (publish/) ----
+async function publishCmd() {
+  const Z = await import('./publish/zernio.mjs');
+  const P = await import('./publish/publish.mjs');
+  const str = (k) => (typeof opt[k] === 'string' ? opt[k] : undefined);
+  // Đầu ra của nhóm lệnh publish: tiếng Anh, trừ khi LUMREELS_LANG / LANG bắt đầu bằng "vi" (đối tác Zernio dùng tiếng Anh)
+  const lang = Z.outLang();
+  const L = (vi, en) => (lang === 'en' ? en : vi);
+  const printPost = (r0) => {
+    const r = Z.localizePost(r0, lang);
+    if (opt.json) { out(r); return; }
+    console.log(`${L('bài', 'post')} ${r.postId} · ${r.status}${r.scheduledFor ? ` · ${L('hẹn', 'scheduled')} ` + new Date(r.scheduledFor).toLocaleString(L('vi-VN', 'en-GB')) : ''}${r.retried === false ? L('  (không còn nền tảng lỗi, không đăng lại)', '  (no failed platform left, nothing retried)') : ''}`);
+    for (const l of r.legs || []) {
+      console.log(`  ${(l.platformName || l.platform).padEnd(10)} ${l.account ? '@' + l.account : ''}  ${l.state}${l.url ? '  ' + l.url : ''}`);
+      if (l.state === 'failed') console.log(`      ${L('lỗi', 'error')}: ${l.error}\n      ${L('cách sửa', 'how to fix')}: ${l.fix}`);
+    }
+    for (const w of r.warnings || []) console.log(`  ${L('lưu ý', 'note')}: ` + w);
+  };
+  try {
+    if (cmd === 'publish-accounts') {
+      const list = await Z.listAccounts();
+      for (const a of list) {
+        if (a.platform !== 'tiktok' || !a.ok) continue;
+        try { a.tiktok = await Z.getPublishingLimits(a.id); } catch (e) { a.tiktok = { error: Z.errText(e, lang) }; }
+      }
+      if (opt.json) out(list);
+      else if (!list.length) console.log(L('Chưa kết nối tài khoản nào. Vào https://zernio.com kết nối TikTok / Instagram / YouTube.', 'No account connected yet. Connect TikTok / Instagram / YouTube on https://zernio.com.'));
+      else {
+        for (const a of list) {
+          console.log(`${a.id}  ${a.platformName.padEnd(10)} @${a.username}${a.ok ? '' : L('  (cần kết nối lại trên zernio.com)', '  (reconnect it on zernio.com)')}`);
+          if (a.tiktok?.privacyLevels) {
+            const off = Object.entries(a.tiktok.interactions).filter(([, v]) => !v).map(([k]) => k);
+            console.log(`      --privacy: ${a.tiktok.privacyLevels.map((l) => l.value).join(' | ')}${off.length ? `   (${L('đã tắt trong app TikTok', 'turned off in the TikTok app')}: ${off.join(', ')})` : ''}`);
+          } else if (a.tiktok?.error) console.log(`      (${L('không đọc được cài đặt TikTok', 'could not read TikTok settings')}: ${a.tiktok.error})`);
+        }
+      }
+      return;
+    }
+    if (cmd === 'publish-status') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.refreshPost(pos[0])); return; }
+    if (cmd === 'publish-retry') { if (!pos[0]) { usage(); process.exit(2); } printPost(await P.retry(pos[0])); return; }
+    const file = str('file');
+    if ((!pos[0] && !file) || (pos[0] && file) || (!str('accounts') && !str('platforms'))) { usage(); process.exit(2); }
+    let accountIds = (str('accounts') || '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (str('platforms')) {
+      const want = str('platforms').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const list = await Z.listAccounts();
+      const got = list.filter((a) => want.includes(a.platform) && a.ok);
+      const missing = want.filter((w) => !got.some((a) => a.platform === w));
+      if (missing.length) {
+        console.error(L(`Chưa có tài khoản ${missing.join(', ')} dùng được trên Zernio (xem: node cli.mjs publish-accounts).`, `No usable ${missing.join(', ')} account on Zernio (see: node cli.mjs publish-accounts).`));
+        process.exitCode = 1; return;
+      }
+      accountIds = [...new Set([...accountIds, ...got.map((a) => a.id)])];
+    }
+    // --at: ISO có múi giờ, hoặc giờ máy "2026-12-20T19:00"
+    let at = str('at');
+    if (at && !/(Z|[+-]\d{2}:\d{2})$/.test(at)) { const ms = Date.parse(at); at = Number.isFinite(ms) ? new Date(ms).toISOString() : at; }
+    let caption = str('caption');
+    if (str('caption-file')) {
+      // chú thích tối đa 2200 ký tự: file lớn hơn 64 KB chắc chắn nhầm file
+      const cf = str('caption-file');
+      let st = null; try { st = fs.statSync(cf); } catch { /* bên dưới */ }
+      if (!st?.isFile()) { console.error(L(`Không thấy file chú thích: ${cf}`, `Caption file not found: ${cf}`)); process.exitCode = 1; return; }
+      if (st.size > 64 * 1024) { console.error(L('File chú thích quá lớn (tối đa 64 KB).', 'Caption file is too large (max 64 KB).')); process.exitCode = 1; return; }
+      caption = fs.readFileSync(cf, 'utf8');
+    }
+    let r = await P.publishVideo({
+      ...(file ? { file } : { video: pos[0] }), accountIds, caption, hashtags: str('hashtags'), title: str('title'), scheduledFor: at,
+      tiktokConsent: !!opt.consent, tiktokPrivacy: str('privacy'), tiktokAllowComment: !!opt.comments, tiktokAllowDuet: !!opt.duet, tiktokAllowStitch: !!opt.stitch,
+      aiLabel: !!opt['ai-label'], source: 'cli',
+    }, { log: opt.json ? () => {} : console.log, lang });
+    if (opt.wait && !at) {
+      const t0 = Date.now();
+      while (!Z.postSettled(r) && Date.now() - t0 < 5 * 60_000) { await new Promise((x) => setTimeout(x, 5000)); r = await P.refreshPost(r.postId); }
+    }
+    printPost(r);
+    if ((r.legs || []).some((l) => l.state === 'failed')) process.exitCode = 1;
+  } catch (e) {
+    // exitCode thay vì process.exit: fetch còn giữ socket, thoát gấp trên Windows làm Node báo lỗi libuv
+    process.exitCode = 1;
+    const text = Z.errText(e, lang);
+    if (opt.json) { out(e.toJSON ? { ...e.toJSON(), error: text } : { error: text, code: e.code || 'error' }); return; }
+    const msg = e.code === 'tiktok_consent' ? L('TikTok yêu cầu xác nhận bạn đã xem lại video và đồng ý đăng: thêm --consent.', 'TikTok requires you to confirm you reviewed the video and agree to post it: add --consent.')
+      : e.code === 'tiktok_privacy' ? `${text} ${L('Thêm --privacy <mức> (mức được chọn: node cli.mjs publish-accounts).', 'Add --privacy <level> (allowed levels: node cli.mjs publish-accounts).')}` : text;
+    console.error(L('Lỗi: ', 'Error: ') + msg);
+  }
 }
 
 const readContent = (c) => (fs.existsSync(c) && fs.statSync(c).isFile() ? fs.readFileSync(c, 'utf8') : c);
@@ -493,6 +597,8 @@ ${res.warnings.length} cảnh báo âm thanh (xem trên)` : ''}`);
     const list = editStyles();
     if (opt.json) out(list);
     else for (const s of list) console.log(`${String(s.order).padStart(2)} ${s.id.padEnd(20)} ${(s.source === 'builtin' ? 'gốc' : s.source === 'local' ? 'tự tạo' : 'cộng đồng').padEnd(9)} ${s.thumb ? '▣' : '·'} ${s.target ? `${s.target} s` : '   -'}  ${s.name} · ${s.summary}`);
+  } else if (['publish', 'publish-accounts', 'publish-status', 'publish-retry'].includes(cmd)) {
+    await publishCmd();
   } else if (cmd === 'templates') {
     const { listTemplates } = await import('./packs/registry.mjs');
     const list = listTemplates().map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, technique: t.technique, difficulty: t.difficulty, guidance: t.hasGuidance, source: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));

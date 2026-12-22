@@ -6,6 +6,7 @@
 # Chạy lại an toàn: thứ đã có thì bỏ qua, mã đã clone thì chỉ cập nhật.
 # -Ref: tag/commit/nhánh cần cài. Mặc định: tag phát hành mới nhất (v*) trên GitHub; repo chưa có tag nào thì
 #   dùng nhánh mặc định (main) và in cảnh báo. Ghim tag thì app không tự báo bản mới (cài lại để lên tag mới).
+#   -Ref <nhánh> (vd. feat/zernio-tester): app chỉ báo/kéo bản mới của nhánh đó; chạy lại bộ cài không có -Ref vẫn giữ nhánh.
 # -DryRun: chỉ kiểm và in việc sẽ làm, không cài, không tải, không tạo gì (trừ file log).
 # Log: %LOCALAPPDATA%\LumReels\install.log
 # File này phải lưu UTF-8 có BOM (Windows PowerShell 5.1 mới đọc đúng chữ có dấu).
@@ -257,7 +258,14 @@ function Invoke-Main {
   # ---- 3. Mã LumReels ----
   Say 'head' '3. Mã LumReels'
   $want = $Ref
-  if (-not $want) {
+  # Đã cài từ 1 nhánh thử (vd. -Ref feat/x) mà lần này chạy lại không có -Ref: giữ nhánh đó (chỉ kéo bản mới), không đổi sang tag/main
+  $keepBranch = ''
+  if (-not $want -and (Test-Path -LiteralPath (Join-Path $InstallDir '.git')) -and (Find-Exe 'git')) {
+    $hb = Invoke-Native 'git' 'git' @('-C', $InstallDir, 'symbolic-ref', '-q', '--short', 'HEAD')
+    if ($hb.code -eq 0 -and $hb.out.Count -gt 0) { $b = ([string]$hb.out[0]).Trim(); if ($b -and $b -notin @('main', 'master')) { $keepBranch = $b } }
+  }
+  if ($keepBranch) { $want = $keepBranch; Say 'info' "Đang dùng nhánh ${keepBranch}: giữ nhánh này, chỉ cập nhật" 'Muốn về bản phát hành: chạy lại với -Ref <tag>, vd. -Ref v0.6.0' }
+  elseif (-not $want) {
     if (Find-Exe 'git') { $want = Get-LatestTag }
     if ($want) { Say 'ok' "Bản phát hành mới nhất: $want" }
     else { Say 'warn' 'Repo chưa có tag phát hành (v*): dùng nhánh main, là mã mới nhất chưa qua phát hành' 'Muốn ghim bản cố định: install.ps1 -Ref <tag hoặc commit>' }

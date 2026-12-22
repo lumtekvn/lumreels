@@ -36,6 +36,8 @@ const RULES = [
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${HIDE}`],
   // khoá dạng sk-… (Anthropic sk-ant-…, OpenAI sk-…/sk-proj-…), token GitHub/Slack/Google/AWS/HuggingFace, JWT
   [/\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{8,}/g, `sk-${HIDE}`],
+  // khoá Zernio: sk_… (đủ quyền) và zrk_… (bị giới hạn nhóm quyền)
+  [/\b(sk|zrk)_[A-Za-z0-9_-]{16,}/g, `$1_${HIDE}`],
   [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, HIDE],
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, HIDE],
   [/\bAIza[0-9A-Za-z_-]{30,}/g, HIDE],
