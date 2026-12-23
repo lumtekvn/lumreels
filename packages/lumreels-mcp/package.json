@@ -1,6 +1,6 @@
 {
   "name": "lumreels-mcp",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "mcpName": "io.github.lumtekvn/lumreels",
   "description": "MCP launcher for LumReels: AI agents turn text into vertical 9:16 MP4 videos on your own computer",
   "license": "MIT",
