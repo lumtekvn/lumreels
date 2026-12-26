@@ -221,6 +221,31 @@ export function removeAiKey() {
   return true;
 }
 
+// ---- khoá VieNeu API (giọng đọc qua mạng, engine/audio/vieneu-api.mjs): cùng file, cùng cách siết quyền ----
+//   credentials.json: { vieneuKey: { key, origin, savedAt } } — chỉ gửi khoá tới đúng origin lúc lưu
+export const vieneuKeyShapeOk = (k) => typeof k === 'string' && /^vn_(?:sk|test)_[A-Za-z0-9_-]{16,200}$/.test(k);
+/** { key, origin } đã lưu trong app, hoặc null. */
+export function readVieneuKey() {
+  const e = readCred().vieneuKey;
+  return e && typeof e === 'object' && vieneuKeyShapeOk(e.key) ? { key: e.key, origin: typeof e.origin === 'string' ? e.origin : null } : null;
+}
+/** Lưu khoá VieNeu (ghi đè). Trả { hint, restricted }. */
+export function saveVieneuKey(key, origin) {
+  const k = String(key || '').trim();
+  if (!vieneuKeyShapeOk(k)) throw Object.assign(new Error('Khoá VieNeu không đúng dạng: dán nguyên khoá bắt đầu bằng vn_sk_, không có dấu cách.'), { code: 'shape' });
+  const data = readCred({ forWrite: true });
+  data.vieneuKey = { key: k, origin, savedAt: new Date().toISOString() };
+  return { hint: keyHint(k), restricted: writeCred(data) };
+}
+/** Xoá khoá VieNeu đã lưu (giữ các mục khác). */
+export function removeVieneuKey() {
+  const data = readCred({ forWrite: true });
+  if (!('vieneuKey' in data)) return false;
+  delete data.vieneuKey;
+  writeCred(data);
+  return true;
+}
+
 /** Khoá đã lưu trong app, hoặc null. */
 export function readUserKey() {
   const k = readCred().anthropicApiKey;

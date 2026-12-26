@@ -71,7 +71,7 @@ async function audioPreviewFile(q) {
     // giọng nhân bản: câu nghe thử đã đọc sẵn lúc tạo giọng
     if (isCloneVoice(v) && !q.get('text')) { const f = path.join(path.dirname(cloneRef(v).wav), 'sample.wav'); if (fs.existsSync(f)) return f; }
     const ve = voiceEngine(v);
-    const [r] = await synthVoice([{ t: 0, text }], path.join(AUDIO_SAMPLES, 'voices'), { engine: ve.engine, voice: ve.speaker, log: (l) => console.log('[audio] ' + l) });
+    const [r] = await synthVoice([{ t: 0, text }], path.join(AUDIO_SAMPLES, 'voices'), { engine: ve.engine, voice: ve.speaker, fallback: ve.engine !== 'vieneu-api', log: (l) => console.log('[audio] ' + l) });
     return r.file;
   }
   throw new Error('cần ?style=<nhạc> hoặc ?voice=<giọng>&text=...');

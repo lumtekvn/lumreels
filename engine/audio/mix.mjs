@@ -90,7 +90,7 @@ export async function buildMix(sceneDir, { duration, workDir, log = console.log,
     // thiếu engine → suy từ tên giọng (af_heart → kokoro, edge:… → edge, còn lại vieneu; máy thiếu thì edge-tts)
     const speaker = spec.voice.speaker || defaultVoiceFor(detectLang(lines.map((l) => l.text).join(' ')));
     const ve = spec.voice.engine ? { engine: spec.voice.engine, speaker } : voiceEngine(speaker);
-    voice = await synthVoice(lines, workDir, { engine: ve.engine, voice: ve.speaker, log });
+    voice = await synthVoice(lines, workDir, { engine: ve.engine, voice: ve.speaker, log, warn });
     voice.forEach((v, i) => {
       const end = v.t + v.dur, next = i + 1 < voice.length ? voice[i + 1].t : duration;
       if (end > next + 0.05) warn(`lời "${v.text}" dài ${v.dur.toFixed(2)}s, từ ${v.t}s tới ${end.toFixed(2)}s, lấn sang ${i + 1 < voice.length ? `câu sau (${next}s)` : `hết video (${duration.toFixed(2)}s)`}. Rút gọn câu hoặc dời mốc.`);
