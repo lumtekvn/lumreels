@@ -195,6 +195,8 @@ pip install vieneu             # Vietnamese voices, runs locally
 pip install edge-tts           # online fallback for both
 ```
 
+No Python, or a slow computer? [Create a VieNeu API key](https://www.vieneu.io/#/developer?create=live), then paste it in System check → Voice-over (or set `VIENEU_API_KEY`) to add online Vietnamese voices (`vnapi:<id>`). Billed per character by VieNeu, and only used when you pick one of those voices. See the [docs](https://docs.vieneu.io/docs/cloud-api/quickstart) or [vieneu.io](https://www.vieneu.io/).
+
 ## Try it with your agent
 
 ### Use it from your coding agent

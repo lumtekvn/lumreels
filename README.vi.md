@@ -187,7 +187,7 @@ Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu 
 
 **AI miễn phí.** Muốn AI viết cảnh mới mà không trả tiền, Kiểm tra máy bày 3 đường cạnh nhau: Claude Code (gói Claude Pro/Max), khoá Anthropic (trả theo lượt), hoặc miễn phí: **Ollama** trên máy (tự dò `localhost:11434`, chọn model đã cài) hay model `:free` của **OpenRouter** (khoá miễn phí, khoảng 50 lượt/ngày). Model miễn phí viết cảnh yếu hơn Claude; cảnh lỗi thì bấm dựng lại hoặc dùng cảnh dựng sẵn.
 
-**Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Nhạc và tiếng động không cần cài gì thêm.
+**Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Không muốn cài Python hoặc máy yếu: [tạo khoá VieNeu API](https://www.vieneu.io/#/developer?create=live) rồi dán ở Kiểm tra máy → Giọng đọc (hoặc đặt `VIENEU_API_KEY`) để có thêm giọng Việt đọc qua mạng (`vnapi:<id>`); VieNeu tính tiền theo ký tự, và chỉ khi bạn chọn các giọng này (xem [tài liệu](https://docs.vieneu.io/vi/docs/cloud-api/quickstart), [vieneu.io](https://www.vieneu.io/)). Nhạc và tiếng động không cần cài gì thêm.
 
 ## Thử với agent của bạn
 

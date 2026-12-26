@@ -1,4 +1,5 @@
 // Giọng đọc. Tiếng Việt: VieNeu (chạy trên máy, mặc định) → edge-tts (dự phòng, cần mạng).
+// Tuỳ chọn: VieNeu API (giọng "vnapi:…", người dùng tự chọn và có khoá) → edge-tts (dự phòng, có cảnh báo).
 // Tiếng Anh: Kokoro-82M (chạy trên máy) → edge-tts tiếng Anh (dự phòng).
 // Mỗi câu ra 1 WAV 48 kHz mono đã cắt lặng đầu/cuối và đưa RMS về −16 dBFS; có cache theo nội dung.
 import fs from 'node:fs';
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { run } from '../lib.mjs';
 import { readWav, writeWav, normalizeRms, SR } from './dsp.mjs';
 import { isCloneVoice, cloneRef } from './voice-store.mjs';
+import { isApiVoice, synthApi, VIENEU_API_VOICES } from './vieneu-api.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_VOICE = 'Hải Đăng';
@@ -121,6 +123,7 @@ export function edgeVoiceFor(voice) {
   const v = String(voice || '');
   if (/^[a-z]{2}-[A-Z]{2}-\w+Neural$/.test(v)) return v;
   if (isKokoroVoice(v)) return EDGE_EN[v.slice(0, 2)];
+  if (isApiVoice(v)) return VIENEU_API_VOICES.find((x) => x.id === v)?.gender === 'nữ' ? EDGE.female : EDGE.male;
   return FEMALE.test(v) ? EDGE.female : EDGE.male;
 }
 
@@ -142,7 +145,7 @@ function trimNormalize(file) {
 
 /**
  * lines: [{t, text, say?}] → [{t, text, file, dur}]. workDir chứa cache voice-<hash>.wav.
- * engine: 'vieneu' | 'kokoro' | 'edge'. Lỗi VieNeu/Kokoro thì tự chuyển edge-tts (cùng ngôn ngữ, cùng giới),
+ * engine: 'vieneu' | 'vieneu-api' | 'kokoro' | 'edge'. Lỗi VieNeu/Kokoro thì tự chuyển edge-tts (cùng ngôn ngữ, cùng giới),
  * trừ khi fallback = false (khi đó throw). voice "vc-…" = giọng nhân bản (VieNeu đọc theo ref.wav / ref.npz).
  */
 // Mỗi lúc chỉ 1 lượt TTS (VieNeu/Kokoro nạp mô hình nặng): xếp hàng trong tiến trình.
@@ -152,9 +155,10 @@ export function synthVoice(...args) {
   ttsChain = p.catch(() => {});
   return p;
 }
-async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAULT_VOICE, log = console.log, fallback = true } = {}) {
+async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAULT_VOICE, log = console.log, fallback = true, warn = null } = {}) {
   fs.mkdirSync(workDir, { recursive: true });
   if (engine === 'vieneu' && isKokoroVoice(voice)) engine = 'kokoro';
+  if (isApiVoice(voice)) engine = 'vieneu-api';
   // giọng nhân bản: lỗi rõ ràng nếu đã xoá; cache theo cả đoạn mẫu (refHash)
   const clone = engine === 'vieneu' && isCloneVoice(voice) ? cloneRef(voice) : null;
   if (isCloneVoice(voice) && engine === 'edge') log(`CẢNH BÁO: máy không có VieNeu, giọng nhân bản "${voice}" đọc tạm bằng edge-tts (không giống giọng gốc)`);
@@ -184,12 +188,26 @@ async function synthVoiceNow(lines, workDir, { engine = 'vieneu', voice = DEFAUL
       log(`CẢNH BÁO: ${label} lỗi${miss ? ` (${miss}/${todo.length} câu)` : ''}, chuyển edge-tts. ` + (errs || r.out.trim().split(/\r?\n/).pop().slice(0, 300)));
     }
   }
+  if (todo.length && engine === 'vieneu-api') {
+    log(`giọng: VieNeu API "${voice}" đọc ${todo.length} câu…`);
+    try {
+      for (const it of todo) {
+        const raw = it.file.replace(/\.wav$/, '.raw.wav');
+        try { await synthApi(it.spoken, voice, raw); await toWav48(raw, it.file); } finally { fs.rmSync(raw, { force: true }); }
+      }
+    } catch (e) {
+      if (!fallback) throw e;
+      // cả video 1 giọng: 1 câu lỗi thì đọc lại hết bằng edge-tts. Tên file khác để lần sau (vd đã nạp thêm token) vẫn gọi lại API.
+      (warn || ((m) => log('CẢNH BÁO: ' + m)))(`${e.message}. Đọc tạm bằng edge-tts, không phải giọng "${voice}"`);
+      for (const it of items) it.file = it.file.replace(/voice-(\w+)\.wav$/, 'voice-edge-$1.wav');
+    }
+  }
   for (const it of items.filter((x) => !fs.existsSync(x.file))) {
     if (!fallback) throw new Error(`Không tạo được giọng đọc ${engine} cho "${it.spoken}"`);
     const ev = edgeVoiceFor(voice), mp3 = it.file.replace(/\.wav$/, '.mp3');
     log(`giọng: edge-tts ${ev}: "${it.spoken}"`);
     const r = await run(PY, ['-m', 'edge_tts', '--voice', ev, '--text', it.spoken, '--write-media', mp3], { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
-    if (r.code !== 0 || !fs.existsSync(mp3)) throw new Error(`Không tạo được giọng đọc (${LOCAL ? LOCAL[0] + ' và ' : ''}edge-tts đều lỗi): ` + r.out.slice(-300));
+    if (r.code !== 0 || !fs.existsSync(mp3)) throw new Error(`Không tạo được giọng đọc (${LOCAL ? LOCAL[0] + ' và ' : engine === 'vieneu-api' ? 'VieNeu API và ' : ''}edge-tts đều lỗi): ` + r.out.slice(-300));
     await toWav48(mp3, it.file); fs.rmSync(mp3, { force: true });
   }
   const out = [];
