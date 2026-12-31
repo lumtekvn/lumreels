@@ -2806,5 +2806,20 @@
   "name_en": "Hand-drawn whiteboard",
   "blurb_en": "A hand with a marker draws each icon and writes handwritten labels along with the story, then links them into a loop diagram and circles the key word in the accent color.",
   "genre_en": "psychology / philosophy / money and habits"
+ },
+ {
+  "id": "204",
+  "name": "Nội tạng than phiền",
+  "blurb": "Não, tim, dạ dày, gan nhân hoá lần lượt than phiền trong bong bóng thoại, cao trào cả nhóm nổi giận rung màn hình, kết bằng một lời khuyên nhỏ.",
+  "category": "explainer",
+  "genre": "sức khoẻ / thói quen / cơ thể",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 3,
+  "narration": true,
+  "name_en": "Complaining organs",
+  "blurb_en": "A personified brain, heart, stomach and liver complain one by one in speech bubbles, the group explodes in anger with a screen shake, and it ends on one small tip.",
+  "genre_en": "health / habits / the body"
  }
 ]
