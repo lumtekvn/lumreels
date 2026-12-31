@@ -2851,5 +2851,20 @@
   "name_en": "Inside cutaway",
   "blurb_en": "A familiar item is cut in half and the right half becomes a cross-section of colored layers sized to their share of money or ingredients, a counter adds up to the total and the most surprising layer flashes.",
   "genre_en": "money / business / what is inside a thing"
+ },
+ {
+  "id": "207",
+  "name": "Thang so sánh kích thước",
+  "blurb": "Từ một người cao 1,7 m, camera lùi dần theo cấp số nhân qua các vật lớn hơn đứng cạnh nhau với số đo thật, tới khi người ban đầu chỉ còn một chấm.",
+  "category": "explainer",
+  "genre": "khoa học / thế giới / quy mô",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 3,
+  "narration": true,
+  "name_en": "Size comparison ladder",
+  "blurb_en": "From a 1.7 m person, the camera pulls back exponentially past ever bigger objects standing side by side with real measurements, until the starting person is just a dot.",
+  "genre_en": "science / the world / scale"
  }
 ]
