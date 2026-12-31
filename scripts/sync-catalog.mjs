@@ -38,6 +38,8 @@ const items = fs.readdirSync(G).filter((f) => /^\d{3}\.md$/.test(f)).sort().map(
     category: fm.category || 'faceless', genre: fm.genre || '',
     technique: list(fm.technique), difficulty: Number(fm.difficulty) || null, narration: fm.narration === 'true',
     name_en: en.title || p.name_en || '', blurb_en: p.blurb_en || '', genre_en: en.genre || p.genre_en || '',
+    // nhóm phụ viết tay trong catalog (vd mẫu giải thích cũ: also: ["explainer"]) — giữ nguyên khi đồng bộ
+    ...(Array.isArray(p.also) && p.also.length ? { also: p.also } : {}),
   };
 });
 fs.writeFileSync(OUT, JSON.stringify(items, null, 1) + '\n');

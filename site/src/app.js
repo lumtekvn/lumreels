@@ -63,7 +63,7 @@
   const apply = () => {
     let shown = 0;
     for (const li of items) {
-      const ok = (state.group === 'all' || li.dataset.group === state.group)
+      const ok = (state.group === 'all' || li.dataset.group.split(' ').includes(state.group))
         && (state.tech === 'all' || li.dataset.tech.split(' ').includes(state.tech));
       li.hidden = !ok;
       if (ok) shown++;

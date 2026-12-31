@@ -310,7 +310,7 @@ ${COPYRIGHT}
 
 ## Ghi ra (3 file, dùng Write, gửi CÙNG MỘT lượt nếu được)
 1. \`guidance.md\` — đúng khuôn SPEC.md:
-   - frontmatter: id: "${d.id}"; title: ${d.name ? `"${d.name.replace(/"/g, '')}"` : 'tên phong cách ngắn, tiếng Việt, ≤ 40 ký tự, KHÔNG chứa tên kênh/thương hiệu'}; category: ${cat || 'faceless | ads | multi-style | viet-nam (chọn 1)'}; genre; technique (mảng con của svg, dom, canvas2d, webgl-shader, three — chọn kỹ thuật NHẸ NHẤT ra được chất này); difficulty 1–5; aspect: "9:16"; duration_s: 8; narration: ${d.study?.audio?.narrationGuess === true ? 'true' : d.study?.audio?.narrationGuess === false ? 'false' : 'true/false (đoán theo study.json "tieng", ghi chú # (đoán))'}.
+   - frontmatter: id: "${d.id}"; title: ${d.name ? `"${d.name.replace(/"/g, '')}"` : 'tên phong cách ngắn, tiếng Việt, ≤ 40 ký tự, KHÔNG chứa tên kênh/thương hiệu'}; category: ${cat || 'faceless | ads | multi-style | viet-nam | explainer (chọn 1; explainer = video giải thích: bản đồ, số liệu, sơ đồ, bóc tách)'}; genre; technique (mảng con của svg, dom, canvas2d, webgl-shader, three — chọn kỹ thuật NHẸ NHẤT ra được chất này); difficulty 1–5; aspect: "9:16"; duration_s: 8; narration: ${d.study?.audio?.narrationGuess === true ? 'true' : d.study?.audio?.narrationGuess === false ? 'false' : 'true/false (đoán theo study.json "tieng", ghi chú # (đoán))'}.
    - 80–160 dòng, tiếng Việt, không khối code \`\`\`, không URL, không thẻ HTML, không đường dẫn file, không tiêu đề # cấp 1.
    - §6 Dòng thời gian phủ 0–8 s theo mốc thật của study.json (cắt cảnh, sự kiện hình). §7 ghi nhịp đo được (sự kiện/giây, đoạn đứng im).
    - Mỗi luật kiểm được trên khung hình. Chỗ đoán ghi "(đoán)".

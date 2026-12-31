@@ -14,7 +14,10 @@
   "narration": true,
   "name_en": "Hypothetical black hole",
   "blurb_en": "Cosmic shader for a \"what if\" question. A single number ticks up on a gauge card.",
-  "genre_en": "space science / \"what if\""
+  "genre_en": "space science / \"what if\"",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "002",
@@ -81,7 +84,10 @@
   "narration": true,
   "name_en": "Cosmic scale zoom",
   "blurb_en": "The camera keeps pulling back, from a hilltop all the way out to the galaxy.",
-  "genre_en": "popular science / cosmic scale"
+  "genre_en": "popular science / cosmic scale",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "006",
@@ -146,7 +152,10 @@
   "narration": false,
   "name_en": "Green terminal board, compound interest",
   "blurb_en": "Black-and-green dashboard: a big number counting up, a curve drawing itself, comparison bars to close.",
-  "genre_en": "personal finance"
+  "genre_en": "personal finance",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "010",
@@ -178,7 +187,10 @@
   "narration": true,
   "name_en": "Paper cutout explainer",
   "blurb_en": "Notebook paper, tape and cutout characters explaining one psychology idea.",
-  "genre_en": "psychology explainer / self-development"
+  "genre_en": "psychology explainer / self-development",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "012",
@@ -427,7 +439,10 @@
   "narration": true,
   "name_en": "3D mechanical teardown",
   "blurb_en": "A metal object splits layer by layer under studio lights, with callout labels.",
-  "genre_en": "technical / science explainer"
+  "genre_en": "technical / science explainer",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "028",
@@ -1764,7 +1779,10 @@
   "narration": false,
   "name_en": "Fishing-line vector field",
   "blurb_en": "",
-  "genre_en": "explainer / music / motion data"
+  "genre_en": "explainer / music / motion data",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "107",
@@ -1814,7 +1832,10 @@
   "narration": false,
   "name_en": "Manga chart",
   "blurb_en": "",
-  "genre_en": "finance / rising-falling figures / breaking news"
+  "genre_en": "finance / rising-falling figures / breaking news",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "110",
@@ -1965,7 +1986,10 @@
   "narration": false,
   "name_en": "Spreadsheet aquarium",
   "blurb_en": "",
-  "genre_en": "personal finance / number comparison"
+  "genre_en": "personal finance / number comparison",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "119",
@@ -2181,7 +2205,10 @@
   "narration": false,
   "name_en": "Gold mosaic emoji",
   "blurb_en": "",
-  "genre_en": "social media psychology / habits"
+  "genre_en": "social media psychology / habits",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "132",
@@ -2198,7 +2225,10 @@
   "narration": false,
   "name_en": "3D sidewalk chalk",
   "blurb_en": "",
-  "genre_en": "explainer video / growth figures"
+  "genre_en": "explainer video / growth figures",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "133",
@@ -2347,7 +2377,10 @@
   "narration": false,
   "name_en": "Stained-glass cross-section",
   "blurb_en": "",
-  "genre_en": "\"what's inside\" explainer / structure / cost breakdown"
+  "genre_en": "\"what's inside\" explainer / structure / cost breakdown",
+  "also": [
+   "explainer"
+  ]
  },
  {
   "id": "142",

@@ -193,7 +193,7 @@ function templateList() {
     const keyThumb = fs.existsSync(path.join(THUMBS, `${t.id}.webp`));
     const refVideo = USE_REF && fs.existsSync(path.join(ref, 'video.mp4'));
     return {
-      id: t.id, ref: t.id, name: t.name, blurb: t.blurb || '', category: t.category, genre: t.genre, technique: t.technique,
+      id: t.id, ref: t.id, name: t.name, blurb: t.blurb || '', category: t.category, also: t.also || [], genre: t.genre, technique: t.technique,
       difficulty: t.difficulty, narration: t.narration, source: 'builtin', restricted: t.restricted,
       hasGuidance: t.hasGuidance, hasEn: !!t.hasEn,
       name_en: t.name_en || '', blurb_en: t.blurb_en || '', genre_en: t.genre_en || '',
@@ -206,7 +206,7 @@ function templateList() {
 }
 
 /** Poster SVG cho mẫu chưa có video demo: nền gradient theo id, tên phong cách, nhóm. */
-const CAT_LABEL = { faceless: 'Faceless', ads: 'Quảng cáo', 'multi-style': 'Đa phong cách', 'viet-nam': 'Việt Nam hoá' };
+const CAT_LABEL = { faceless: 'Faceless', ads: 'Quảng cáo', 'multi-style': 'Đa phong cách', 'viet-nam': 'Việt Nam hoá', explainer: 'Giải thích' };
 function posterSvg(t) {
   const n = BUILTIN_TEMPLATE_RE.test(t.id) ? Number(t.id) : [...String(t.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
   const h1 = (n * 47) % 360, h2 = (h1 + 40 + (n % 5) * 12) % 360;
