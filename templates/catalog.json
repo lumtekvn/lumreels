@@ -2866,5 +2866,20 @@
   "name_en": "Size comparison ladder",
   "blurb_en": "From a 1.7 m person, the camera pulls back exponentially past ever bigger objects standing side by side with real measurements, until the starting person is just a dot.",
   "genre_en": "science / the world / scale"
+ },
+ {
+  "id": "208",
+  "name": "Danh sách tâm lý giấy pastel",
+  "blurb": "Nền giấy pastel, con số lớn dán sticker, từng dải giấy xé mép có băng dính trượt vào thành danh sách dấu hiệu, cao trào tô dạ quang và hỏi người xem dính mấy cái.",
+  "category": "explainer",
+  "genre": "tâm lý / tự soi / thói quen",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 2,
+  "narration": true,
+  "name_en": "Pastel paper psychology list",
+  "blurb_en": "Pastel paper, a big number sticker, torn taped paper strips sliding in as a list of signs, then a highlighter sweep and a sticker asking viewers how many they have.",
+  "genre_en": "psychology / self-check / habits"
  }
 ]

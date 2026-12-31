@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 208 · Danh sách tâm lý giấy pastel · cảnh demo cho keyframe. Nội dung là ví dụ minh hoạ để tự soi, không phải chẩn đoán; không có số liệu. -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = giấy hồng pastel, b = giấy tím oải hương, c = vở kẻ ngang xanh xô thơm
+  const PAL = {
+    a: { bg: '#FDE2E4', ink: '#3B2A33', strips: ['#FFF3B0', '#CDEAC0', '#BDE0FE'], acc: '#FF5D8F', hl: 'rgba(255,214,10,.55)', tape: 'rgba(255,255,255,.55)', lines: null, title: "'Baloo 2', sans-serif" },
+    b: { bg: '#E8E1FF', ink: '#2E2650', strips: ['#FFD6E0', '#FFF1C1', '#C7F0E4'], acc: '#7B5CFF', hl: 'rgba(255,180,90,.55)', tape: 'rgba(255,255,255,.5)', lines: null, title: "'Baloo 2', sans-serif" },
+    c: { bg: '#EEF3E6', ink: '#24321F', strips: ['#FFFFFF', '#FFFFFF', '#FFFFFF'], acc: '#E76F51', hl: 'rgba(255,221,87,.6)', tape: 'rgba(214,200,160,.6)', lines: 'rgba(80,120,160,.22)', title: "'Patrick Hand', cursive" },
+  }[VARIANT];
+  const BODY = "'Be Vietnam Pro', sans-serif", HAND = "'Patrick Hand', cursive";
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  const ITEMS = [
+    { t0: 1.0, main: 'Mua sắm khi buồn chán', sub: 'giỏ hàng là chỗ trốn buồn', icon: 'cart', y: 720, rot: -0.025 },
+    { t0: 2.4, main: 'Giấu hoá đơn với người thân', sub: 'sợ bị hỏi "mua gì nữa đó?"', icon: 'receipt', y: 1050, rot: 0.02 },
+    { t0: 3.8, main: 'Mua xong thấy hối hận ngay', sub: 'vui 5 phút, tiếc cả tuần', icon: 'sad', y: 1380, rot: -0.015 },
+  ];
+  const PEAK = 5.4, END = 6.8;
+  const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  function torn(x, y, w, h, seed) { // dải giấy mép xé
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let i = 0; i <= 24; i++) ctx.lineTo(x + (w * i) / 24, y + (hash(seed + i) - 0.5) * 10);
+    for (let i = 0; i <= 10; i++) ctx.lineTo(x + w + (hash(seed + 40 + i) - 0.5) * 8, y + (h * i) / 10);
+    for (let i = 24; i >= 0; i--) ctx.lineTo(x + (w * i) / 24, y + h + (hash(seed + 80 + i) - 0.5) * 10);
+    ctx.closePath();
+  }
+  function icon(k, x, y) {
+    ctx.save(); ctx.translate(x, y); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    if (k === 'cart') { ctx.moveTo(-50, -38); ctx.lineTo(-34, -38); ctx.lineTo(-18, 18); ctx.lineTo(40, 18); ctx.lineTo(50, -22); ctx.lineTo(-28, -22); ctx.stroke(); ctx.beginPath(); ctx.arc(-10, 38, 9, 0, 7); ctx.arc(34, 38, 9, 0, 7); ctx.stroke(); }
+    else if (k === 'receipt') { ctx.moveTo(-34, -50); ctx.lineTo(34, -50); ctx.lineTo(34, 50); for (let i = 0; i < 6; i++) ctx.lineTo(34 - (i + 0.5) * 11.3, 50 + (i % 2 ? 0 : -10)); ctx.lineTo(-34, 50); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-18, -24); ctx.lineTo(18, -24); ctx.moveTo(-18, -2); ctx.lineTo(18, -2); ctx.moveTo(-18, 20); ctx.lineTo(6, 20); ctx.stroke(); }
+    else { ctx.arc(0, 0, 50, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 34, 20, Math.PI + 0.3, -0.3); ctx.stroke(); ctx.fillStyle = PAL.ink; ctx.beginPath(); ctx.arc(-18, -12, 7, 0, 7); ctx.arc(18, -12, 7, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`800 100px ${PAL.title}`, `800 50px ${BODY}`, `400 40px ${HAND}`]); },
+    render(t) {
+      ctx.fillStyle = PAL.bg; ctx.fillRect(0, 0, 1080, 1920);
+      // vân giấy tĩnh
+      for (let i = 0; i < 1400; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.035)'; ctx.fillRect(hash(i) * 1080, hash(i + 5000) * 1920, 2 + (i % 3), 2); }
+      if (PAL.lines) { ctx.strokeStyle = PAL.lines; ctx.lineWidth = 2; for (let y = 120; y < 1920; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke(); } ctx.strokeStyle = 'rgba(220,80,80,.35)'; ctx.beginPath(); ctx.moveTo(90, 0); ctx.lineTo(90, 1920); ctx.stroke(); }
+      // tiêu đề: số 3 dán sticker + chữ
+      const k3 = E.outBack(V.prog(t, 0, 0.45));
+      ctx.save(); ctx.translate(190, 300); ctx.rotate(-0.12); ctx.scale(k3, k3);
+      ctx.fillStyle = PAL.acc; ctx.beginPath(); ctx.arc(0, 0, 120, 0, 7); ctx.fill();
+      ctx.fillStyle = '#FFFFFF'; ctx.font = `800 190px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('3', 0, 14);
+      ctx.restore();
+      const ta = V.prog(t, 0.15, 0.35);
+      ctx.save(); ctx.globalAlpha = ta; ctx.translate((1 - E.outCubic(ta)) * 40, 0);
+      ctx.fillStyle = PAL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `800 76px ${PAL.title}`;
+      ctx.fillText('dấu hiệu bạn', 340, 270); ctx.fillText('tiêu tiền vì', 340, 350);
+      ctx.fillStyle = PAL.acc; ctx.font = `800 96px ${PAL.title}`; ctx.fillText('cảm xúc', 340, 450);
+      ctx.restore();
+      // gạch chân bút dạ
+      const ul = E.outCubic(V.prog(t, 0.5, 0.35));
+      if (ul > 0) { ctx.strokeStyle = PAL.acc; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(340, 480); ctx.quadraticCurveTo(340 + 180 * ul, 470, 340 + 380 * ul, 486); ctx.stroke(); }
+      // các dải giấy
+      ITEMS.forEach((it, i) => {
+        const p = V.prog(t, it.t0, 0.45), k = E.outBack(p); if (p <= 0) return;
+        const x = 70 + (1 - k) * -900, w = 940, h = 230, dim = t > END ? 0.35 : 1;
+        ctx.save(); ctx.globalAlpha = Math.min(1, p * 3) * (i === 2 || t < PEAK ? 1 : (t < END ? 0.55 : 0.35));
+        ctx.translate(x + w / 2, it.y + h / 2); ctx.rotate(it.rot); ctx.translate(-w / 2, -h / 2);
+        ctx.fillStyle = 'rgba(0,0,0,.10)'; torn(8, 12, w, h, i * 200); ctx.fill();
+        ctx.fillStyle = PAL.strips[i]; torn(0, 0, w, h, i * 200); ctx.fill();
+        // băng dính
+        ctx.save(); ctx.translate(w / 2, -6); ctx.rotate(i % 2 ? 0.08 : -0.06); ctx.fillStyle = PAL.tape; ctx.fillRect(-90, -22, 180, 44); ctx.restore();
+        // highlight cao trào cho mục 3
+        if (i === 2) { const hl = E.inOutCubic(V.prog(t, PEAK, 0.45)); if (hl > 0) { ctx.fillStyle = PAL.hl; ctx.fillRect(190, 58, 580 * hl, 70); } }
+        // số thứ tự
+        ctx.fillStyle = PAL.ink; ctx.font = `800 110px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 80, h / 2 + 6);
+        ctx.strokeStyle = PAL.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(150, 40); ctx.lineTo(150, h - 40); ctx.stroke();
+        icon(it.icon, w - 100, h / 2);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        const tw = ctx.measureText(it.main).width;
+        ctx.font = `800 50px ${BODY}`; const f = Math.min(1, 560 / ctx.measureText(it.main).width);
+        ctx.save(); ctx.translate(196, 112); ctx.scale(f, f); ctx.fillText(it.main, 0, 0); ctx.restore();
+        ctx.font = `400 42px ${HAND}`; ctx.globalAlpha *= 0.85; ctx.fillText(it.sub, 198, 172);
+        ctx.restore();
+      });
+      // cao trào: sticker hỏi
+      const sp = V.prog(t, PEAK + 0.25, 0.3), sk = E.outBack(sp) * (1 - E.inOutCubic(V.prog(t, END - 0.15, 0.25)));
+      if (sk > 0) {
+        ctx.save(); ctx.translate(560, 1735); ctx.rotate(0.06); ctx.scale(sk * (1 + 0.04 * Math.sin(t * 7)), sk * (1 + 0.04 * Math.sin(t * 7)));
+        ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(8, 10, 250, 92, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = PAL.acc; ctx.beginPath(); ctx.ellipse(0, 0, 250, 92, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.font = `800 52px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Bạn dính mấy cái?', 0, 4);
+        ctx.restore();
+      }
+      // kết: lời nhắn chữ tay
+      const e = E.outCubic(V.prog(t, END, 0.45));
+      if (e > 0) {
+        ctx.save(); ctx.globalAlpha = e; ctx.fillStyle = PAL.ink; ctx.font = `400 64px ${HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('Thử đợi 24 giờ', 90, 1700 + (1 - e) * 30); ctx.fillText('trước khi bấm mua ♡', 90, 1772 + (1 - e) * 30); ctx.restore();
+      }
+      ctx.fillStyle = PAL.ink; ctx.globalAlpha = 0.55; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Ví dụ minh hoạ để tự soi, không phải chẩn đoán', 540, 1870); ctx.globalAlpha = 1;
+    },
+  });
+</script>
+</body>
+</html>

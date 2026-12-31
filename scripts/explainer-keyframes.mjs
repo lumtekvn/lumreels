@@ -23,7 +23,7 @@ export const BEATS = {
   205: { hook: 0.6, mid: 3.3, peak: 6.0, end: 7.7 },
   206: { hook: 0.75, mid: 3.4, peak: 5.9, end: 7.7 },
   207: { hook: 0.6, mid: 3.45, peak: 6.3, end: 7.7 },
-  208: { hook: 0.6, mid: 3.3, peak: 6.0, end: 7.7 },
+  208: { hook: 1.3, mid: 3.3, peak: 6.0, end: 7.7 },
 };
 
 async function snap(sceneDir, times) {
