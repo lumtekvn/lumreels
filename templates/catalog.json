@@ -2791,5 +2791,20 @@
   "name_en": "Ranking bar race",
   "blurb_en": "Horizontal bars race through the years and slide past each other, a huge faint year in the corner, slowing down before the overtake when an accent card pops.",
   "genre_en": "GDP / population / prices / rankings by year"
+ },
+ {
+  "id": "203",
+  "name": "Bảng trắng tay vẽ",
+  "blurb": "Bàn tay cầm bút lông vẽ từng hình và viết nhãn chữ tay theo lời kể, rồi nối các hình thành vòng sơ đồ và khoanh chữ chốt bằng màu nhấn.",
+  "category": "explainer",
+  "genre": "tâm lý / triết lý / tiền và thói quen",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 3,
+  "narration": true,
+  "name_en": "Hand-drawn whiteboard",
+  "blurb_en": "A hand with a marker draws each icon and writes handwritten labels along with the story, then links them into a loop diagram and circles the key word in the accent color.",
+  "genre_en": "psychology / philosophy / money and habits"
  }
 ]
