@@ -2760,5 +2760,21 @@
   "name_en": "Diffraction áo dài",
   "blurb_en": "Two purple Huế áo dài panels curve into an S with grating-like rainbow sheen, swatch cards fly in, a sweep of fabric splits the light into the title.",
   "genre_en": "fashion / shopping / launch"
+ },
+ {
+  "id": "201",
+  "name": "Bản đồ cấm và cho phép",
+  "blurb": "Bản đồ thế giới bằng chấm tròn, camera bay từng vùng tô màu các nước có luật hay thói quen đó, nước bất ngờ phóng to cuối cùng.",
+  "category": "explainer",
+  "genre": "luật / giá / thuế / thói quen theo quốc gia",
+  "technique": [
+   "canvas2d",
+   "dom"
+  ],
+  "difficulty": 2,
+  "narration": true,
+  "name_en": "Banned-or-allowed world map",
+  "blurb_en": "A dotted world map where the camera flies region by region painting the countries that have the rule or habit, with the surprise country zoomed in last.",
+  "genre_en": "laws / prices / taxes / habits by country"
  }
 ]

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<script src="./lib/runtime/worldmap.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 201 · Bản đồ cấm và cho phép · cảnh demo cho keyframe.
+     Dữ liệu demo: các nước lái xe bên trái, nguồn Wikipedia "Left- and right-hand traffic" (truy cập 01/2027), chỉ chọn nước có ô trên bản đồ thô. -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = bản đồ đêm xanh than, b = giấy atlas, c = bạc hà phẳng
+  const PAL = {
+    a: { bg: '#0F1A2B', bg2: '#13233A', dot: '#2B3D57', hi: '#FFC53D', hi2: '#FF8A3D', text: '#F5F1E8', sub: '#9FB0C8', chip: '#1C2C44', title: "'Anton', sans-serif", tw: 400, ts: 132, body: "'Be Vietnam Pro', sans-serif", grid: 'rgba(160,190,230,.06)' },
+    b: { bg: '#F3EDE0', bg2: '#EAE2D0', dot: '#CDBFA6', hi: '#D9472B', hi2: '#8C2A17', text: '#2A2420', sub: '#6E6152', chip: '#FFFDF7', title: "'Playfair Display', serif", tw: 800, ts: 100, body: "'Lora', serif", grid: 'rgba(90,70,40,.07)' },
+    c: { bg: '#E6F5F0', bg2: '#D8EEE7', dot: '#B5D8CC', hi: '#0B7A75', hi2: '#F2A541', text: '#0E2A28', sub: '#3F6B64', chip: '#FFFFFF', title: "'Baloo 2', sans-serif", tw: 800, ts: 128, body: "'Nunito', sans-serif", grid: 'rgba(11,122,117,.06)' },
+  }[VARIANT];
+
+  const W = window.WorldMap, V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  const STEP = 2;
+  // nhóm nước tô lần lượt: [giây bắt đầu, [ISO...], nhãn chính]
+  const GROUPS = [
+    [1.5, ['GBR', 'IRL'], 'GBR'],
+    [2.2, ['IND', 'PAK', 'BGD', 'LKA', 'NPL'], 'IND'],
+    [2.9, ['THA', 'MYS', 'IDN', 'JPN'], 'JPN'],
+    [3.6, ['AUS', 'NZL', 'PNG'], 'AUS'],
+    [4.3, ['ZAF', 'NAM', 'BWA', 'ZWE', 'ZMB', 'MOZ', 'MWI', 'TZA', 'KEN', 'UGA'], 'ZAF'],
+    [5.5, ['GUY', 'SUR'], 'GUY'],
+  ];
+  const ON = {}; GROUPS.forEach(([t0, isos]) => isos.forEach((i) => { ON[i] = t0; }));
+  const TOTAL = Object.keys(ON).length;
+  const WORLD = { cx: 540, cy: 1010, lon: 25, lat: 18, ppd: 3.6 };
+  // camera: thế giới → bay tới từng nhóm (zoom ~5,5 px/độ) → vùng bất ngờ (15) → lùi về thế giới
+  const SHOTS = [
+    [0, WORLD],
+    [1.35, { cx: 540, cy: 1010, lon: 15, lat: 40, ppd: 5.2 }],
+    [2.05, { cx: 540, cy: 1010, lon: 82, lat: 22, ppd: 5.6 }],
+    [2.75, { cx: 540, cy: 1010, lon: 118, lat: 14, ppd: 5.2 }],
+    [3.45, { cx: 540, cy: 1010, lon: 145, lat: -26, ppd: 5.6 }],
+    [4.15, { cx: 540, cy: 1010, lon: 30, lat: -12, ppd: 5.4 }],
+    [5.0, { cx: 540, cy: 1010, lon: -57, lat: 3, ppd: 15 }],
+    [6.75, { ...WORLD, ppd: 3.2 }],
+  ];
+  function view(t) {
+    let v = SHOTS[0][1];
+    for (let i = 1; i < SHOTS.length; i++) {
+      const [t0, s] = SHOTS[i], dur = i === SHOTS.length - 1 ? 0.7 : i === 6 ? 0.8 : 0.45;
+      const k = E.inOutCubic(V.prog(t, t0, dur));
+      if (k > 0) v = W.lerpView(v, s, k);
+    }
+    return { ...v, ppd: v.ppd * (1 + 0.012 * Math.sin(t * 1.3)) }; // thở rất nhẹ, không bao giờ đứng im
+  }
+  const roundRect = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+
+  function tag(t, iso, t0, big, dx = 0, dy = 0) {
+    const v = view(t), c = W.center(iso), [x, y] = W.project(c[0], c[1], v);
+    const k = E.outBack(V.prog(t, t0 + 0.15, 0.35)), a = V.prog(t, t0 + 0.15, 0.2) * (big ? 1 : 1 - V.prog(t, t0 + 1.25, 0.3));
+    if (a <= 0) return;
+    const label = W.name(iso, 'vi');
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.font = `800 ${big ? 54 : 40}px ${PAL.body}`;
+    const w = ctx.measureText(label).width + (big ? 56 : 44), h = big ? 84 : 66;
+    const tx = V.clamp(x - w / 2 + dx, 40, 1040 - w), ty = y - (big ? 190 : 140) + dy;
+    ctx.strokeStyle = PAL.hi; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(V.clamp(x, tx + 20, tx + w - 20), ty + h); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fillStyle = PAL.hi; ctx.fill();
+    ctx.translate(tx + w / 2, ty + h / 2); ctx.scale(k, k);
+    roundRect(-w / 2, -h / 2, w, h, h / 2); ctx.fillStyle = PAL.hi; ctx.fill();
+    ctx.fillStyle = VARIANT === 'a' ? '#14100A' : '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 3);
+    ctx.restore();
+  }
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`${PAL.tw} 120px ${PAL.title}`, `800 50px ${PAL.body}`, `600 34px ${PAL.body}`]); W.grid(STEP); },
+    render(t) {
+      // nền + lưới kinh vĩ mờ
+      const g = ctx.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, PAL.bg); g.addColorStop(1, PAL.bg2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+      const v = view(t);
+      ctx.strokeStyle = PAL.grid; ctx.lineWidth = 2;
+      for (let lon = -180; lon <= 180; lon += 30) { const [x] = W.project(lon, 0, v); ctx.beginPath(); ctx.moveTo(x, 420); ctx.lineTo(x, 1560); ctx.stroke(); }
+      for (let lat = -60; lat <= 80; lat += 30) { const [, y] = W.project(0, lat, v); if (y > 420 && y < 1560) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke(); } }
+      // chấm đất: hiện dần theo kinh độ (0,2–1,4 s), nước được tô bật lên + nhấp sáng
+      const r = Math.max(2.2, v.ppd * STEP * 0.36);
+      for (const p of W.grid(STEP)) {
+        const [x, y] = W.project(p.lon, p.lat, v);
+        if (x < -20 || x > 1100 || y < 380 || y > 1600) continue;
+        const appear = V.prog(t, 0.05 + (p.lon + 180) / 360 * 0.6, 0.25);
+        if (appear <= 0) continue;
+        const t0 = ON[p.iso];
+        const on = t0 != null ? E.outCubic(V.prog(t, t0 + (p.lat % 6 + 6) * 0.012, 0.3)) : 0;
+        const pulse = t0 != null ? Math.max(0, 1 - Math.abs(t - t0 - 0.35) / 0.3) : 0;
+        ctx.globalAlpha = appear;
+        ctx.fillStyle = on > 0.5 ? PAL.hi : PAL.dot;
+        const rr = r * (0.55 + 0.45 * appear) * (1 + 0.35 * pulse);
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // nhãn nước: nhóm thường hiện 1,4 s rồi tắt; nhóm cuối (bất ngờ) giữ lớn
+      GROUPS.forEach(([t0, , main], i) => tag(t, main, t0, i === GROUPS.length - 1, i === GROUPS.length - 1 ? -170 : 0, 0));
+      if (t > 5.5) tag(t, 'SUR', 5.75, true, 170, 300);
+
+      // tiêu đề: câu hỏi đóng ở 0–0,5 s
+      const k = E.outBack(V.prog(t, 0, 0.5));
+      ctx.save(); ctx.translate(540, 250); ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k); ctx.globalAlpha = V.prog(t, 0, 0.2);
+      ctx.textAlign = 'center'; ctx.fillStyle = PAL.text; ctx.font = `${PAL.tw} ${PAL.ts}px ${PAL.title}`;
+      ctx.fillText('NƯỚC NÀO LÁI XE', 0, 0);
+      ctx.fillStyle = PAL.hi; ctx.fillText('BÊN TRÁI?', 0, PAL.ts * 1.08);
+      ctx.restore();
+
+      // dải đếm + chú giải đáy
+      const lit = Object.values(ON).filter((t0) => t >= t0 + 0.2).length;
+      const n = Math.round(V.lerp(0, lit, 1));
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      roundRect(60, 1600, 960, 150, 34); ctx.fillStyle = PAL.chip; ctx.fill();
+      ctx.beginPath(); ctx.arc(130, 1675, 22, 0, 7); ctx.fillStyle = PAL.hi; ctx.fill();
+      ctx.fillStyle = PAL.text; ctx.font = `800 50px ${PAL.body}`; ctx.fillText('Lái bên trái', 172, 1660);
+      ctx.fillStyle = PAL.sub; ctx.font = `600 32px ${PAL.body}`; ctx.fillText(`Đã tô ${n}/${TOTAL} nước trong video`, 172, 1712);
+      ctx.beginPath(); ctx.arc(760, 1675, 22, 0, 7); ctx.fillStyle = PAL.dot; ctx.fill();
+      ctx.fillStyle = PAL.text; ctx.font = `800 50px ${PAL.body}`; ctx.fillText('Bên phải', 800, 1690);
+      ctx.fillStyle = PAL.sub; ctx.font = `600 26px ${PAL.body}`; ctx.fillText('Nguồn: Wikipedia, Left- and right-hand traffic · bản đồ thô, minh hoạ', 60, 1810);
+
+      // kết: câu hỏi cho người xem
+      const e = E.outCubic(V.prog(t, 7.0, 0.45));
+      if (e > 0) {
+        ctx.save(); ctx.globalAlpha = e; ctx.translate(0, (1 - e) * 40);
+        roundRect(110, 1420, 860, 130, 65); ctx.fillStyle = PAL.hi; ctx.fill();
+        ctx.fillStyle = VARIANT === 'a' ? '#14100A' : '#FFFFFF'; ctx.textAlign = 'center'; ctx.font = `800 56px ${PAL.body}`;
+        ctx.fillText('Nước bạn đi bên nào?', 540, 1505);
+        ctx.restore();
+      }
+    },
+  });
+</script>
+</body>
+</html>

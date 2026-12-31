@@ -95,6 +95,7 @@ export function slimAuthoring(authoring, guidance) {
   const gl = tech.some((t) => /three|webgl|shader/i.test(t));
   return join(sections(authoring).filter((s) => {
     if (/^## 7\. Quy trình/.test(s.head)) return false; // trùng các bước trong đề
+    if (/^## 12\. Bản đồ thế giới/.test(s.head) && !/worldmap\.js|WorldMap\./.test(guidance)) return false; // chỉ mẫu có bản đồ cần module này
     const sub = s.head.match(/^### (10\.\d+)/);
     if (sub && THREE_ONLY.includes(sub[1]) && !gl) return false;
     return true;

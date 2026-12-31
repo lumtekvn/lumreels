@@ -55,3 +55,6 @@ longs/
 # kho cảnh b-roll của người dùng (edit/broll.mjs)
 broll-lib/
 /dist/
+
+# cảnh demo mẫu giải thích: lib do engine chép vào lúc render
+scripts/explainer-demo/*/lib/
