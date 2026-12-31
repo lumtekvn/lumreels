@@ -21,7 +21,7 @@ export const BEATS = {
   203: { hook: 0.6, mid: 3.4, peak: 6.0, end: 7.7 },
   204: { hook: 0.85, mid: 3.3, peak: 5.6, end: 7.7 },
   205: { hook: 0.6, mid: 3.3, peak: 6.0, end: 7.7 },
-  206: { hook: 0.6, mid: 3.4, peak: 5.8, end: 7.7 },
+  206: { hook: 0.75, mid: 3.4, peak: 5.9, end: 7.7 },
   207: { hook: 0.6, mid: 3.4, peak: 6.2, end: 7.7 },
   208: { hook: 0.6, mid: 3.3, peak: 6.0, end: 7.7 },
 };

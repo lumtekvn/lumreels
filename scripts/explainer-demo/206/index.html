@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 206 · Bên trong có gì (mặt cắt) · cảnh demo cho keyframe. Cơ cấu chi phí là số minh hoạ, không phải số liệu của quán nào. -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = kem ấm, b = đêm neon, c = bản vẽ kỹ thuật xanh
+  const PAL = {
+    a: { bg: '#FFF4E6', bg2: '#FFE7CC', ink: '#2A1B12', sub: '#7A5A44', acc: '#E8590C', cup: 'rgba(255,255,255,.55)', tea: '#C8915E', grid: null, title: "'Montserrat', sans-serif",
+      L: ['#8D5A3B', '#2B1A12', '#F3E3C3', '#9FC6E0', '#F2B84B', '#7FB77E', '#B58BD9', '#E8590C'] },
+    b: { bg: '#130F1F', bg2: '#22183A', ink: '#F5F0FF', sub: '#A99BC9', acc: '#FF4FA3', cup: 'rgba(255,255,255,.08)', tea: '#9C6B4A', grid: null, title: "'Montserrat', sans-serif",
+      L: ['#A0663F', '#3A2618', '#E9D8B8', '#4FC3F7', '#FFC94D', '#5FE3A1', '#B388FF', '#FF4FA3'] },
+    c: { bg: '#0E3B5C', bg2: '#0A2E49', ink: '#EAF6FF', sub: '#8FB8D6', acc: '#FFD43B', cup: 'rgba(255,255,255,.06)', tea: '#5E8FB3', grid: 'rgba(255,255,255,.07)', title: "'Space Grotesk', sans-serif",
+      L: ['#6FA8DC', '#3D6E99', '#BFD9EE', '#8EC5E8', '#F2C94C', '#7ED6B0', '#B9A3E3', '#FFD43B'] },
+  }[VARIANT];
+  const BODY = "'Be Vietnam Pro', sans-serif";
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  // giá 50.000đ chia thành các lớp (đơn vị nghìn đồng, số minh hoạ, tổng = 50)
+  const LAYERS = [
+    { n: 'Trà + sữa', v: 6 }, { n: 'Trân châu', v: 3 }, { n: 'Đường, đá', v: 2 }, { n: 'Ly, nắp, ống hút', v: 3 },
+    { n: 'Mặt bằng', v: 12 }, { n: 'Nhân viên', v: 10 }, { n: 'Phí app giao hàng', v: 9 }, { n: 'Lãi của quán', v: 5 },
+  ];
+  const TOTAL = 50, CUT = 0.9, L0 = 1.5, STEP = 0.46, PEAK = 5.5, END = 6.7;
+  const CX = 380, TOPY = 600, BOTY = 1500, TW = 470, BW = 340, PXK = (BOTY - TOPY) / TOTAL;
+  const halfW = (y) => (BW + (TW - BW) * (BOTY - y) / (BOTY - TOPY)) / 2;
+  function cupPath(dx) { ctx.beginPath(); ctx.moveTo(CX - TW / 2 + dx, TOPY); ctx.lineTo(CX + TW / 2 + dx, TOPY); ctx.lineTo(CX + BW / 2 + dx, BOTY); ctx.lineTo(CX - BW / 2 + dx, BOTY); ctx.closePath(); }
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  const hash = (i) => { const s = Math.sin(i * 91.7 + 13.1) * 43758.5; return s - Math.floor(s); };
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`900 96px ${PAL.title}`, `800 44px ${BODY}`, `600 30px ${BODY}`]); },
+    render(t) {
+      const g = ctx.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, PAL.bg); g.addColorStop(1, PAL.bg2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+      if (PAL.grid) { ctx.strokeStyle = PAL.grid; ctx.lineWidth = 2; for (let x = 0; x <= 1080; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1920); ctx.stroke(); } for (let y = 0; y <= 1920; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke(); } }
+      // tiêu đề
+      const tk = E.outBack(V.prog(t, 0, 0.45));
+      ctx.save(); ctx.translate(540, 200); ctx.scale(tk, tk); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = PAL.ink; ctx.font = `900 78px ${PAL.title}`; ctx.fillText('Ly trà sữa 50K', 0, 0);
+      ctx.fillStyle = PAL.acc; ctx.font = `900 96px ${PAL.title}`; ctx.fillText('bên trong có gì?', 0, 105);
+      ctx.restore();
+      // ống hút + nắp
+      const sep = E.inOutCubic(V.prog(t, CUT, 0.5)) * 46; // nửa phải tách ra
+      ctx.strokeStyle = PAL.ink; ctx.lineWidth = 8; ctx.lineCap = 'round';
+      ctx.fillStyle = PAL.L[3]; ctx.save(); ctx.translate(CX + 70 + sep, TOPY - 40); ctx.rotate(0.18); ctx.fillRect(-16, -190, 32, 260); ctx.strokeRect(-16, -190, 32, 260); ctx.restore();
+      rr(CX - TW / 2 - 20, TOPY - 46, TW + 40 + sep, 50, 25); ctx.fillStyle = PAL.cup; ctx.fill(); ctx.stroke();
+      // thân ly: trước khi cắt là trà sữa đồng màu, sau khi cắt hiện các lớp
+      for (const side of [-1, 1]) {
+        const dx = side > 0 ? sep : 0;
+        ctx.save(); cupPath(dx); ctx.clip();
+        ctx.beginPath(); ctx.rect(side < 0 ? 0 : CX + dx, 0, 1080 / 2 + 200, 1920); if (side < 0) { ctx.rect(0, 0, 0, 0); } ctx.restore();
+        ctx.save(); cupPath(dx); ctx.clip();
+        ctx.beginPath(); if (side < 0) ctx.rect(0, 0, CX, 1920); else ctx.rect(CX + dx, 0, 1080, 1920); ctx.clip();
+        ctx.fillStyle = PAL.tea; ctx.fillRect(0, TOPY + 30, 1080, BOTY);
+        if (side > 0) { // mặt cắt
+          let y = BOTY;
+          LAYERS.forEach((l, i) => {
+            const h = l.v * PXK, a = V.prog(t, L0 + i * STEP, 0.3);
+            ctx.globalAlpha = a; ctx.fillStyle = PAL.L[i]; ctx.fillRect(0, y - h, 1080, h);
+            if (i === 1 && a > 0) { ctx.fillStyle = '#120A06'; for (let k = 0; k < 9; k++) { ctx.beginPath(); ctx.arc(CX + dx + 20 + hash(k) * 160, y - h / 2 + (hash(k + 9) - 0.5) * h * 0.6, 14, 0, 7); ctx.fill(); } }
+            if (i === LAYERS.length - 1 && t > PEAK) { ctx.globalAlpha = 0.35 * (0.5 + 0.5 * Math.sin(t * 14)); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, y - h, 1080, h); }
+            ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3; if (a > 0) { ctx.beginPath(); ctx.moveTo(0, y - h); ctx.lineTo(1080, y - h); ctx.stroke(); }
+            y -= h;
+          });
+        } else { // nửa trái: trân châu nhìn từ ngoài
+          ctx.fillStyle = '#2B1A12'; for (let k = 0; k < 14; k++) { ctx.beginPath(); ctx.arc(CX - 30 - hash(k + 3) * 150, BOTY - 20 - hash(k + 30) * 110, 16, 0, 7); ctx.fill(); }
+          ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(CX - TW / 2 + 40, TOPY + 60, 26, 700);
+        }
+        ctx.restore();
+        ctx.strokeStyle = PAL.ink; ctx.lineWidth = 8; cupPath(dx); ctx.save(); ctx.beginPath(); if (side < 0) ctx.rect(0, 0, CX, 1920); else ctx.rect(CX + dx, 0, 1080, 1920); ctx.clip(); cupPath(dx); ctx.stroke(); ctx.restore();
+      }
+      // đường cắt
+      const ck = V.prog(t, CUT - 0.35, 0.35);
+      if (ck > 0 && sep < 40) { ctx.setLineDash([22, 16]); ctx.strokeStyle = PAL.acc; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(CX, TOPY - 80); ctx.lineTo(CX, TOPY - 80 + (BOTY - TOPY + 160) * ck); ctx.stroke(); ctx.setLineDash([]); }
+      if (sep > 0) { ctx.strokeStyle = PAL.ink; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(CX + sep, TOPY); ctx.lineTo(CX + sep, BOTY); ctx.moveTo(CX, TOPY); ctx.lineTo(CX, BOTY); ctx.stroke(); }
+      // nhãn bên phải có đường dẫn
+      let y = BOTY; const LX = 760, SLOT = (BOTY - TOPY + 40) / LAYERS.length;
+      LAYERS.forEach((l, i) => {
+        const h = l.v * PXK, mid = y - h / 2, a = E.outCubic(V.prog(t, L0 + i * STEP + 0.1, 0.3));
+        y -= h; if (a <= 0) return;
+        const ly = BOTY - SLOT * (i + 0.5) + 10, peakL = i === LAYERS.length - 1 && t > PEAK;
+        ctx.globalAlpha = a * (t > END ? 0.35 : 1);
+        ctx.strokeStyle = PAL.sub; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(CX + sep + halfW(mid) - 10, mid); ctx.lineTo(LX - 24, ly); ctx.stroke();
+        ctx.fillStyle = PAL.L[i]; ctx.beginPath(); ctx.arc(CX + sep + halfW(mid) - 10, mid, 7, 0, 7); ctx.fill();
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = peakL ? PAL.acc : PAL.ink; ctx.font = `900 ${peakL ? 66 : 50}px ${PAL.title}`; ctx.fillText(`${l.v}K`, LX - 10 + (1 - a) * 30, ly - 18);
+        ctx.fillStyle = PAL.sub; ctx.font = `700 30px ${BODY}`; ctx.fillText(l.n, LX - 8 + (1 - a) * 30, ly + 24);
+        ctx.globalAlpha = 1;
+      });
+      // tổng đếm dần
+      let shown = 0; LAYERS.forEach((l, i) => { shown += l.v * V.prog(t, L0 + i * STEP + 0.1, 0.3); });
+      if (t > L0) { ctx.globalAlpha = V.prog(t, L0, 0.3); ctx.fillStyle = PAL.ink; ctx.font = `800 44px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(`Đã đếm: ${Math.round(shown)}K / 50K`, CX, BOTY + 90); ctx.globalAlpha = 1; }
+      // cao trào: lãi chỉ 5K
+      const pk = E.outBack(V.prog(t, PEAK, 0.35)), pa = 1 - V.prog(t, END - 0.2, 0.25);
+      if (pk > 0 && pa > 0) {
+        ctx.save(); ctx.globalAlpha = pa; ctx.translate(540, 1690); ctx.scale(pk, pk); rr(-430, -80, 860, 160, 80); ctx.fillStyle = PAL.acc; ctx.fill();
+        ctx.fillStyle = VARIANT === 'c' ? '#0E3B5C' : '#FFFFFF'; ctx.font = `900 64px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Quán chỉ lãi 5K = 10%', 0, 4); ctx.restore();
+      }
+      const e = E.outCubic(V.prog(t, END, 0.45));
+      if (e > 0) {
+        ctx.globalAlpha = e; ctx.fillStyle = PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.font = `800 52px ${BODY}`; ctx.fillText('Bạn trả cho mặt bằng', 540, 1665 + (1 - e) * 30);
+        ctx.fillStyle = PAL.acc; ctx.fillText('nhiều gấp đôi tiền trà.', 540, 1735 + (1 - e) * 30); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = PAL.sub; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Cơ cấu chi phí là số minh hoạ', 540, 1860);
+    },
+  });
+</script>
+</body>
+</html>

@@ -2836,5 +2836,20 @@
   "name_en": "Manipulation trick exposed",
   "blurb_en": "Black-and-white pencil sketch with one red: a head on puppet strings, each step of a psychological trick sketched out, a red stamp slams down, then how to spot it.",
   "genre_en": "dark psychology / consumer / manipulation"
+ },
+ {
+  "id": "206",
+  "name": "Mặt cắt bên trong",
+  "blurb": "Một món đồ quen thuộc bị cắt đôi, nửa phải thành mặt cắt nhiều lớp màu cao đúng tỉ lệ tiền hoặc thành phần, bộ đếm cộng dồn tới tổng và nháy lớp bất ngờ nhất.",
+  "category": "explainer",
+  "genre": "tiền / kinh doanh / bên trong một món đồ",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 3,
+  "narration": true,
+  "name_en": "Inside cutaway",
+  "blurb_en": "A familiar item is cut in half and the right half becomes a cross-section of colored layers sized to their share of money or ingredients, a counter adds up to the total and the most surprising layer flashes.",
+  "genre_en": "money / business / what is inside a thing"
  }
 ]
