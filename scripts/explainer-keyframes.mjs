@@ -17,7 +17,7 @@ const DEMO = path.join(ROOT, 'scripts', 'explainer-demo');
 // mốc giây của 4 nhịp, theo §6 Dòng thời gian trong guidance từng mẫu
 export const BEATS = {
   201: { hook: 0.6, mid: 3.3, peak: 6.1, end: 7.6 },
-  202: { hook: 0.6, mid: 3.4, peak: 6.0, end: 7.7 },
+  202: { hook: 0.6, mid: 3.4, peak: 6.35, end: 7.8 },
   203: { hook: 0.6, mid: 3.4, peak: 6.0, end: 7.7 },
   204: { hook: 0.6, mid: 3.3, peak: 5.6, end: 7.7 },
   205: { hook: 0.6, mid: 3.3, peak: 6.0, end: 7.7 },

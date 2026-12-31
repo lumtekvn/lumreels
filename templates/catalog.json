@@ -2776,5 +2776,20 @@
   "name_en": "Banned-or-allowed world map",
   "blurb_en": "A dotted world map where the camera flies region by region painting the countries that have the rule or habit, with the surprise country zoomed in last.",
   "genre_en": "laws / prices / taxes / habits by country"
+ },
+ {
+  "id": "202",
+  "name": "Đường đua bảng xếp hạng",
+  "blurb": "Thanh ngang đua theo năm, đổi chỗ mượt, năm khổng lồ mờ ở góc, nhịp chậm lại trước cú vượt mặt rồi thẻ nhấn bật ra.",
+  "category": "explainer",
+  "genre": "GDP / dân số / giá / xếp hạng theo năm",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 2,
+  "narration": true,
+  "name_en": "Ranking bar race",
+  "blurb_en": "Horizontal bars race through the years and slide past each other, a huge faint year in the corner, slowing down before the overtake when an accent card pops.",
+  "genre_en": "GDP / population / prices / rankings by year"
  }
 ]

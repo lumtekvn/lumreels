@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 202 · Đường đua bảng xếp hạng · cảnh demo cho keyframe.
+     Số liệu thật: dân số (triệu người, làm tròn) World Bank WDI, chỉ tiêu SP.POP.TOTL, tải 01/2027 (cập nhật 16/12/2026). -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = bảng tối phát sáng, b = báo giấy, c = neon tím
+  const PAL = {
+    a: { bg: '#0B0F1A', bg2: '#121A2B', text: '#F4F6FB', sub: '#8C97AD', year: 'rgba(244,246,251,.10)', track: 'rgba(255,255,255,.05)', glow: 'rgba(255,214,102,.55)', callBg: '#FFD666', callText: '#121212',
+      title: "'Barlow Condensed', sans-serif", tw: 800, body: "'Be Vietnam Pro', sans-serif", num: "'Barlow Condensed', sans-serif",
+      bars: { IND: '#FF9F43', CHN: '#EE5253', USA: '#54A0FF', IDN: '#FF6B9A', PAK: '#1DD1A1', NGA: '#10AC84', BRA: '#FECA57', BGD: '#48DBFB', RUS: '#A29BFE', JPN: '#C8D6E5' } },
+    b: { bg: '#FAF7F0', bg2: '#F1ECE0', text: '#1D1A16', sub: '#6F675C', year: 'rgba(29,26,22,.09)', track: 'rgba(29,26,22,.05)', glow: 'rgba(200,60,40,.25)', callBg: '#1D1A16', callText: '#FAF7F0',
+      title: "'Playfair Display', serif", tw: 800, body: "'Lora', serif", num: "'Playfair Display', serif",
+      bars: { IND: '#C8553D', CHN: '#8E2C2C', USA: '#2D5D7B', IDN: '#B07A8C', PAK: '#4F7F5F', NGA: '#6E8B3D', BRA: '#D4A24C', BGD: '#4A8FA3', RUS: '#7A6C9E', JPN: '#9C948A' } },
+    c: { bg: '#14002E', bg2: '#25004F', text: '#FFFFFF', sub: '#B9A6E6', year: 'rgba(255,255,255,.09)', track: 'rgba(255,255,255,.06)', glow: 'rgba(0,255,209,.6)', callBg: '#00FFD1', callText: '#14002E',
+      title: "'Space Grotesk', sans-serif", tw: 700, body: "'Space Grotesk', sans-serif", num: "'Space Grotesk', sans-serif",
+      bars: { IND: '#00FFD1', CHN: '#FF3CAC', USA: '#5B8CFF', IDN: '#FF9EF5', PAK: '#7CFF6B', NGA: '#2BD9A1', BRA: '#FFE45C', BGD: '#53E0FF', RUS: '#B18CFF', JPN: '#DADAF5' } },
+  }[VARIANT];
+
+  // World Bank SP.POP.TOTL, triệu người, 1960…2023 (64 giá trị/nước)
+  const DATA = {"BGD":[52,53,55,57,58,60,62,64,65,67,69,70,72,74,76,78,80,82,84,86,88,90,93,95,98,100,103,105,107,109,112,114,116,118,120,123,125,127,130,132,135,137,139,141,143,145,146,148,149,151,152,154,155,157,158,159,161,162,164,165,166,168,169,171],"BRA":[72,75,77,79,81,84,86,88,91,93,95,98,100,103,105,108,110,113,116,118,121,124,127,130,133,136,138,141,144,147,149,152,154,157,159,162,164,167,169,172,174,176,179,181,183,185,187,189,190,192,194,195,197,198,200,202,203,205,206,207,209,210,210,211],"CHN":[667,660,666,682,698,715,735,755,775,796,818,841,862,882,900,916,931,943,956,969,981,994,1009,1023,1037,1051,1067,1084,1102,1119,1135,1151,1165,1178,1192,1205,1218,1230,1242,1253,1263,1272,1280,1288,1296,1304,1311,1318,1325,1331,1338,1345,1354,1363,1372,1380,1388,1396,1403,1408,1411,1412,1412,1411],"IDN":[88,91,93,96,99,101,104,107,109,113,116,119,122,125,129,132,135,139,142,145,149,152,156,160,163,167,170,174,177,180,184,187,190,193,197,200,203,207,210,213,216,219,222,225,228,231,234,237,240,243,246,249,253,256,259,262,265,267,270,272,275,277,279,281],"IND":[436,447,457,468,479,490,501,512,523,534,546,558,570,583,597,611,626,641,656,671,687,704,720,737,755,773,791,809,827,846,865,884,903,922,941,960,980,999,1019,1038,1058,1078,1098,1117,1136,1155,1173,1191,1208,1226,1243,1261,1279,1296,1312,1328,1344,1360,1375,1389,1403,1414,1425,1438],"JPN":[93,94,95,96,97,98,99,100,101,102,103,106,107,109,110,112,113,114,115,116,117,118,118,119,120,121,121,122,123,123,123,124,124,125,125,125,126,126,126,127,127,127,127,128,128,128,128,128,128,128,128,128,128,127,127,127,127,127,127,127,126,126,125,125],"NGA":[45,46,47,48,49,50,51,52,53,55,56,57,59,60,62,63,65,67,69,71,74,76,78,80,83,85,87,90,92,95,97,100,102,105,108,111,114,117,120,123,126,130,133,137,141,145,149,153,158,162,167,171,176,181,186,191,195,200,205,209,214,219,223,228],"PAK":[46,47,48,49,51,52,54,55,57,58,60,62,64,65,67,69,72,74,76,79,82,86,89,92,95,98,102,105,109,112,116,120,124,127,131,135,139,143,147,151,155,159,163,167,171,175,180,184,189,194,199,204,208,211,214,217,220,223,227,231,235,239,244,248],"RUS":[120,121,123,124,125,127,127,128,129,130,130,131,132,133,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,148,148,149,148,148,148,148,148,148,147,147,146,145,145,144,144,143,143,143,143,143,143,143,144,144,145,145,145,145,145,145,145,144,144],"USA":[181,184,187,189,192,194,197,199,201,203,205,208,210,212,214,216,218,220,223,225,227,229,232,234,236,238,240,242,244,247,250,253,257,260,263,266,269,273,276,279,282,285,288,290,293,296,298,301,304,307,309,312,314,317,319,322,324,327,329,330,332,332,334,337]};
+  const NAMES = { IND: 'Ấn Độ', CHN: 'Trung Quốc', USA: 'Hoa Kỳ', IDN: 'Indonesia', PAK: 'Pakistan', NGA: 'Nigeria', BRA: 'Brazil', BGD: 'Bangladesh', RUS: 'Nga', JPN: 'Nhật Bản' };
+  const KEYS = Object.keys(DATA);
+  const SHOW = 8, BAR_H = 96, GAP = 24, TOP = 500, LEFT = 60, MAXW = 760;
+
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  // năm theo thời gian: 1960→2015 đều (0,8–4,8 s), 2015→2023 chậm lại (4,8–6,4 s) để cú vượt rơi vào ~6,2 s
+  function yearAt(t) {
+    if (t < 0.8) return 1960;
+    if (t < 4.8) return 1960 + 55 * (t - 0.8) / 4.0;
+    return Math.min(2023, 2015 + 8 * (t - 4.8) / 1.6);
+  }
+  const valAt = (k, y) => { const i = Math.min(62, Math.floor(y - 1960)), f = V.clamp(y - 1960 - i, 0, 1); return V.lerp(DATA[k][i], DATA[k][i + 1], f); };
+  const rankAt = (y) => { const r = {}; KEYS.slice().sort((a, b) => valAt(b, y) - valAt(a, y)).forEach((k, i) => { r[k] = i; }); return r; };
+  const rr = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+  const fmt = (v) => V.fmtNum(Math.round(v), '.') + ' tr';
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`${PAL.tw} 110px ${PAL.title}`, `700 40px ${PAL.body}`, `800 44px ${PAL.num}`, `800 260px ${PAL.num}`]); },
+    render(t) {
+      const g = ctx.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, PAL.bg); g.addColorStop(1, PAL.bg2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+      const y = yearAt(t);
+      // năm khổng lồ mờ góc dưới phải
+      ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = PAL.year; ctx.font = `800 300px ${PAL.num}`;
+      ctx.fillText(String(Math.floor(y)), 1040, 1700);
+
+      // tiêu đề
+      const k = E.outBack(V.prog(t, 0, 0.5));
+      ctx.save(); ctx.globalAlpha = V.prog(t, 0, 0.2); ctx.translate(540, 230); ctx.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+      ctx.textAlign = 'center'; ctx.fillStyle = PAL.text; ctx.font = `${PAL.tw} 118px ${PAL.title}`;
+      const tw = ctx.measureText('AI ĐÔNG DÂN NHẤT?').width, fitk = Math.min(1, 960 / tw);
+      ctx.save(); ctx.scale(fitk, fitk); ctx.fillText('AI ĐÔNG DÂN NHẤT?', 0, 0); ctx.restore();
+      ctx.fillStyle = PAL.sub; ctx.font = `700 44px ${PAL.body}`; ctx.fillText('Dân số 1960 → 2023 · triệu người', 0, 78);
+      ctx.restore();
+
+      // thanh: vị trí nội suy giữa thứ hạng của năm nguyên trước và sau
+      const y0 = Math.floor(y), f = y - y0, rA = rankAt(y0), rB = rankAt(Math.min(2023, y0 + 1));
+      const maxV = Math.max(...KEYS.map((kk) => valAt(kk, y)));
+      const grow = E.outCubic(V.prog(t, 0.15, 0.65));
+      const order = KEYS.slice().sort((a, b) => (V.lerp(rB[a], rA[a], 1 - f)) - (V.lerp(rB[b], rA[b], 1 - f))).reverse();
+      for (const kk of order) {
+        const pos = V.lerp(rA[kk], rB[kk], E.inOutCubic(f));
+        if (pos > SHOW - 0.01 + 0.6) continue;
+        const by = TOP + pos * (BAR_H + GAP);
+        const alpha = V.clamp(SHOW + 0.4 - pos, 0, 1);
+        const w = Math.max(16, MAXW * valAt(kk, y) / maxV) * grow;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = PAL.track; rr(LEFT, by, MAXW, BAR_H, 18); ctx.fill();
+        const lead = pos < 0.5;
+        if (lead) { ctx.save(); ctx.shadowColor = PAL.glow; ctx.shadowBlur = 40; ctx.fillStyle = PAL.bars[kk]; rr(LEFT, by, w, BAR_H, 18); ctx.fill(); ctx.restore(); }
+        ctx.fillStyle = PAL.bars[kk]; rr(LEFT, by, w, BAR_H, 18); ctx.fill();
+        // tên trong thanh, số ngoài thanh
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+        ctx.fillStyle = VARIANT === 'b' ? '#FFFFFF' : '#0B0F1A'; ctx.font = `700 40px ${PAL.body}`;
+        if (w > 300) ctx.fillText(NAMES[kk], LEFT + 26, by + BAR_H / 2 + 2);
+        else { ctx.fillStyle = PAL.text; ctx.fillText(NAMES[kk], LEFT + w + 20, by + BAR_H / 2 - 18); }
+        ctx.fillStyle = PAL.text; ctx.font = `800 44px ${PAL.num}`;
+        ctx.fillText(fmt(valAt(kk, y)), LEFT + w + 20, by + BAR_H / 2 + (w > 300 ? 2 : 24));
+      }
+      ctx.globalAlpha = 1;
+
+      // cao trào: thẻ "vượt" khi Ấn Độ lên số 1 (năm 2022)
+      const tOver = 4.8 + 1.6 * 7 / 8;
+      const c = E.outBack(V.prog(t, tOver, 0.4));
+      if (c > 0) {
+        ctx.save(); ctx.translate(540, 1590); ctx.scale(c, c);
+        rr(-430, -70, 860, 140, 70); ctx.fillStyle = PAL.callBg; ctx.fill();
+        ctx.fillStyle = PAL.callText; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 54px ${PAL.body}`;
+        ctx.fillText('2022: Ấn Độ vượt Trung Quốc', 0, 4);
+        ctx.restore();
+      }
+      // kết: câu hỏi
+      const e = E.outCubic(V.prog(t, 7.0, 0.45));
+      if (e > 0) {
+        ctx.globalAlpha = e; ctx.fillStyle = PAL.text; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `700 50px ${PAL.body}`;
+        ctx.fillText('Năm 2050 ai sẽ đứng thứ 3?', 540, 1745 + (1 - e) * 30);
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = PAL.sub; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 26px ${PAL.body}`;
+      ctx.fillText('Nguồn: World Bank, SP.POP.TOTL (làm tròn triệu người)', 60, 1830);
+    },
+  });
+</script>
+</body>
+</html>
