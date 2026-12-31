@@ -2821,5 +2821,20 @@
   "name_en": "Complaining organs",
   "blurb_en": "A personified brain, heart, stomach and liver complain one by one in speech bubbles, the group explodes in anger with a screen shake, and it ends on one small tip.",
   "genre_en": "health / habits / the body"
+ },
+ {
+  "id": "205",
+  "name": "Bóc trần chiêu thao túng",
+  "blurb": "Đen trắng phác bút chì với một màu đỏ: con rối bị giật dây, từng bước của chiêu tâm lý được phác ra, con dấu đỏ đập xuống rồi kết bằng cách nhận ra.",
+  "category": "explainer",
+  "genre": "tâm lý tối / tiêu dùng / thao túng",
+  "technique": [
+   "canvas2d"
+  ],
+  "difficulty": 3,
+  "narration": true,
+  "name_en": "Manipulation trick exposed",
+  "blurb_en": "Black-and-white pencil sketch with one red: a head on puppet strings, each step of a psychological trick sketched out, a red stamp slams down, then how to spot it.",
+  "genre_en": "dark psychology / consumer / manipulation"
  }
 ]

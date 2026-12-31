@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 205 · Chiêu thao túng bóc trần · cảnh demo cho keyframe. Giá trong demo là số minh hoạ (không phải giá thật của sản phẩm nào). -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = giấy trắng mực đen, b = nền đen phấn trắng, c = giấy báo xám chấm tram
+  const PAL = {
+    a: { bg: '#F2EFE9', ink: '#111111', red: '#D7261E', hatch: 'rgba(17,17,17,.55)', grain: 'rgba(0,0,0,.05)', title: "'Anton', sans-serif", tw: 400, dots: false },
+    b: { bg: '#0E0E0E', ink: '#EDEDED', red: '#FF3B30', hatch: 'rgba(237,237,237,.45)', grain: 'rgba(255,255,255,.05)', title: "'Oswald', sans-serif", tw: 700, dots: false },
+    c: { bg: '#D9D6CF', ink: '#1A1A1A', red: '#B3001B', hatch: 'rgba(26,26,26,.5)', grain: 'rgba(0,0,0,.06)', title: "'Alfa Slab One', serif", tw: 400, dots: true },
+  }[VARIANT];
+  const BODY = "'Be Vietnam Pro', sans-serif", NOTE = "'Patrick Hand', cursive";
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  let boil = 0; // đổi 6 lần/giây → nét "sôi" như phác tay, tất định theo t
+  function jr(a, b) { const s = Math.sin(a * 12.9898 + b * 78.233 + boil * 37.719) * 43758.5453; return s - Math.floor(s) - 0.5; }
+  function sk(x1, y1, x2, y2, w = 5, col = PAL.ink, k = 1) { // nét phác: 2 lượt rung nhẹ, vẽ tới phần k
+    if (k <= 0.001) return;
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    for (let p = 0; p < 2; p++) {
+      ctx.lineWidth = p ? w * 0.5 : w;
+      const ox = jr(x1 + p, y1) * 5, oy = jr(y1 + p, x2) * 5, mx = jr(x2, y2 + p) * 8;
+      ctx.beginPath(); ctx.moveTo(x1 + ox, y1 + oy);
+      const ex = x1 + (x2 - x1) * k, ey = y1 + (y2 - y1) * k;
+      ctx.quadraticCurveTo((x1 + ex) / 2 + mx, (y1 + ey) / 2 - mx, ex + jr(ex, p) * 4, ey + jr(ey, p) * 4); ctx.stroke();
+    }
+  }
+  function hatch(x, y, w, h, gap = 16) { ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); for (let i = -h; i < w; i += gap) sk(x + i, y + h, x + i + h, y, 2, PAL.hatch); ctx.restore(); }
+  function tag(cx, cy, rot, price, sub, k, crossK, big) {
+    if (k <= 0) return;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(k, k);
+    const w = big ? 520 : 400, h = big ? 250 : 200;
+    hatch(-w / 2 + 18, -h / 2 + 18, w, h); // bóng gạch chéo lệch xuống phải
+    ctx.fillStyle = PAL.bg; ctx.fillRect(-w / 2, -h / 2, w, h);
+    sk(-w / 2, -h / 2, w / 2, -h / 2, 6); sk(w / 2, -h / 2, w / 2, h / 2, 6); sk(w / 2, h / 2, -w / 2, h / 2, 6); sk(-w / 2, h / 2, -w / 2, -h / 2, 6);
+    ctx.beginPath(); ctx.arc(-w / 2 + 34, -h / 2 + 34, 12, 0, 7); ctx.lineWidth = 5; ctx.strokeStyle = PAL.ink; ctx.stroke();
+    ctx.fillStyle = big ? PAL.red : PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${PAL.tw} ${big ? 150 : 120}px ${PAL.title}`;
+    ctx.fillText(price, 0, -6);
+    ctx.fillStyle = PAL.ink; ctx.font = `400 ${big ? 46 : 40}px ${NOTE}`; ctx.fillText(sub, 0, h / 2 - 34);
+    if (crossK > 0) { sk(-w / 2 + 30, 30, w / 2 - 30, -50, 14, PAL.red, crossK); sk(-w / 2 + 30, -50, w / 2 - 30, 30, 14, PAL.red, V.clamp(crossK * 2 - 1, 0, 1)); }
+    ctx.restore();
+  }
+  function puppet(t) { // đầu người nhìn nghiêng bị giật dây — mô-típ cố định của mẫu
+    const sw = Math.sin(t * 1.6) * 0.05;
+    ctx.save(); ctx.translate(540, 690); ctx.rotate(sw);
+    sk(-230, -250, 230, -250, 10); sk(0, -310, 0, -190, 10); // tay cầm dây (thanh chữ thập)
+    for (const [x, y] of [[-200, -250], [0, -190], [200, -250]]) sk(x, y, x * 0.4, 40, 3, PAL.ink);
+    ctx.restore();
+    ctx.save(); ctx.translate(540 + sw * 300, 800); ctx.fillStyle = PAL.ink;
+    ctx.beginPath(); ctx.moveTo(-90, 160); ctx.bezierCurveTo(-120, 60, -130, -80, -20, -110); ctx.bezierCurveTo(80, -130, 140, -40, 110, 20);
+    ctx.lineTo(140, 60); ctx.lineTo(105, 70); ctx.bezierCurveTo(110, 110, 80, 120, 50, 115); ctx.lineTo(40, 160); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = PAL.bg; ctx.beginPath(); ctx.arc(55, -10, 13, 0, 7); ctx.fill(); // mắt rỗng
+    ctx.restore();
+  }
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`${PAL.tw} 150px ${PAL.title}`, `800 48px ${BODY}`, `400 46px ${NOTE}`]); },
+    render(t) {
+      boil = Math.floor(t * 6);
+      ctx.fillStyle = PAL.bg; ctx.fillRect(0, 0, 1080, 1920);
+      // hạt giấy tĩnh + chấm tram (biến thể c)
+      ctx.fillStyle = PAL.grain; for (let i = 0; i < 900; i++) { const x = (i * 467) % 1080, y = (i * 829) % 1920; ctx.fillRect(x, y, 2 + (i % 3), 2); }
+      if (PAL.dots) { ctx.fillStyle = 'rgba(0,0,0,.08)'; for (let y = 10; y < 1920; y += 22) for (let x = (y / 22 % 2) * 11; x < 1080; x += 22) { ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); } }
+      // cao trào: đèn soi thu hẹp (viền tối)
+      puppet(t);
+      // tiêu đề: tên chiêu in hoa + gạch đỏ
+      const k = E.outBack(V.prog(t, 0, 0.45));
+      ctx.save(); ctx.translate(540, 190); ctx.scale(k, k);
+      ctx.fillStyle = PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `${PAL.tw} 150px ${PAL.title}`;
+      const fk = Math.min(1, 980 / ctx.measureText('CHIÊU NEO GIÁ').width); ctx.scale(fk, fk);
+      ctx.fillText('CHIÊU NEO GIÁ', 0, 0);
+      ctx.restore();
+      sk(150, 225, 930, 210, 12, PAL.red, E.outCubic(V.prog(t, 0.3, 0.35)));
+      ctx.globalAlpha = V.prog(t, 0.45, 0.25); ctx.fillStyle = PAL.ink; ctx.font = `800 48px ${BODY}`; ctx.textAlign = 'center';
+      ctx.fillText('Người bán dắt mũi bạn thế nào?', 540, 300); ctx.globalAlpha = 1;
+      // bước 1: giá "gốc" bị gạch, bước 2: giá "khuyến mãi", bước 3: giá chỗ khác
+      const hide = 1 - V.prog(t, 6.5, 0.3);
+      ctx.globalAlpha = hide;
+      tag(320, 1030, -0.07, '990K', 'giá gốc (bịa ra)', E.outBack(V.prog(t, 1.2, 0.35)), E.outCubic(V.prog(t, 1.75, 0.4)), false);
+      tag(720, 1250, 0.05, '490K', 'chỉ hôm nay!', E.outBack(V.prog(t, 2.5, 0.35)), 0, true);
+      // bong bóng nghĩ
+      const nb = V.prog(t, 3.0, 0.3) * (1 - V.prog(t, 4.6, 0.3));
+      if (nb > 0) { ctx.globalAlpha = nb * hide; ctx.fillStyle = PAL.ink; ctx.font = `400 64px ${NOTE}`; ctx.textAlign = 'left'; ctx.fillText('"Rẻ quá, mua liền!"', 120, 1500); }
+      ctx.globalAlpha = hide;
+      tag(300, 1590, -0.04, '450K', 'chỗ khác bán', E.outBack(V.prog(t, 3.9, 0.35)), 0, false);
+      sk(470, 1560, 590, 1400, 6, PAL.red, E.outCubic(V.prog(t, 4.3, 0.3)));
+      ctx.globalAlpha = 1;
+      // cao trào: con dấu đỏ đập + đèn soi
+      const st = V.prog(t, 5.1, 0.25);
+      if (st > 0) {
+        const vg = ctx.createRadialGradient(540, 1150, 200, 540, 1150, 1100 - 300 * E.outCubic(V.prog(t, 5.1, 0.8)));
+        vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, VARIANT === 'b' ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.45)');
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, 1080, 1920);
+        const sc = 1.6 - 0.6 * E.outCubic(st);
+        ctx.save(); ctx.translate(540, 1150); ctx.rotate(-0.12); ctx.scale(sc, sc); ctx.globalAlpha = st * (1 - V.prog(t, 6.5, 0.3));
+        ctx.fillStyle = PAL.bg; ctx.globalAlpha *= 0.92; ctx.fillRect(-400, -120, 800, 240); ctx.globalAlpha /= 0.92;
+        ctx.strokeStyle = PAL.red; ctx.lineWidth = 14; ctx.strokeRect(-400, -120, 800, 240); ctx.lineWidth = 5; ctx.strokeRect(-380, -100, 760, 200);
+        ctx.fillStyle = PAL.red; ctx.font = `${PAL.tw} 120px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sf = Math.min(1, 720 / ctx.measureText('BẠN ĐÃ BỊ NEO').width); ctx.scale(sf, sf); ctx.fillText('BẠN ĐÃ BỊ NEO', 0, 6);
+        ctx.restore();
+      }
+      // kết: cách nhận ra
+      const e = E.outCubic(V.prog(t, 6.7, 0.4));
+      if (e > 0) {
+        ctx.globalAlpha = e; ctx.fillStyle = PAL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.font = `${PAL.tw} 84px ${PAL.title}`; ctx.fillText('CÁCH NHẬN RA', 110, 1130);
+        ctx.font = `800 52px ${BODY}`;
+        ['So giá ở 2 nơi trước khi mua', 'Bỏ qua con số bị gạch', 'Hỏi: mình có cần nó không?'].forEach((s, i) => {
+          const a = V.prog(t, 6.85 + i * 0.2, 0.25); ctx.globalAlpha = a * e;
+          ctx.strokeStyle = PAL.ink; ctx.lineWidth = 5; ctx.strokeRect(110, 1210 + i * 110, 52, 52);
+          if (a > 0.6) sk(118, 1240 + i * 110, 136, 1256 + i * 110, 8, PAL.red), sk(136, 1256 + i * 110, 172, 1200 + i * 110, 8, PAL.red);
+          ctx.fillStyle = PAL.ink; ctx.fillText(s, 190, 1256 + i * 110);
+        });
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = PAL.ink; ctx.globalAlpha = 0.6; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'center'; ctx.fillText('Giá trong video là số minh hoạ', 540, 1860); ctx.globalAlpha = 1;
+    },
+  });
+</script>
+</body>
+</html>
