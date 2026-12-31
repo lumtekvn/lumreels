@@ -14,6 +14,7 @@ import { slimAuthoring } from '../../generator/prompt.mjs';
 import { checkPair } from '../../scripts/guidance-en.mjs';
 import { listTemplates } from '../../packs/registry.mjs';
 import { BEATS } from '../../scripts/explainer-keyframes.mjs';
+import { hubTextIssues } from '../../packs/hub.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const rd = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -53,6 +54,8 @@ for (const id of NEW_IDS) {
   const vi = rd(vf), en = rd(ef);
   const lg = lintGuidance(vi);
   ok(lg.errors.length === 0, `${id}: guidance VI qua lint gói`, lg.errors.join('; '));
+  const hv = hubTextIssues(vi, `${id}.md`), he = hubTextIssues(en, `${id}.md`);
+  ok(!hv.errors.length && !he.errors.length, `${id}: guidance VI + EN qua luật Hub (viral-check)`, [...hv.errors, ...he.errors].join('; '));
   ok(/^category: explainer$/m.test(vi) && /^category: explainer$/m.test(en), `${id}: guidance khai category: explainer`);
   const fmTitle = (vi.match(/^title:\s*(.+)$/m) || [])[1]?.trim();
   const enTitle = (en.match(/^title:\s*(.+)$/m) || [])[1]?.trim();
