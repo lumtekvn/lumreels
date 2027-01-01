@@ -112,7 +112,7 @@
         ctx.save(); ctx.translate(540, 1150); ctx.rotate(-0.12); ctx.scale(sc, sc); ctx.globalAlpha = st * (1 - V.prog(t, 6.5, 0.3));
         ctx.fillStyle = PAL.bg; ctx.globalAlpha *= 0.92; ctx.fillRect(-400, -120, 800, 240); ctx.globalAlpha /= 0.92;
         ctx.strokeStyle = PAL.red; ctx.lineWidth = 14; ctx.strokeRect(-400, -120, 800, 240); ctx.lineWidth = 5; ctx.strokeRect(-380, -100, 760, 200);
-        ctx.fillStyle = PAL.red; ctx.font = `${PAL.tw} 120px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sf = Math.min(1, 720 / ctx.measureText('BẠN ĐÃ BỊ NEO').width); ctx.scale(sf, sf); ctx.fillText('BẠN ĐÃ BỊ NEO', 0, 6);
+        ctx.fillStyle = PAL.red; ctx.font = `${PAL.tw} 120px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sf = Math.min(1, 640 / ctx.measureText('BẠN ĐÃ BỊ NEO').width); ctx.scale(sf, sf); ctx.fillText('BẠN ĐÃ BỊ NEO', 0, 6);
         ctx.restore();
       }
       // kết: cách nhận ra
