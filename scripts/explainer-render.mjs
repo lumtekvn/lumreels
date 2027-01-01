@@ -32,7 +32,7 @@ for (const id of ids) {
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   if (!r.ok) { console.error(`${id}: LỖI ${(r.errors || []).join('; ')}`); process.exitCode = 1; continue; }
   const p = await probe(out);
-  const v = p?.streams?.find((s) => s.codec_type === 'video');
-  console.log(`${id}: ${out} · ${v?.width}x${v?.height} ${v?.r_frame_rate} · ${Number(p?.format?.duration).toFixed(2)}s · audio=${p?.streams?.some((s) => s.codec_type === 'audio')} · render ${secs}s`);
+  const v = p?.streams?.find((s) => s.width), a = p?.streams?.find((s) => !s.width && s.codec_name);
+  console.log(`${id}: ${out} · ${v?.width}x${v?.height} ${v?.r_frame_rate} · ${Number(p?.format?.duration).toFixed(2)}s · tiếng ${a ? a.codec_name : "không"} · render ${secs}s`);
   fs.rmSync(dir, { recursive: true, force: true });
 }
