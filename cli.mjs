@@ -127,7 +127,7 @@ function usage() {
                                   --consent: xác nhận đây là giọng của bạn, hoặc bạn được người đó cho phép dùng.
                                   Lưu ở ~/.lumreels/voices/<id>/ (đổi bằng LUMREELS_VOICES_DIR). Dùng: make … --voice <id>
   voice-rename <id> "Tên"  ·  voice-rm <id>
-  learn <video> --kind template --consent [--name "Tên mẫu"] [--from 0] [--note "đây là video gì"] [--category faceless|ads|multi-style|viet-nam] [--no-test] [--json]
+  learn <video> --kind template --consent [--name "Tên mẫu"] [--from 0] [--note "đây là video gì"] [--category faceless|ads|multi-style|viet-nam|explainer] [--no-test] [--json]
                        tạo mẫu dựng từ 1 video trên máy (mp4/mov/webm, 4 giây – 3 phút, ≤ 200 MB): đo → AI viết guidance
                        → dựng thử 1 lần (chạy khoá) → so với gốc → sửa 1 vòng → nháp. Học PHONG CÁCH, không chép chữ/logo/nhân vật.
                        --consent: xác nhận video này của bạn, hoặc bạn chỉ dùng để học phong cách dựng.
@@ -761,10 +761,10 @@ ${res.warnings.length} cảnh báo âm thanh (xem trên)` : ''}`);
     await publishCmd();
   } else if (cmd === 'templates') {
     const { listTemplates } = await import('./packs/registry.mjs');
-    const list = listTemplates().map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, technique: t.technique, difficulty: t.difficulty, guidance: t.hasGuidance, source: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));
+    const list = listTemplates().map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, technique: t.technique, difficulty: t.difficulty, guidance: t.hasGuidance, source: t.source, ...(t.also?.length ? { also: t.also } : {}), ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));
     const label = { builtin: 'Gốc', local: 'Tự tạo', pack: 'Cộng đồng' };
     if (opt.json) out(list);
-    else for (const t of list) console.log(`${t.id} ${t.guidance ? '✓' : ' '} ${(label[t.source] || t.source).padEnd(9)} [${t.category}] ${t.name}`);
+    else for (const t of list) console.log(`${t.id} ${t.guidance ? '✓' : ' '} ${(label[t.source] || t.source).padEnd(9)} [${[t.category, ...(t.also || [])].join('+')}] ${t.name}`);
   } else usage();
 } catch (e) {
   console.error('Lỗi: ' + e.message);

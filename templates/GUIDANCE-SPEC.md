@@ -7,7 +7,7 @@ Người đọc file này là **AI dựng cảnh**: nó nhận nội dung mới 
 - Video tham chiếu của chính mày (tự quay, tự dựng, hoặc video mày có quyền dùng), tách khung bằng `python tools/fetch_refs.py` (xem README, mục "Thêm mẫu mới"). Thư mục `templates/ref/` chỉ nằm trên máy mày, không đưa lên repo.
 - `templates/ref/<id>/sheet.jpg`: lưới 4x4, 16 khung, cách nhau 0,5 giây, đọc trái→phải, trên→dưới (khung 1 = 0,0s, khung 16 = 7,5s).
 - `templates/ref/<id>/frames/f_01..16.jpg`: từng khung to hơn, mở khi cần xem chi tiết (chữ nhỏ, hoạ tiết, chuyển cảnh).
-- `templates/catalog.json`: tên phong cách, nhóm (faceless / ads / multi-style).
+- `templates/catalog.json`: tên phong cách, nhóm (faceless / ads / multi-style / viet-nam / explainer). Mẫu cũ hợp nhóm khác thì thêm `also: ["explainer"]` trong catalog (không đổi `category`).
 - Không nghe được audio: phần âm thanh suy ra từ hình + mô tả, ghi rõ là "đề xuất".
 
 ## Luật viết
@@ -24,7 +24,7 @@ Người đọc file này là **AI dựng cảnh**: nó nhận nội dung mới 
 ---
 id: "009"
 title: Biểu đồ lãi kép tăng dần   # tên phong cách = name trong catalog.json
-category: faceless            # faceless | ads | multi-style
+category: faceless            # faceless | ads | multi-style | viet-nam | explainer
 genre: tài chính cá nhân
 technique: [svg, dom]         # svg | dom | canvas2d | webgl-shader | three
 difficulty: 2                 # 1 dễ (2D phẳng) … 5 khó (3D + shader + nhân vật diễn)

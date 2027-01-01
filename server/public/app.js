@@ -6,7 +6,7 @@
   const t = (k, v) => I.t(k, v);
   const status = (s) => (['scheduled', 'queued', 'generating', 'waiting_agent', 'previewing', 'rendering', 'done', 'error'].includes(s) ? t('st.' + s) : s);
   const RUNNING = ['queued', 'generating', 'previewing', 'rendering'];
-  const CATS = ['faceless', 'ads', 'multi-style', 'viet-nam'];
+  const CATS = ['faceless', 'ads', 'multi-style', 'viet-nam', 'explainer'];
   const catName = (c) => (CATS.includes(c) ? t('cat.' + c) : c);
   // Tên / mô tả / thể loại mẫu theo ngôn ngữ giao diện: EN dùng name_en, blurb_en, genre_en (catalog.json), thiếu thì bản Việt.
   const loc = (x, k) => (I.lang === 'en' && x?.[k + '_en']) || x?.[k] || '';
@@ -251,7 +251,7 @@
     }
     const q = $('#q').value.trim().toLowerCase();
     const readyOnly = $('#readyOnly').checked;
-    const list = templates.filter((x) => (!cat || x.category === cat) && (!srcFilter || srcOf(x) === srcFilter) && (!readyOnly || x.hasGuidance) &&
+    const list = templates.filter((x) => (!cat || x.category === cat || (x.also || []).includes(cat)) && (!srcFilter || srcOf(x) === srcFilter) && (!readyOnly || x.hasGuidance) &&
       (!q || `${x.name} ${x.genre} ${x.blurb} ${x.name_en || ''} ${x.genre_en || ''} ${x.blurb_en || ''}`.toLowerCase().includes(q) || String(x.id).includes(q)));
     const ready = templates.filter((x) => x.hasGuidance).length;
     $('#tplCount').textContent = t('pick.count', { ready, total: templates.length });

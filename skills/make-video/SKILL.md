@@ -36,7 +36,7 @@ If the user gave enough to start, start. Do not interrogate.
 
 ## 2. Pick a style
 
-1. `list_templates` with a `query` or `category` (`faceless` explainers, `ads` products/apps/promos, `multi-style` mixed media, `viet-nam` Vietnamese culture). Search words in English work: built-in styles carry `nameEn`, `descEn`, `genreEn`.
+1. `list_templates` with a `query` or `category` (`faceless` explainers, `ads` products/apps/promos, `multi-style` mixed media, `viet-nam` Vietnamese culture, `explainer` maps, data races, diagrams and cutaways; some older styles also carry `also: ["explainer"]` and match this filter too). Search words in English work: built-in styles carry `nameEn`, `descEn`, `genreEn`.
 2. Prefer `ready: true` styles. Match mood and topic, not just keywords. Lower `difficulty` renders faster and fails less.
 3. If the user did not choose, pick one and say why in one line (for example: "Style 009, a bold numbers explainer, fits a savings tip"). Offer 2 alternatives by id and English name.
 4. Several styles at once: `create_video` with `templateIds` (up to 12), same text, one video per style.

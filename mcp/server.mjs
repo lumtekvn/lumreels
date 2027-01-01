@@ -99,20 +99,20 @@ server.registerTool('list_templates', {
   title: 'List video styles',
   description: [
     'List the video styles (templates) you can make a video in: 160+ built-in styles plus any installed .lumpack packs. Start here.',
-    'Each item: id (the reference to pass to get_template / create_video), name, category, genre, short desc, difficulty 1–5, technique, narration, source.',
+    'Each item: id (the reference to pass to get_template / create_video), name, category, genre, short desc, difficulty 1–5, technique, narration, source, and also (extra groups a style belongs to; the category filter matches them too).',
     'Built-in ids are 3 digits ("009"); pack items look like "author.pack-name/slug" (source "pack" = community, "local" = made by the user) and always run in locked mode.',
     'Built-in styles also carry nameEn / descEn / genreEn (English name, description, genre); name and desc are Vietnamese.',
     'Filter by category, source or a keyword that matches either language. Example: {"category":"ads","query":"app"} or {"query":"pixel"}.',
   ].join(' '),
   inputSchema: {
-    category: z.enum(['faceless', 'ads', 'multi-style', 'viet-nam']).optional(), query: z.string().max(100).optional(),
+    category: z.enum(['faceless', 'ads', 'multi-style', 'viet-nam', 'explainer']).optional(), query: z.string().max(100).optional(),
     source: z.enum(['builtin', 'local', 'pack']).optional().describe('builtin = ships with LumReels, local = made by the user, pack = installed community pack'),
   },
 }, async ({ category, query, source }) => {
   const q = (query || '').toLowerCase();
   const list = listTemplates()
-    .filter((t) => (!category || t.category === category) && (!source || t.source === source) && (!q || `${t.ref} ${t.name} ${t.genre} ${t.blurb || ''} ${t.name_en || ''} ${t.genre_en || ''} ${t.blurb_en || ''}`.toLowerCase().includes(q)))
-    .map((t) => ({ id: t.ref, name: t.name, category: t.category, genre: t.genre, desc: t.blurb || '', ready: t.hasGuidance, hasEn: !!t.hasEn,
+    .filter((t) => (!category || t.category === category || (t.also || []).includes(category)) && (!source || t.source === source) && (!q || `${t.ref} ${t.name} ${t.genre} ${t.blurb || ''} ${t.name_en || ''} ${t.genre_en || ''} ${t.blurb_en || ''}`.toLowerCase().includes(q)))
+    .map((t) => ({ id: t.ref, name: t.name, category: t.category, ...(t.also?.length ? { also: t.also } : {}), genre: t.genre, desc: t.blurb || '', ready: t.hasGuidance, hasEn: !!t.hasEn,
       ...(t.name_en ? { nameEn: t.name_en } : {}), ...(t.blurb_en ? { descEn: t.blurb_en } : {}), ...(t.genre_en ? { genreEn: t.genre_en } : {}),
       difficulty: t.difficulty, technique: t.technique, narration: t.narration, source: t.source, ...(t.packId ? { packId: t.packId } : {}), restricted: t.restricted }));
   return { content: [json({ count: list.length, templates: list })] };

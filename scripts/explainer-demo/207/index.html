@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 207 · Thang so sánh kích thước · cảnh demo cho keyframe.
+     Nguồn chiều cao: Wikipedia (tra 2026) — hươu cao cổ đực ~5,5 m; cá voi xanh dài ~30 m; tượng Nữ thần Tự do kể cả bệ 93 m;
+     tháp Eiffel 330 m; Burj Khalifa 828 m; Everest 8.849 m (đo 2020). Người 1,7 m là số minh hoạ. -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = trời ngày, b = đêm sao, c = giấy cổ điển
+  const PAL = {
+    a: { sky: '#BDE3FF', sky2: '#FFF6E5', ground: '#6BBF59', ink: '#1D2B3A', obj: '#1D2B3A', acc: '#FF6B35', snow: '#FFFFFF', stars: false, title: "'Anton', sans-serif" },
+    b: { sky: '#0B1026', sky2: '#2A2F5A', ground: '#1F3B2D', ink: '#F4F1FF', obj: '#E8E6F5', acc: '#FFD166', snow: '#FFFFFF', stars: true, title: "'Anton', sans-serif" },
+    c: { sky: '#F4E9D8', sky2: '#EADBC2', ground: '#C9B79C', ink: '#2E2A24', obj: '#2E2A24', acc: '#D1495B', snow: '#F4E9D8', stars: false, title: "'Alfa Slab One', serif" },
+  }[VARIANT];
+  const BODY = "'Be Vietnam Pro', sans-serif";
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  // h: chiều cao (m), x: vị trí tâm (m), w: rộng (m)
+  const OBJ = [
+    { k: 'human', n: 'Bạn', h: 1.7, x: 0, w: 0.5 },
+    { k: 'giraffe', n: 'Hươu cao cổ', h: 5.5, x: 2.1, w: 3 },
+    { k: 'whale', n: 'Cá voi xanh (dựng đứng)', h: 30, x: 7.6, w: 7 },
+    { k: 'statue', n: 'Tượng Nữ thần Tự do', h: 93, x: 34.6, w: 45 },
+    { k: 'eiffel', n: 'Tháp Eiffel', h: 330, x: 124.6, w: 125 },
+    { k: 'burj', n: 'Burj Khalifa', h: 828, x: 242, w: 90 },
+    { k: 'everest', n: 'Đỉnh Everest', h: 8849, x: 4800, w: 9000 },
+  ];
+  const T = [0, 1.0, 1.9, 2.8, 3.7, 4.6, 5.5]; // mốc chuyển sang vật i
+  const MOVE = 0.7, PEAK = 6.2, END = 6.8, GY = 1560, FILL = 880;
+  const fmt = (m) => m >= 100 ? `${V.fmtNum ? V.fmtNum(m) : m} m` : `${String(m).replace('.', ',')} m`;
+  function cam(t) {
+    let i = 0; while (i < T.length - 1 && t >= T[i + 1]) i++;
+    const a = OBJ[Math.max(0, i - 1)], b = OBJ[i], p = i === 0 ? 1 : E.inOutCubic(V.prog(t, T[i], MOVE));
+    const la = Math.log(FILL / a.h), lb = Math.log(FILL / b.h), s = Math.exp(la + (lb - la) * p);
+    const fx = (o) => o.x - o.w * 0.1; // vật đang xét lệch phải, vật trước nằm bên trái để so
+    return { s, cx: fx(a) + (fx(b) - fx(a)) * p, i };
+  }
+  function shape(o, X, s) { // vẽ bóng đặc, gốc ở mặt đất
+    const H = o.h * s, W = o.w * s; ctx.fillStyle = PAL.obj; ctx.beginPath();
+    if (o.k === 'human') { ctx.arc(X, GY - H * 0.89, H * 0.11, 0, 7); ctx.fill(); ctx.beginPath(); const bw = H * 0.26; ctx.moveTo(X - bw / 2, GY); ctx.lineTo(X - bw / 2, GY - H * 0.62); ctx.quadraticCurveTo(X - bw / 2, GY - H * 0.76, X, GY - H * 0.76); ctx.quadraticCurveTo(X + bw / 2, GY - H * 0.76, X + bw / 2, GY - H * 0.62); ctx.lineTo(X + bw / 2, GY); }
+    else if (o.k === 'giraffe') { const u = H / 10; ctx.moveTo(X - 2.2 * u, GY); ctx.lineTo(X - 2 * u, GY - 5 * u); ctx.lineTo(X + 1.6 * u, GY - 5.4 * u); ctx.lineTo(X + 2.2 * u, GY - 9.2 * u); ctx.lineTo(X + 3.6 * u, GY - 9 * u); ctx.lineTo(X + 3.4 * u, GY - 8.4 * u); ctx.lineTo(X + 2.8 * u, GY - 8.4 * u); ctx.lineTo(X + 2.5 * u, GY - 5 * u); ctx.lineTo(X + 2.2 * u, GY); ctx.lineTo(X + 1.6 * u, GY); ctx.lineTo(X + 1.5 * u, GY - 3.6 * u); ctx.lineTo(X - 1.4 * u, GY - 3.6 * u); ctx.lineTo(X - 1.5 * u, GY); }
+    else if (o.k === 'whale') { // dựng đứng: đầu trên, vây ngực 2 bên, cuống đuôi thon, đuôi chẻ chạm đất
+      const bw = H * 0.09, y = (f) => GY - H * f;
+      ctx.moveTo(X, y(1)); ctx.quadraticCurveTo(X + bw * 1.05, y(1), X + bw, y(0.82)); ctx.lineTo(X + bw * 0.9, y(0.5));
+      ctx.quadraticCurveTo(X + bw * 0.6, y(0.24), X + bw * 0.16, y(0.1));
+      ctx.quadraticCurveTo(X + bw * 0.9, y(0.085), X + bw * 1.25, y(0)); ctx.quadraticCurveTo(X + bw * 0.55, y(0.01), X, y(0.04));
+      ctx.quadraticCurveTo(X - bw * 0.55, y(0.01), X - bw * 1.25, y(0)); ctx.quadraticCurveTo(X - bw * 0.9, y(0.085), X - bw * 0.16, y(0.1));
+      ctx.quadraticCurveTo(X - bw * 0.6, y(0.24), X - bw * 0.9, y(0.5)); ctx.lineTo(X - bw, y(0.82)); ctx.quadraticCurveTo(X - bw * 1.05, y(1), X, y(1)); ctx.fill();
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(X + sd * bw * 0.9, y(0.73)); ctx.quadraticCurveTo(X + sd * bw * 1.9, y(0.66), X + sd * bw * 2.1, y(0.55)); ctx.quadraticCurveTo(X + sd * bw * 1.4, y(0.6), X + sd * bw * 0.88, y(0.64)); ctx.fill(); }
+      ctx.fillStyle = PAL.sky2; ctx.beginPath(); ctx.arc(X + bw * 0.45, y(0.87), Math.max(1, bw * 0.1), 0, 7); ctx.fill(); ctx.beginPath(); }
+    else if (o.k === 'statue') { // 93 m gồm nền + bệ (~50%) và tượng: áo choàng, vương miện gai, tay phải giơ đuốc, tay trái ôm phiến đá
+      const y = (f) => GY - H * f;
+      ctx.moveTo(X - W * 0.5, y(0)); ctx.lineTo(X + W * 0.5, y(0)); ctx.lineTo(X + W * 0.44, y(0.12)); ctx.lineTo(X - W * 0.44, y(0.12)); ctx.closePath(); // nền nhiều cạnh
+      ctx.moveTo(X - W * 0.24, y(0.12)); ctx.lineTo(X + W * 0.24, y(0.12)); ctx.lineTo(X + W * 0.17, y(0.44)); ctx.lineTo(X + W * 0.2, y(0.46)); ctx.lineTo(X + W * 0.2, y(0.5)); ctx.lineTo(X - W * 0.2, y(0.5)); ctx.lineTo(X - W * 0.2, y(0.46)); ctx.lineTo(X - W * 0.17, y(0.44)); ctx.closePath(); // bệ thon + gờ
+      ctx.moveTo(X - W * 0.13, y(0.5)); ctx.lineTo(X + W * 0.14, y(0.5)); ctx.quadraticCurveTo(X + W * 0.1, y(0.66), X + W * 0.08, y(0.79)); ctx.lineTo(X - W * 0.08, y(0.79)); ctx.quadraticCurveTo(X - W * 0.11, y(0.66), X - W * 0.13, y(0.5)); ctx.closePath(); // áo choàng
+      ctx.moveTo(X + W * 0.04, y(0.84)); ctx.arc(X, y(0.835), H * 0.028, 0, 7); // đầu
+      ctx.moveTo(X + W * 0.05, y(0.78)); ctx.lineTo(X + W * 0.09, y(0.78)); ctx.lineTo(X + W * 0.115, y(0.93)); ctx.lineTo(X + W * 0.085, y(0.935)); ctx.closePath(); // tay giơ
+      ctx.moveTo(X + W * 0.075, y(0.935)); ctx.lineTo(X + W * 0.13, y(0.935)); ctx.lineTo(X + W * 0.12, y(0.955)); ctx.lineTo(X + W * 0.085, y(0.955)); ctx.closePath(); // cán đuốc
+      ctx.moveTo(X + W * 0.102, y(1)); ctx.quadraticCurveTo(X + W * 0.14, y(0.97), X + W * 0.115, y(0.955)); ctx.lineTo(X + W * 0.09, y(0.955)); ctx.quadraticCurveTo(X + W * 0.075, y(0.975), X + W * 0.102, y(1)); // ngọn lửa
+      ctx.moveTo(X - W * 0.1, y(0.62)); ctx.lineTo(X - W * 0.02, y(0.65)); ctx.lineTo(X - W * 0.035, y(0.72)); ctx.lineTo(X - W * 0.115, y(0.69)); ctx.closePath(); // phiến đá
+      ctx.fill(); ctx.beginPath();
+      for (let r = 0; r < 7; r++) { const a = -Math.PI + 0.25 + r * (Math.PI - 0.5) / 6, cx = X, cy = y(0.845), r0 = H * 0.026, r1 = H * 0.055; // vương miện 7 gai
+        ctx.moveTo(cx + Math.cos(a - 0.09) * r0, cy + Math.sin(a - 0.09) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a + 0.09) * r0, cy + Math.sin(a + 0.09) * r0); }
+    }
+    else if (o.k === 'eiffel') { ctx.moveTo(X - W / 2, GY); ctx.quadraticCurveTo(X - W * 0.12, GY - H * 0.45, X - W * 0.02, GY - H); ctx.lineTo(X + W * 0.02, GY - H); ctx.quadraticCurveTo(X + W * 0.12, GY - H * 0.45, X + W / 2, GY); ctx.lineTo(X + W * 0.25, GY); ctx.quadraticCurveTo(X, GY - H * 0.2, X - W * 0.25, GY); }
+    else if (o.k === 'burj') { const st = [[0.5, 0.25], [0.36, 0.5], [0.24, 0.7], [0.14, 0.85], [0.06, 0.95]]; let y0 = GY; for (const [ww, hh] of st) { ctx.rect(X - W * ww / 2, GY - H * hh, W * ww, y0 - (GY - H * hh)); y0 = GY - H * hh; } ctx.rect(X - W * 0.01, GY - H, W * 0.02, H * 0.05); }
+    else { ctx.moveTo(X - W / 2, GY); ctx.lineTo(X - W * 0.18, GY - H * 0.6); ctx.lineTo(X - W * 0.1, GY - H * 0.55); ctx.lineTo(X, GY - H); ctx.lineTo(X + W * 0.14, GY - H * 0.66); ctx.lineTo(X + W * 0.2, GY - H * 0.7); ctx.lineTo(X + W / 2, GY); ctx.fill();
+      ctx.fillStyle = PAL.snow; ctx.beginPath(); ctx.moveTo(X - W * 0.07, GY - H * 0.78); ctx.lineTo(X, GY - H); ctx.lineTo(X + W * 0.08, GY - H * 0.8); ctx.lineTo(X + W * 0.03, GY - H * 0.83); ctx.lineTo(X - W * 0.02, GY - H * 0.76); }
+    ctx.fill();
+  }
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`400 120px ${PAL.title}`, `800 44px ${BODY}`, `600 28px ${BODY}`]); },
+    render(t) {
+      const g = ctx.createLinearGradient(0, 0, 0, GY); g.addColorStop(0, PAL.sky); g.addColorStop(1, PAL.sky2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+      if (PAL.stars) { ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 120; i++) { const x = (i * 397) % 1080, y = (i * 739) % 1400; ctx.fillRect(x, y, 3, 3); } }
+      const { s, cx, i: cur } = cam(t);
+      // vật thể (từ xa đến gần để Everest nằm sau)
+      for (let j = OBJ.length - 1; j >= 0; j--) {
+        const o = OBJ[j], X = 540 + (o.x - cx) * s, a = j === 0 ? 1 : V.prog(t, T[j] - 0.1, 0.3) * V.clamp((1350 - o.h * s) / 250, 0, 1); // vật mới chỉ hiện khi camera đã lùi đủ (cao < 1.100 px), không phủ kín khung
+        if (a <= 0 || X + o.w * s < -200 || X - o.w * s > 1300) continue;
+        ctx.globalAlpha = a; shape(o, X, s); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = PAL.ground; ctx.fillRect(0, GY, 1080, 1920 - GY);
+      // nhãn (tên + chiều cao) trên đỉnh, chỉ khi đủ to; nhãn vật cũ ẩn nếu sát nhãn vật đang xét
+      const curLx = V.clamp(540 + (OBJ[cur].x - cx) * s, 230, 850);
+      for (let j = 0; j < OBJ.length; j++) {
+        const o = OBJ[j], X = 540 + (o.x - cx) * s, H = o.h * s;
+        const a = (j === 0 ? 1 : V.prog(t, T[j] + 0.2, 0.3)) * V.clamp((H - 30) / 40, 0, 1) * V.clamp((1350 - H) / 250, 0, 1) * (t > END ? 0.25 : 1);
+        if (a <= 0 || X < -100 || X > 1180) continue;
+        if (j !== cur && (j !== cur - 1 || Math.abs(V.clamp(X, 230, 850) - curLx) < 330)) continue; // chỉ giữ nhãn vật ngay trước để so
+        let lxFix = 0;
+        const ly = Math.max(420, GY - H - 30), lx = V.clamp(X, 230, 850);
+        ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        { // mọi nhãn có nền màu trời: không chìm vào hình bóng khi vật còn to hơn khung lúc camera đang lùi
+          const big = j === cur; ctx.font = `800 ${big ? 40 : 30}px ${BODY}`; const nw = ctx.measureText(o.n).width;
+          ctx.font = `400 ${big ? 92 : 56}px ${PAL.title}`; const bw = Math.max(nw, ctx.measureText(fmt(o.h)).width) + 40, bh = big ? 160 : 104;
+          const cx0 = V.clamp(lx, 40 + bw / 2, 1040 - bw / 2); lxFix = cx0;
+          ctx.fillStyle = PAL.sky2; ctx.globalAlpha = a * (big ? 0.75 : 0.9); ctx.beginPath(); ctx.roundRect(cx0 - bw / 2, ly - bh + 14, bw, bh, 20); ctx.fill(); ctx.globalAlpha = a;
+        }
+        ctx.fillStyle = PAL.ink; ctx.font = `800 ${j === cur ? 40 : 30}px ${BODY}`; ctx.fillText(o.n, lxFix, ly);
+        ctx.fillStyle = j === cur ? PAL.acc : PAL.ink; ctx.font = `400 ${j === cur ? 92 : 56}px ${PAL.title}`; ctx.fillText(fmt(o.h), lxFix, ly - (j === cur ? 52 : 38));
+        ctx.globalAlpha = 1;
+      }
+      // "bạn ở đây" khi người đã thành chấm
+      const hx = 540 + (0 - cx) * s, hp = V.clamp((40 - OBJ[0].h * s) / 30, 0, 1);
+      if (hp > 0 && hx > 20 && hx < 1060) {
+        ctx.globalAlpha = hp; ctx.strokeStyle = PAL.acc; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(hx, GY - 4, 22 + 6 * Math.sin(t * 8), 0, 7); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hx + 16, GY + 18); ctx.lineTo(hx + 44, GY + 42); ctx.stroke();
+        ctx.fillStyle = VARIANT === 'b' ? PAL.acc : PAL.ink; ctx.font = `800 44px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('bạn ở đây', Math.min(hx + 52, 820), GY + 70); // nằm trên thẻ cao trào (thẻ ở 1.682–1.838) ctx.globalAlpha = 1;
+      }
+      // tiêu đề + thước tỉ lệ
+      ctx.fillStyle = PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = V.prog(t, 0, 0.3); ctx.font = `400 104px ${PAL.title}`; ctx.save(); ctx.translate(540, 190); const tf = Math.min(1, 960 / ctx.measureText('BẠN NHỎ CỠ NÀO?').width); ctx.scale(tf, tf); ctx.fillText('BẠN NHỎ CỠ NÀO?', 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+      // cao trào
+      const pk = E.outBack(V.prog(t, PEAK, 0.35));
+      if (pk > 0) {
+        ctx.save(); ctx.translate(540, 1760); ctx.scale(pk, pk); ctx.fillStyle = PAL.acc; ctx.beginPath(); ctx.roundRect(-440, -78, 880, 156, 78); ctx.fill();
+        ctx.fillStyle = VARIANT === 'b' ? '#0B1026' : '#FFFFFF'; ctx.font = `800 52px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(t > END ? 'Everest ≈ 5.200 lần bạn' : 'Cao gấp ~5.200 lần bạn', 0, 4); ctx.restore();
+      }
+      ctx.fillStyle = PAL.ink; ctx.globalAlpha = 0.65; ctx.font = `600 26px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Nguồn: Wikipedia (tra 2026) · người 1,7 m là số minh hoạ', 540, 1870); ctx.globalAlpha = 1;
+    },
+  });
+</script>
+</body>
+</html>

@@ -114,6 +114,13 @@ ok(tools.length >= 21 && viHits.length === 0, `mô tả + title của ${tools.le
 const MAIN = ['list_templates', 'get_template', 'create_video', 'rewrite_script', 'submit_scene', 'set_audio', 'edit_video', 'add_broll', 'revise_edit', 'cut_long_video', 'build_reels', 'inspect_pack'];
 const noEx = MAIN.filter((n) => !/Example: \{/.test(tools.find((t) => t.name === n)?.description || ''));
 ok(noEx.length === 0, 'tool chính có ví dụ tham số (Example: {...})', noEx.join(','));
+// thêm giá trị vào enum (vd nhóm mẫu mới) vẫn tương thích ngược: giá trị cũ vẫn hợp lệ
+const sameOrWider = (v, w) => {
+  if (JSON.stringify(v) === JSON.stringify(w)) return true;
+  if (!w || !Array.isArray(v.enum) || !Array.isArray(w.enum)) return false;
+  const { enum: ev, ...rv } = v; const { enum: ew, ...rw } = w;
+  return JSON.stringify(rv) === JSON.stringify(rw) && ev.every((x) => ew.includes(x));
+};
 const stripDesc = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k === 'description' || k === 'title' ? undefined : v)));
 let head = null;
 try { head = JSON.parse(execFileSync('git', ['show', 'HEAD:packages/lumreels-mcp/tools.json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).tools; } catch { /* không có git */ }
@@ -121,7 +128,7 @@ if (head) {
   const gone = head.map((t) => t.name).filter((n) => !tools.some((t) => t.name === n));
   ok(gone.length === 0, 'mọi tool của HEAD vẫn còn (tool mới được phép)', gone.join(','));
   const changed = head.filter((h) => { const t = tools.find((x) => x.name === h.name); if (!t) return false; const a = stripDesc(h.inputSchema), b = stripDesc(t.inputSchema);
-    const props = Object.entries(a.properties || {}).some(([k, v]) => JSON.stringify(v) !== JSON.stringify((b.properties || {})[k]));
+    const props = Object.entries(a.properties || {}).some(([k, v]) => !sameOrWider(v, (b.properties || {})[k]));
     const req = (b.required || []).some((k) => !(a.required || []).includes(k));
     return props || req; }).map((h) => h.name);
   ok(changed.length === 0, 'inputSchema tương thích ngược với HEAD (tham số cũ giữ nguyên, không thêm tham số bắt buộc)', changed.join(','));

@@ -32,8 +32,8 @@ const CATALOG = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 't
 // Video ở hero: lấy mã đầu tiên có trong danh sách, không có thì lấy điểm cao nhất.
 const FEATURED = ['017', '001', '007'];
 
-const GROUPS = { faceless: 'Kể chuyện faceless', ads: 'Quảng cáo ngành', 'multi-style': 'Kể chuyện faceless', 'viet-nam': 'Việt Nam hoá' };
-const GROUP_KEY = { faceless: 'faceless', ads: 'ads', 'multi-style': 'faceless', 'viet-nam': 'viet-nam' };
+const GROUPS = { faceless: 'Kể chuyện faceless', ads: 'Quảng cáo ngành', 'multi-style': 'Kể chuyện faceless', 'viet-nam': 'Việt Nam hoá', explainer: 'Giải thích' };
+const GROUP_KEY = { faceless: 'faceless', ads: 'ads', 'multi-style': 'faceless', 'viet-nam': 'viet-nam', explainer: 'explainer' };
 const TECH_LABEL = { '2d': '2D', '3d': '3D', shader: 'Shader' };
 
 // ---------- tiện ích ----------
@@ -118,6 +118,8 @@ function collect() {
     items.push({
       id, name, blurb, score: Number(r.score),
       group: GROUP_KEY[fm.category] || 'faceless',
+      // nhóm phụ (catalog `also`, vd mẫu giải thích cũ vẫn ở nhóm gốc): thẻ lọc thấy ở cả hai nhóm
+      groups: [...new Set([GROUP_KEY[fm.category] || 'faceless', ...(CATALOG[id]?.also || []).map((g) => GROUP_KEY[g]).filter(Boolean)])],
       tech: techTags(fm.technique),
       difficulty: Number(fm.difficulty) || null,
       script, src,
@@ -181,7 +183,7 @@ function V(id) {
 }
 function cardHtml(it, i) {
   const tags = [GROUPS[it.group], ...it.tech.map((t) => TECH_LABEL[t])];
-  return `<li class="card" data-group="${it.group}" data-tech="${it.tech.join(' ')}">
+  return `<li class="card" data-group="${(it.groups || [it.group]).join(' ')}" data-tech="${it.tech.join(' ')}">
   <div class="card-media" data-id="${it.id}">
     <img src="media/${it.id}.webp?v=${V(it.id)}" alt="" width="720" height="1280" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async">
     <video muted loop playsinline preload="none" data-src="media/${it.id}.mp4?v=${V(it.id)}" width="720" height="1280" aria-label="Video mẫu #${it.id}: ${esc(it.name)}"></video>
@@ -199,7 +201,7 @@ function cardHtml(it, i) {
 
 function render(items, featured) {
   const tpl = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-  const count = (k) => items.filter((it) => it.group === k).length;
+  const count = (k) => items.filter((it) => (it.groups || [it.group]).includes(k)).length;
   const techCount = (k) => items.filter((it) => it.tech.includes(k)).length;
   const vars = {
     SITE_URL, GITHUB,
@@ -207,6 +209,7 @@ function render(items, featured) {
     COUNT_FACELESS: String(count('faceless')),
     COUNT_ADS: String(count('ads')),
     COUNT_VN: String(count('viet-nam')),
+    COUNT_EXPLAINER: String(count('explainer')),
     COUNT_2D: String(techCount('2d')),
     COUNT_3D: String(techCount('3d')),
     COUNT_SHADER: String(techCount('shader')),

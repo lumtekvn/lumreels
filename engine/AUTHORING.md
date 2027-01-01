@@ -311,3 +311,9 @@ for (const [x, y, z, w, h, c] of [[0, 4.9, 0, 6, 2, 0xffffff], [-4.9, 1, 0, 3, 4
 scene.environment = pmrem.fromScene(envScene, 0.02).texture;     // 1 lần, không làm lại mỗi khung
 ```
 Đổi màu/vị trí tấm softbox để đổi "ánh phòng" phản chiếu trên vật; nền thật của cảnh vẫn là `scene.background` riêng.
+
+## 12. Bản đồ thế giới dùng chung (`worldmap.js`)
+Mẫu giải thích có bản đồ (vd 201) dùng module này thay vì tự vẽ hay tải dữ liệu. Nạp sau scene.js: `<script src="./lib/runtime/worldmap.js"></script>` → `window.WorldMap`. Dữ liệu tự vẽ tay, thô (sai số vài độ), không gọi mạng, mọi hàm thuần.
+- `WorldMap.grid(step)` → `[{ lon, lat, iso }]` mọi ô đất trên lưới `step` độ (2 mịn, 3 vừa, 4 thô), có cache. Vẽ mỗi ô là 1 chấm/ô vuông.
+- `WorldMap.project(lon, lat, view)` → `[x, y]`, `view = { cx, cy, lon, lat, ppd }` (tâm khung (cx, cy) nhìn vào (lon, lat), ppd = px mỗi độ). `WorldMap.lerpView(a, b, k)` nội suy camera (cỡ theo hàm mũ). `WorldMap.fit(isos, W, H, pad)` ra view vừa một nhóm nước.
+- `WorldMap.name(iso, 'vi'|'en')`, `WorldMap.center(iso)` (chỗ đặt nhãn), `WorldMap.countryAt(lon, lat)`, `WorldMap.ISOS` (~150 mã ISO3 có sẵn). Nước rất nhỏ không có ô: ghim chấm ở toạ độ thật.

@@ -20,7 +20,7 @@ export const LIMITS = {
 export const FRONTMATTER_KEYS = ['id', 'title', 'category', 'genre', 'technique', 'difficulty', 'aspect', 'duration_s', 'narration'];
 /** Khoá tuỳ chọn: 36 guidance gốc (109–144) có thêm `blurb` (mô tả ngắn cho catalog) ngoài 9 khoá của GUIDANCE-SPEC. */
 export const FRONTMATTER_OPTIONAL = ['blurb'];
-export const CATEGORIES = ['faceless', 'ads', 'multi-style', 'viet-nam'];
+export const CATEGORIES = ['faceless', 'ads', 'multi-style', 'viet-nam', 'explainer'];
 export const TECHNIQUES = ['svg', 'dom', 'canvas2d', 'webgl-shader', 'three'];
 export const SECTIONS = ['1. Một câu', '2. Hợp với nội dung nào', '3. Ô nội dung', '4. Phong cách hình', '5. Bố cục', '6. Dòng thời gian',
   '7. Luật chuyển động', '8. Cách dựng bằng code', '9. Âm thanh (đề xuất)', '10. Khi nội dung dài hơn 8 giây', '11. Đừng làm', '12. Tự kiểm'];

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<link rel="stylesheet" href="./lib/fonts/fonts.css" />
+<script src="./lib/vendor/gsap.min.js"></script>
+<script src="./lib/runtime/scene.js"></script>
+<style>
+  html, body { margin:0; width:1080px; height:1920px; overflow:hidden; background:#000; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; }
+  canvas { position:absolute; left:0; top:0; }
+</style>
+</head>
+<body>
+<!-- Mẫu 204 · Nội tạng than phiền · cảnh demo cho keyframe. Lời thoại là minh hoạ vui, không phải lời khuyên y tế, không có số liệu. -->
+<div id="root" data-composition-id="main" data-start="0" data-duration="8" data-fps="30" data-width="1080" data-height="1920">
+  <canvas id="c" width="1080" height="1920"></canvas>
+</div>
+<script>
+  const VARIANT = 'a';
+  // 3 biến thể: a = hồng pastel bên trong cơ thể, b = đêm xanh phát sáng, c = truyện tranh vàng chấm tram
+  const PAL = {
+    a: { bg: '#FFE6E3', bg2: '#FFD3CF', blob: 'rgba(255,170,160,.35)', line: '#3A1F2B', text: '#3A1F2B', bubble: '#FFFFFF', acc: '#E8455A', title: "'Baloo 2', sans-serif", glow: null, dots: false,
+      brain: '#F7A8C4', heart: '#F2545B', stomach: '#F9A66C', liver: '#B8573F' },
+    b: { bg: '#141933', bg2: '#232A52', blob: 'rgba(120,140,255,.10)', line: '#0B0E1F', text: '#F3F1FF', bubble: '#F3F1FF', acc: '#FFD447', title: "'Baloo 2', sans-serif", glow: 'rgba(255,255,255,.35)', dots: false,
+      brain: '#FF9ECF', heart: '#FF5C7A', stomach: '#FFB36B', liver: '#D9735A' },
+    c: { bg: '#FFF1BF', bg2: '#FFE38A', blob: 'rgba(255,255,255,.45)', line: '#1D1A16', text: '#1D1A16', bubble: '#FFFFFF', acc: '#FF3B30', title: "'Bangers', sans-serif", glow: null, dots: true,
+      brain: '#FF8FB8', heart: '#FF4D4D', stomach: '#FF9F45', liver: '#C2553A' },
+  }[VARIANT];
+  const BODY = "'Be Vietnam Pro', sans-serif";
+  const V = VideoScene, E = V.ease;
+  const ctx = document.getElementById('c').getContext('2d');
+  const ORG = [
+    { k: 'brain', x: 540, y: 720, s: 1.05, t0: 0.25, say: 'Cho tao nghỉ với!', mood: 'tired', bx: 540, by: 480 },
+    { k: 'heart', x: 290, y: 1110, s: 0.95, t0: 1.4, say: 'Đập vội quá rồi…', mood: 'worried', bx: 380, by: 900 },
+    { k: 'stomach', x: 780, y: 1150, s: 1.0, t0: 2.6, say: 'Mì gói lúc 2 giờ á?!', mood: 'shocked', bx: 700, by: 920 },
+    { k: 'liver', x: 540, y: 1480, s: 1.0, t0: 3.8, say: 'Tao còn đang làm ca đêm', mood: 'tired', bx: 540, by: 1290 },
+  ];
+  const PEAK = 5.1, CALM = 6.5;
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+
+  function organPath(k) {
+    ctx.beginPath();
+    if (k === 'brain') { // mây nhiều thuỳ
+      const L = [[-110, 10, 70], [-60, -55, 75], [20, -70, 80], [95, -30, 72], [110, 40, 60], [40, 70, 70], [-50, 70, 70]];
+      L.forEach(([x, y, r], i) => { const a0 = i * 0.9 - 2.4; ctx.moveTo(x + r * Math.cos(a0), y + r * Math.sin(a0)); ctx.arc(x, y, r, a0, a0 + Math.PI * 2); });
+    } else if (k === 'heart') {
+      ctx.moveTo(0, 120); ctx.bezierCurveTo(-170, 20, -140, -120, -60, -120); ctx.bezierCurveTo(-20, -120, 0, -90, 0, -60);
+      ctx.bezierCurveTo(0, -90, 20, -120, 60, -120); ctx.bezierCurveTo(140, -120, 170, 20, 0, 120); ctx.closePath();
+    } else if (k === 'stomach') { // hạt đậu cong
+      ctx.moveTo(-60, -130); ctx.bezierCurveTo(30, -150, 40, -60, 30, -30); ctx.bezierCurveTo(120, -50, 170, 40, 120, 100);
+      ctx.bezierCurveTo(70, 160, -100, 150, -120, 60); ctx.bezierCurveTo(-140, -10, -60, -20, -70, -70); ctx.bezierCurveTo(-80, -100, -90, -120, -60, -130); ctx.closePath();
+    } else { // gan: hình nêm bo
+      ctx.moveTo(-170, -40); ctx.bezierCurveTo(-120, -110, 80, -120, 160, -70); ctx.bezierCurveTo(200, -40, 150, 20, 60, 60);
+      ctx.bezierCurveTo(-10, 95, -120, 110, -160, 60); ctx.bezierCurveTo(-190, 30, -200, 0, -170, -40); ctx.closePath();
+    }
+  }
+  function face(mood, t, sc) {
+    const blink = (Math.floor(t * 10) % 37 === 0) ? 1 : 0;
+    const eyes = [[-42, -10], [42, -10]];
+    for (const [ex, ey] of eyes) {
+      ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = PAL.line; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 24, mood === 'shocked' ? 30 : 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (mood === 'sleep') { ctx.fillStyle = PAL[ORG[0].k] ? 'rgba(0,0,0,0)' : ''; }
+      ctx.fillStyle = PAL.line; ctx.beginPath(); ctx.arc(ex + (mood === 'worried' ? -4 : 2), ey + 4, mood === 'shocked' ? 8 : 11, 0, Math.PI * 2); ctx.fill();
+      // mí mắt
+      const lid = mood === 'tired' ? 0.55 : mood === 'sleep' ? 1 : blink ? 1 : 0;
+      if (lid > 0) { ctx.save(); ctx.beginPath(); ctx.ellipse(ex, ey, 26, 28, 0, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = sc; ctx.fillRect(ex - 30, ey - 30, 60, 60 * lid); ctx.restore();
+        ctx.beginPath(); ctx.moveTo(ex - 25, ey - 28 + 56 * lid * 0.95); ctx.lineTo(ex + 25, ey - 28 + 56 * lid * 0.95); ctx.stroke(); }
+      if (mood === 'angry') { ctx.beginPath(); ctx.moveTo(ex - 26 * Math.sign(ex), ey - 44); ctx.lineTo(ex + 18 * Math.sign(ex), ey - 30); ctx.stroke(); }
+      if (mood === 'worried') { ctx.beginPath(); ctx.moveTo(ex - 22 * Math.sign(ex), ey - 34); ctx.lineTo(ex + 20 * Math.sign(ex), ey - 44); ctx.stroke(); }
+    }
+    ctx.strokeStyle = PAL.line; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (mood === 'shocked') { ctx.fillStyle = PAL.line; ctx.ellipse(0, 42, 14, 18, 0, 0, Math.PI * 2); ctx.fill(); }
+    else if (mood === 'happy' || mood === 'sleep') { ctx.arc(0, 30, 20, 0.2, Math.PI - 0.2); ctx.stroke(); }
+    else if (mood === 'angry') { ctx.moveTo(-22, 48); ctx.quadraticCurveTo(0, 30, 22, 48); ctx.stroke(); }
+    else { ctx.moveTo(-18, 44); ctx.quadraticCurveTo(0, 36, 18, 44); ctx.stroke(); }
+  }
+  function moodAt(o, t) { if (t >= CALM) return 'sleep'; if (t >= PEAK) return o.k === 'stomach' ? 'shocked' : 'angry'; return o.mood; }
+  function bubble(o, t) {
+    const nxt = ORG[ORG.indexOf(o) + 1], tEnd = nxt ? nxt.t0 + 0.1 : PEAK - 0.25;
+    const k = E.outBack(V.prog(t, o.t0 + 0.2, 0.35)), a = V.prog(t, o.t0 + 0.2, 0.15) * (1 - V.prog(t, tEnd, 0.2));
+    if (a <= 0) return;
+    const n = Math.round(o.say.length * V.prog(t, o.t0 + 0.25, 0.4));
+    ctx.save(); ctx.globalAlpha = a; ctx.font = `800 44px ${BODY}`;
+    const w = ctx.measureText(o.say).width + 60, h = 96, bx = V.clamp(o.bx - w / 2, 40, 1040 - w), by = o.by - h / 2;
+    ctx.translate(bx + w / 2, by + h / 2); ctx.scale(k, k); ctx.translate(-(bx + w / 2), -(by + h / 2));
+    ctx.fillStyle = PAL.bubble; ctx.strokeStyle = PAL.line; ctx.lineWidth = 6;
+    rr(bx, by, w, h, 40); ctx.fill(); ctx.stroke();
+    const tx = V.clamp(o.x, bx + 50, bx + w - 50);
+    ctx.beginPath(); ctx.moveTo(tx - 20, by + h - 3); ctx.lineTo(tx, by + h + 34); ctx.lineTo(tx + 22, by + h - 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = PAL.bubble; ctx.fillRect(tx - 17, by + h - 8, 36, 8);
+    ctx.fillStyle = PAL.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(o.say.slice(0, n), bx + 30, by + h / 2 + 2);
+    ctx.restore();
+  }
+
+  VideoScene.define({
+    duration: 8, fps: 30, width: 1080, height: 1920,
+    async setup() { await V.fontsReady([`800 100px ${PAL.title}`, `800 44px ${BODY}`, `600 30px ${BODY}`]); },
+    render(t) {
+      const shake = t > PEAK && t < PEAK + 0.6 ? Math.sin(t * 90) * 14 * (1 - (t - PEAK) / 0.6) : 0;
+      const g = ctx.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, PAL.bg); g.addColorStop(1, PAL.bg2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+      // nền "bên trong cơ thể": các khối mềm trôi chậm
+      ctx.fillStyle = PAL.blob;
+      for (let i = 0; i < 7; i++) { const x = (i * 197 + t * 18 * (i % 2 ? 1 : -1)) % 1300 - 100, y = 200 + i * 250; ctx.beginPath(); ctx.ellipse(x, y, 160 + i * 12, 90, 0.3 * i, 0, Math.PI * 2); ctx.fill(); }
+      if (PAL.dots) { ctx.fillStyle = 'rgba(255,120,60,.18)'; for (let y = 20; y < 1920; y += 36) for (let x = (y / 36 % 2) * 18; x < 1080; x += 36) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); } }
+      // chớp đỏ ở cao trào
+      const flash = Math.max(0, 1 - Math.abs(t - PEAK - 0.08) / 0.25);
+      if (flash > 0) { ctx.fillStyle = `rgba(255,40,60,${0.25 * flash})`; ctx.fillRect(0, 0, 1080, 1920); }
+      ctx.save(); ctx.translate(shake, shake * 0.5);
+      // đồng hồ + tiêu đề
+      const ck = E.outBack(V.prog(t, 0, 0.45));
+      ctx.save(); ctx.translate(540, 170); ctx.scale(ck, ck);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const late = t < CALM;
+      rr(-210, -62, 420, 124, 62); ctx.fillStyle = late ? PAL.line : PAL.acc; ctx.fill();
+      ctx.fillStyle = late ? (VARIANT === 'b' ? '#FFD447' : '#FFFFFF') : '#FFFFFF'; ctx.font = `800 72px ${BODY}`;
+      const mm = late ? Math.min(59, Math.floor(t * 2)) : 0;
+      ctx.fillText(late ? `2:${String(mm).padStart(2, '0')} SÁNG` : '23:00', 0, 4);
+      ctx.restore();
+      // các nội tạng
+      for (const o of ORG) {
+        const k = E.outBack(V.prog(t, o.t0, 0.4)); if (k <= 0) continue;
+        const bob = Math.sin(t * 3 + o.x) * 8, beat = o.k === 'heart' ? 1 + 0.06 * Math.max(0, Math.sin(t * (t > 2 ? 14 : 8))) : 1;
+        const col = PAL[o.k];
+        ctx.save(); ctx.translate(o.x, o.y + bob); ctx.scale(o.s * k * beat, o.s * k * beat);
+        if (PAL.glow) { ctx.shadowColor = PAL.glow; ctx.shadowBlur = 40; }
+        ctx.strokeStyle = PAL.line; ctx.lineWidth = 18; ctx.lineJoin = 'round'; organPath(o.k); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.fill(); // viền ngoài: nét dày trước, tô sau
+        if (o.k === 'brain') { ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-70, -30); ctx.quadraticCurveTo(-40, -60, -10, -35); ctx.moveTo(40, -55); ctx.quadraticCurveTo(70, -35, 60, 0); ctx.stroke(); }
+        face(moodAt(o, t), t, col);
+        // má hồng
+        ctx.fillStyle = 'rgba(255,90,120,.35)'; ctx.beginPath(); ctx.ellipse(-62, 30, 16, 9, 0, 0, 7); ctx.ellipse(62, 30, 16, 9, 0, 0, 7); ctx.fill();
+        ctx.restore();
+        bubble(o, t);
+        if (t >= CALM) { // z z z khi ngủ
+          ctx.fillStyle = PAL.text; ctx.font = `800 ${40}px ${PAL.title}`; ctx.globalAlpha = V.prog(t, CALM, 0.3);
+          const zz = (t * 1.2 + o.x / 300) % 1; ctx.fillText('z', o.x + 90 + zz * 30, o.y - 90 - zz * 50); ctx.globalAlpha = 1;
+        }
+      }
+      // cao trào: chữ lớn
+      const pk = E.outBack(V.prog(t, PEAK, 0.35)), pa = 1 - V.prog(t, CALM - 0.2, 0.25);
+      if (pk > 0 && pa > 0) {
+        ctx.save(); ctx.globalAlpha = pa; ctx.translate(540, 930); ctx.rotate(-0.06); ctx.scale(pk, pk);
+        ctx.font = `800 150px ${PAL.title}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 22; ctx.strokeStyle = PAL.line; ctx.lineJoin = 'round'; ctx.strokeText('ĐI NGỦ ĐI!', 0, 0);
+        ctx.fillStyle = PAL.acc; ctx.fillText('ĐI NGỦ ĐI!', 0, 0);
+        ctx.restore();
+      }
+      // tiêu đề phụ dưới đồng hồ
+      ctx.globalAlpha = V.prog(t, 0.15, 0.25) * (1 - V.prog(t, CALM - 0.2, 0.2));
+      ctx.fillStyle = PAL.text; ctx.textAlign = 'center'; ctx.font = `800 62px ${PAL.title}`; ctx.fillText('Thức khuya, nội tạng nói gì?', 540, 300);
+      ctx.globalAlpha = 1;
+      // kết
+      const e = E.outCubic(V.prog(t, CALM + 0.2, 0.45));
+      if (e > 0) {
+        ctx.globalAlpha = e; rr(90, 1620 + (1 - e) * 40, 900, 130, 65); ctx.fillStyle = PAL.acc; ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.font = `800 50px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Ngủ sớm hơn 30 phút thử xem', 540, 1686 + (1 - e) * 40); ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      ctx.fillStyle = PAL.text; ctx.globalAlpha = 0.6; ctx.font = `600 28px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('Minh hoạ vui, không thay lời khuyên y tế', 540, 1860); ctx.globalAlpha = 1;
+    },
+  });
+</script>
+</body>
+</html>

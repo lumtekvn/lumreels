@@ -259,7 +259,7 @@
           h('details.lp-more', {}, h('summary', {}, t('rm.more')),
             h('div.lp-field', {}, h('label', { for: 'lpCat' }, t('lp.cat')),
               h('select.lp-in', { id: 'lpCat', disabled: F.sending, on: { change: (e) => { F.category = e.target.value; } } },
-                ['', 'faceless', 'ads', 'multi-style', 'viet-nam'].map((c) => h('option', { value: c, selected: F.category === c }, c ? t('cat.' + c) : t(F.mode === 'ai' ? 'lp.catAuto' : 'rm.catDefault'))))),
+                ['', 'faceless', 'ads', 'multi-style', 'viet-nam', 'explainer'].map((c) => h('option', { value: c, selected: F.category === c }, c ? t('cat.' + c) : t(F.mode === 'ai' ? 'lp.catAuto' : 'rm.catDefault'))))),
             h('div.lp-field', {}, h('label', { for: 'lpNote' }, t('lp.note'), h('span.lp-opt', {}, t('lp.optional'))),
               h('textarea.lp-in', { id: 'lpNote', rows: '2', maxlength: '300', placeholder: t('lp.notePh'), disabled: F.sending, on: { input: (e) => { F.note = e.target.value; } } }, F.note)),
             F.mode === 'ai' ? h('label.lp-check', { for: 'lpSkip' },
