@@ -427,8 +427,32 @@ def caption_cards(edl: dict, tl) -> list[dict]:
     in output seconds. Shared by the draft and (through the same rule in Node) the main captions."""
     cap = edl["captions"]
     most = int(cap["maxWords"])
-    cards, cur = [], []
     words = cap["words"]
+    cards = _group_cards(words, most, tl.to_output_nearest)
+    hook = edl.get("hook")
+    if not hook:
+        return _finish_cards(cards, tl.to_output_nearest)
+
+    # As in captions-hf.mjs, keep the opening and body separate even across short gaps.
+    start, end = hook["start"], hook["end"]
+    duration = end - start
+    body = [c for c in cards if c["start"] >= duration - 1e-6]
+    if hook.get("repeat"):
+        # The timeline maps these words to their original occurrence. Time the copy locally.
+        def in_opening(t):
+            return min(duration, max(0, t - start))
+
+        opening = [w for w in words if start <= (w["start"] + w["end"]) / 2 <= end]
+        head = _finish_cards(_group_cards(opening, most, in_opening), in_opening)
+    else:
+        head = _finish_cards([c for c in cards if c["start"] < duration - 1e-6], tl.to_output_nearest)
+    for card in head:
+        card["end"] = min(card["end"], duration)
+    return head + _finish_cards(body, tl.to_output_nearest)
+
+
+def _group_cards(words, most, to_output):
+    cards, cur = [], []
     for n, w in enumerate(words):
         cur.append(w)
         nxt = words[n + 1] if n + 1 < len(words) else None
@@ -439,9 +463,13 @@ def caption_cards(edl: dict, tl) -> list[dict]:
             cur = []
     out = []
     for c in cards:
-        out.append({"words": c, "start": tl.to_output_nearest(c[0]["start"]),
-                    "end": tl.to_output_nearest(c[-1]["end"])})
+        out.append({"words": c, "start": to_output(c[0]["start"]),
+                    "end": to_output(c[-1]["end"])})
     out.sort(key=lambda c: c["start"])
+    return out
+
+
+def _finish_cards(out, to_output):
     # Same rule as finishCards in edit/captions-hf.mjs: bridge short gaps, at least MIN_CARD on screen,
     # never past the next card's start (two cards are never on screen together), a card squeezed
     # under MERGE_BELOW joins the next one.
@@ -461,7 +489,7 @@ def caption_cards(edl: dict, tl) -> list[dict]:
             continue
         merged.append(c)
     for c in merged:
-        c["word_out"] = [max(c["start"], tl.to_output_nearest(w["start"])) for w in c["words"]]
+        c["word_out"] = [max(c["start"], to_output(w["start"])) for w in c["words"]]
     for a, b in zip(merged, merged[1:]):
         if a["end"] > b["start"] + 1e-6:
             raise ValueError(f"captions overlap at {b['start']:.2f} s")
