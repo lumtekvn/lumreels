@@ -278,6 +278,15 @@ npm install
   ok(r2.features.length === 2 && r2.features[0] === '160+ styles: Faceless explainers and ads', 'README landing: tính năng từ bảng, bỏ emoji, bỏ gạch đầu dòng mục Install/Cài đặt', JSON.stringify(r2.features));
   ok(r2.install.startsWith('curl -fsSL') && r2.code === null, 'README landing: bỏ "npm install"/"git clone" trơn, khối cài đặt không thành đoạn code', JSON.stringify({ i: r2.install, c: r2.code }));
   ok(RV.extractReadme('# X\n\n```sh\npip install foo-bar  # needs Python 3.11\n```').install === 'pip install foo-bar', 'README: lệnh cài bỏ chú thích # …');
+  const untagged = RV.extractReadme([
+    '<!--', '```', 'npm install old-demo', '```', '-->',
+    '## Install', '```', 'npm install fastq', '```',
+    '## Usage', '~~~  ', 'const q = queue(worker, 4);', 'q.push(1);', 'q.push(2);', '~~~',
+  ].join('\r\n'));
+  ok(untagged.install === 'npm install fastq', 'README: giữ lệnh cài trong khối không ghi ngôn ngữ, bỏ khối trong comment', untagged.install);
+  ok(untagged.code?.lang === '' && untagged.code.text === 'const q = queue(worker, 4);\nq.push(1);\nq.push(2);', 'README: không lấy dòng code đầu làm tên ngôn ngữ', JSON.stringify(untagged.code));
+  const literal = "npx create-demo --html '<!--app-->'";
+  ok(RV.extractReadme('```bash\n' + literal + '\n```').install === literal && RV.extractReadme('`' + literal + '`').install === literal, 'README: giữ nguyên comment HTML trong lệnh mẫu');
   const empty = RV.extractReadme('');
   ok(empty.title === '' && empty.features.length === 0 && empty.code === null, 'README rỗng không lỗi');
   const notes = RV.parseReleaseNotes(RELEASE_BODY);

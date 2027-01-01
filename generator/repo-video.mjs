@@ -273,6 +273,10 @@ const FEATURE_HEAD = /feature|highlight|why |why$|what it does|what you get|what
 const SKIP_SEC = /install|setup|set up|getting started|quick ?start|requirement|prerequisite|license|contribut|credit|acknowledg|changelog|faq|support|sponsor|table of contents|^contents$|^docs$|documentation|build from source|develop|cài đặt|^cài|yêu cầu|giấy phép|đóng góp|tài liệu|bắt đầu|cập nhật/i;
 // gạch đầu dòng trông như lệnh / hướng dẫn tải, không phải tính năng
 const CMDISH = /(^|\s)(curl|wget|npm|npx|pip|brew|git clone|cd )\s|\|\s*(bash|sh)\b|^download\b/i;
+// Giữ tên ngôn ngữ trên dòng mở để không nuốt dòng code đầu của khối không ghi ngôn ngữ.
+const CODE_FENCE = /^(```+|~~~+)[ \t]*([\w+-]*)[^\n]*\n([\s\S]*?)^\1[ \t]*$/gm;
+// Bỏ qua khối nằm trong comment HTML, giữ nguyên chữ <!--...--> trong lệnh.
+const COMMENT_OR_FENCE = new RegExp('<!--[\\s\\S]*?-->|' + CODE_FENCE.source, 'gm');
 
 function stripMd(s) {
   return String(s)
@@ -303,7 +307,7 @@ export function extractReadme(md, { imageBase } = {}) {
   for (const m of src.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)) addImg(m[1], (/alt\s*=\s*["']([^"']*)/i.exec(m[0]) || [])[1] || '');
   // khối code → chỗ giữ @@CODEi@@ (biết khối nằm trong mục nào)
   const blocks = [];
-  src = src.replace(/^(```+|~~~+)\s*([\w+-]*)[^\n]*\n([\s\S]*?)^\1\s*$/gm, (_, f, lang, body) => { blocks.push({ lang: lang.toLowerCase(), text: body.replace(/\s+$/, ''), section: '' }); return `\n@@CODE${blocks.length - 1}@@\n`; });
+  src = src.replace(CODE_FENCE, (_, f, lang, body) => { blocks.push({ lang: lang.toLowerCase(), text: body.replace(/\s+$/, ''), section: '' }); return `\n@@CODE${blocks.length - 1}@@\n`; });
   const lines = src.split('\n');
   let title = ''; const paras = []; const features = []; const firstList = [];
   let section = ''; let inFeat = false; let featLevel = 0; let para = [];
@@ -367,7 +371,8 @@ export function extractReadme(md, { imageBase } = {}) {
   // bỏ lệnh trơn không có tên gói (npm install, pip install -r requirements.txt, git clone, cd)
   const raw = String(md || '').replace(/\r\n?/g, '\n');
   const cmds = [];
-  for (const m of raw.matchAll(/^(```+|~~~+)\s*([\w+-]*)[^\n]*\n([\s\S]*?)^\1\s*$/gm)) {
+  for (const m of raw.matchAll(COMMENT_OR_FENCE)) {
+    if (!m[1]) continue;
     if (m[2] && !/^(sh|bash|shell|console|zsh|powershell|ps1|pwsh|cmd|bat|text)$/i.test(m[2])) continue;
     let off = m.index;
     for (const l of m[3].split('\n')) { const c = INSTALL_RE.exec(l); if (c) cmds.push({ pos: off, c: c[1] }); off += l.length + 1; }
