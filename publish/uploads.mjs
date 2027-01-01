@@ -220,7 +220,7 @@ export async function localVideo(file, { roots = null } = {}) {
     const inside = roots.filter(Boolean).some((r) => {
       let rr; try { rr = fs.realpathSync(r); } catch { return false; }
       const rel = path.relative(rr, real);
-      return rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+      return rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
     });
     if (!inside) throw err('file_outside', 403);
   }

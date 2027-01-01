@@ -608,6 +608,13 @@ const rin = await P.publishVideo({ file: insideFile, fileRoots: [U.uploadsDir()]
 ok(rin.postId, 'N3: file trong publish-uploads → đăng được');
 const trick = path.join(U.uploadsDir(), '..', path.basename(tmp) + '-x', 'a.mp4');
 ok(await codeOf({ file: path.join(U.uploadsDir(), '..', 'credentials.json'), fileRoots: [U.uploadsDir()] }) !== 'ok' && await codeOf({ file: trick, fileRoots: [U.uploadsDir()] }) !== 'ok', 'N3: ../ ra khỏi thư mục cho phép bị chặn');
+// tên bắt đầu bằng .. nằm NGAY trong thư mục cho phép thì vẫn ở trong (chỉ ../ mới ra ngoài)
+const dotdotFile = path.join(fx, '..final.mp4'); if (tinyMp4) fs.copyFileSync(tinyMp4, dotdotFile);
+let dotdotOk = false; try { dotdotOk = !!(await U.localVideo(dotdotFile, { roots: [fx] })).hash; } catch { /* dưới */ }
+const { assertJail } = await import('../../engine/sandbox.mjs');
+let jailOk = true; try { assertJail([dotdotFile], { LUMREELS_JAIL: fx }); } catch { jailOk = false; }
+let jailOut = false; try { assertJail([path.join(fx, '..', 'outside.mp4')], { LUMREELS_JAIL: fx }); } catch { jailOut = true; }
+ok(dotdotOk && jailOk && jailOut, 'N3: file ..final.mp4 trong thư mục cho phép / trong jail thì nhận, ../ ra ngoài vẫn chặn', JSON.stringify({ dotdotOk, jailOk, jailOut }));
 // --file: khoá chống trùng theo sha256 nội dung (đổi tên file vẫn là 1 bài)
 const copy = path.join(fx, 'ban-khac-ten.mp4'); fs.copyFileSync(tinyMp4, copy);
 const rc = await P.publishVideo({ file: copy, accountIds: ['acc_yt_1'], caption: 'từ CLI', source: 'cli' });
