@@ -82,11 +82,15 @@
       const curLx = V.clamp(540 + (OBJ[cur].x - cx) * s, 230, 850);
       for (let j = 0; j < OBJ.length; j++) {
         const o = OBJ[j], X = 540 + (o.x - cx) * s, H = o.h * s;
-        const a = (j === 0 ? 1 : V.prog(t, T[j] + 0.2, 0.3)) * V.clamp((H - 50) / 80, 0, 1) * (t > END ? 0.25 : 1);
+        const a = (j === 0 ? 1 : V.prog(t, T[j] + 0.2, 0.3)) * V.clamp((H - 30) / 40, 0, 1) * (t > END ? 0.25 : 1);
         if (a <= 0 || X < -100 || X > 1180) continue;
-        if (j !== cur && Math.abs(V.clamp(X, 230, 850) - curLx) < 330) continue;
+        if (j !== cur && (j !== cur - 1 || Math.abs(V.clamp(X, 230, 850) - curLx) < 330)) continue; // chỉ giữ nhãn vật ngay trước để so
         const ly = Math.max(420, GY - H - 30), lx = V.clamp(X, 230, 850);
         ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        if (j !== cur) { // nhãn vật cũ có nền trời để không chìm vào hình bóng vật lớn phía sau
+          ctx.font = `800 30px ${BODY}`; const bw = Math.max(ctx.measureText(o.n).width, 120) + 36;
+          ctx.fillStyle = PAL.sky2; ctx.globalAlpha = a * 0.9; ctx.beginPath(); ctx.roundRect(lx - bw / 2, ly - 90, bw, 104, 18); ctx.fill(); ctx.globalAlpha = a;
+        }
         ctx.fillStyle = PAL.ink; ctx.font = `800 ${j === cur ? 40 : 30}px ${BODY}`; ctx.fillText(o.n, lx, ly);
         ctx.fillStyle = j === cur ? PAL.acc : PAL.ink; ctx.font = `400 ${j === cur ? 92 : 56}px ${PAL.title}`; ctx.fillText(fmt(o.h), lx, ly - (j === cur ? 52 : 38));
         ctx.globalAlpha = 1;
@@ -95,8 +99,8 @@
       const hx = 540 + (0 - cx) * s, hp = V.clamp((40 - OBJ[0].h * s) / 30, 0, 1);
       if (hp > 0 && hx > 20 && hx < 1060) {
         ctx.globalAlpha = hp; ctx.strokeStyle = PAL.acc; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(hx, GY - 4, 22 + 6 * Math.sin(t * 8), 0, 7); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(hx + 10, GY + 22); ctx.lineTo(hx + 50, GY + 80); ctx.stroke();
-        ctx.fillStyle = VARIANT === 'b' ? PAL.acc : PAL.ink; ctx.font = `800 44px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('bạn ở đây', Math.min(hx + 56, 820), GY + 120); ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.moveTo(hx + 16, GY + 18); ctx.lineTo(hx + 44, GY + 42); ctx.stroke();
+        ctx.fillStyle = VARIANT === 'b' ? PAL.acc : PAL.ink; ctx.font = `800 44px ${BODY}`; ctx.textAlign = 'left'; ctx.fillText('bạn ở đây', Math.min(hx + 52, 820), GY + 70); // nằm trên thẻ cao trào (thẻ ở 1.682–1.838) ctx.globalAlpha = 1;
       }
       // tiêu đề + thước tỉ lệ
       ctx.fillStyle = PAL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -104,7 +108,7 @@
       // cao trào
       const pk = E.outBack(V.prog(t, PEAK, 0.35));
       if (pk > 0) {
-        ctx.save(); ctx.translate(540, 1700); ctx.scale(pk, pk); ctx.fillStyle = PAL.acc; ctx.beginPath(); ctx.roundRect(-440, -78, 880, 156, 78); ctx.fill();
+        ctx.save(); ctx.translate(540, 1760); ctx.scale(pk, pk); ctx.fillStyle = PAL.acc; ctx.beginPath(); ctx.roundRect(-440, -78, 880, 156, 78); ctx.fill();
         ctx.fillStyle = VARIANT === 'b' ? '#0B1026' : '#FFFFFF'; ctx.font = `800 52px ${BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(t > END ? 'Everest ≈ 5.200 lần bạn' : 'Cao gấp ~5.200 lần bạn', 0, 4); ctx.restore();
       }
