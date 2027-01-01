@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-111?style=for-the-badge">
+  <a href="https://x.com/lumtekvn"><img alt="Follow @lumtekvn on X" src="https://img.shields.io/badge/%40lumtekvn-000?style=for-the-badge&logo=x&logoColor=white"></a>
   <a href="https://zernio.link/nam-nguyen"><img alt="Publish with Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
@@ -344,4 +345,4 @@ The detailed docs are in Vietnamese for now. Machine translation handles them we
 
 [MIT](LICENSE). Rendering by [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); fonts under OFL; English TTS by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). The repo ships no reference videos. Each style is only a written description, and all on-screen text comes from your content. Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Made by Lumtek · Vietnam</sub></p>
+<p align="center"><sub>Made by Lumtek · Vietnam · <a href="https://x.com/lumtekvn">X @lumtekvn</a></sub></p>

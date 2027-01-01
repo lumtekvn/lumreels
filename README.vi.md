@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-s%E1%BA%B5n_s%C3%A0ng-111?style=for-the-badge">
+  <a href="https://x.com/lumtekvn"><img alt="Theo dõi @lumtekvn trên X" src="https://img.shields.io/badge/%40lumtekvn-000?style=for-the-badge&logo=x&logoColor=white"></a>
   <a href="https://zernio.link/nam-nguyen"><img alt="Đăng qua Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
@@ -336,4 +337,4 @@ Video dài được render theo đoạn, chia theo các cảnh AI đã viết. �
 
 [MIT](LICENSE). Render bằng [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); font OFL. Repo không kèm video tham chiếu: mẫu nào cũng chỉ là bản mô tả phong cách bằng chữ, mọi chữ trên video lấy từ nội dung của bạn. Giấy phép bên thứ ba (GSAP không phải MIT): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Làm bởi Lumtek · Việt Nam</sub></p>
+<p align="center"><sub>Làm bởi Lumtek · Việt Nam · <a href="https://x.com/lumtekvn">X @lumtekvn</a></sub></p>
