@@ -254,6 +254,22 @@ const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
 let cj = null; try { cj = JSON.parse(child.stdout.trim().split('\n').pop()); } catch { /* lỗi */ }
 ok(cj && cj.id === 'deepseek' && cj.src === 'env' && cj.has && cj.gone && cj.base === 'https://api.deepseek.com' && cj.gen === 'deepseek-v4-pro' && cj.review === 'deepseek-v4-pro' && cj.price?.in === 0.5, 'E: .env LLM_PROVIDER/LLM_API_KEY/LLM_GEN_MODEL/LLM_PRICE_* dùng được; LLM_API_KEY bị gỡ khỏi process.env', child.stdout + child.stderr);
 ok(cj && !leaks(JSON.stringify(cj.pub)), 'E: publicLlm không có khoá từ env');
+// preset AI API (aiapi.network): base URL, khoá env, và yêu cầu qua preset tới máy giả mang đúng khoá
+{
+  const p = L.publicLlm().providers.find((x) => x.id === 'aiapi-network');
+  ok(p?.label === 'AI API (aiapi.network)' && p.kind === 'openai-compatible' && p.baseURL === 'https://api.aiapi.network/v1' && !p.hasKey && p.missing.join() === 'model,key', 'E: preset aiapi-network điền sẵn base URL, không mượn khoá nhà khác', JSON.stringify(p));
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    const L = await import(${JSON.stringify(new URL('../../generator/llm.mjs', import.meta.url).href)});
+    const c = L.providerConfig();
+    console.log(JSON.stringify({ id: c.id, base: c.baseURL, src: c.keySource, has: c.key === process.argv[1], gen: c.models.gen, missing: L.missingFor(c) }));
+  `, K.env], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, LUMREELS_HOME: path.join(tmp, 'aiapi-home'), LLM_PROVIDER: 'aiapi-network', LLM_API_KEY: K.env, LLM_GEN_MODEL: 'deepseek-v4.1-flash' } });
+  let j = null; try { j = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { /* lỗi */ }
+  ok(j && j.id === 'aiapi-network' && j.base === 'https://api.aiapi.network/v1' && j.src === 'env' && j.has && j.gen === 'deepseek-v4.1-flash' && j.missing.length === 0, 'E: LLM_PROVIDER=aiapi-network dùng được với LLM_API_KEY + LLM_GEN_MODEL', r.stdout + r.stderr);
+  L.saveProvider({ provider: 'aiapi-network', baseURL: `${MOCK}/v1`, models: { gen: 'mock-gen' }, key: K.oai, activate: false });
+  seen.length = 0;
+  const t = keep(await L.testConnection({ provider: 'aiapi-network' }));
+  ok(t.ok && seen.length === 1 && seen[0].path === '/v1/chat/completions' && seen[0].auth, 'E: preset aiapi-network → POST /chat/completions, Bearer là khoá của preset', JSON.stringify({ t, seen }));
+}
 
 // ===== G. Sửa sau QA / soát bảo mật (mỗi lỗi Chặn/Nặng 1 ca) =====
 // chạy 1 tiến trình con KHÔNG chặn vòng sự kiện (máy giả vẫn trả lời được)
@@ -399,7 +415,7 @@ try {
   for (let i = 0; i < 60; i++) { try { if ((await req('GET', '/api/version')).status === 200) break; } catch { /* chưa lên */ } await sleep(500); }
   const d0 = await req('GET', '/api/doctor');
   const llmItem = d0.json?.items?.find((i) => i.id === 'llm');
-  ok(d0.status === 200 && llmItem?.status === 'off' && d0.json.llm?.active === 'anthropic' && d0.json.llm.providers.length === 7, 'F: GET /api/doctor có mục llm (Anthropic mặc định) + 7 nhà cung cấp', JSON.stringify(llmItem));
+  ok(d0.status === 200 && llmItem?.status === 'off' && d0.json.llm?.active === 'anthropic' && d0.json.llm.providers.length === 8, 'F: GET /api/doctor có mục llm (Anthropic mặc định) + 8 nhà cung cấp', JSON.stringify(llmItem));
   const evil = await req('POST', '/api/doctor/llm', { provider: 'custom', baseURL: `${MOCK}/v1`, models: { gen: 'mock-gen' }, key: K.oai }, { Origin: 'https://evil.example' });
   ok(evil.status === 403, 'F: Origin lạ → 403, không lưu', evil.status);
   const badUrl = await req('POST', '/api/doctor/llm', { provider: 'custom', baseURL: 'http://evil.example/v1', models: { gen: 'mock-gen' } });

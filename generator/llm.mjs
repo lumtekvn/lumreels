@@ -38,6 +38,8 @@ export const PRESETS = {
   deepseek: { label: 'DeepSeek', kind: 'openai-compatible', baseURL: 'https://api.deepseek.com', vision: false, maxTokens: 8192, modelHint: 'deepseek-v4-pro', docs: 'https://platform.deepseek.com/api_keys' },
   // https://ai.google.dev/gemini-api/docs/openai (→ aistudio.google.com/docs/openai): base_url https://generativelanguage.googleapis.com/v1beta/openai/
   gemini: { label: 'Gemini', kind: 'openai-compatible', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai', vision: true, maxTokens: 32000, modelHint: 'gemini-3.8-flash', docs: 'https://aistudio.google.com/apikey' },
+  // https://docs.aiapi.network/api-reference/chat-completions: POST https://api.aiapi.network/v1/chat/completions
+  'aiapi-network': { label: 'AI API (aiapi.network)', kind: 'openai-compatible', baseURL: 'https://api.aiapi.network/v1', vision: true, maxTokens: 32000, modelHint: 'gpt-6.1-terra', docs: 'https://aiapi.network/keys' },
   // https://docs.ollama.com/api/openai-compatibility: base_url http://localhost:11434/v1/ (máy local bỏ qua khoá)
   ollama: { label: 'Ollama', kind: 'openai-compatible', baseURL: 'http://localhost:11434/v1', vision: false, maxTokens: 16384, local: true, docs: 'https://docs.ollama.com/api/openai-compatibility' },
   // https://lmstudio.ai/docs/developer/openai-compat: base_url http://localhost:1234/v1

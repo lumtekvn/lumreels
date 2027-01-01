@@ -1142,7 +1142,7 @@
 
     // ---- Kiểm tra máy: nhà cung cấp AI qua API (doctor-panel.js, generator/llm.mjs) ----
     'dr.llm.n': 'Nhà cung cấp AI (API)',
-    'dr.llm.off': 'Đang dùng Anthropic (khoá ở mục ngay dưới). Có thể chuyển sang OpenRouter, DeepSeek, Gemini, Ollama, LM Studio hoặc API tuỳ chỉnh.',
+    'dr.llm.off': 'Đang dùng Anthropic (khoá ở mục ngay dưới). Có thể chuyển sang OpenRouter, DeepSeek, Gemini, AI API, Ollama, LM Studio hoặc API tuỳ chỉnh.',
     'dr.llm.ok': 'Đang dùng {label}, thử kết nối thành công.',
     'dr.llm.warn': 'Đang dùng {label}. Bấm "Thử kết nối" để chắc chắn chạy được.',
     'dr.llm.missing': 'Đang dùng {label} nhưng còn thiếu: {list}.',
@@ -1151,7 +1151,7 @@
     'dr.ai.llm_unready': 'Nhà cung cấp AI đang chọn chưa đủ cài đặt (hoặc khoá bị từ chối) và Claude Code chưa đăng nhập. Sửa ở mục "Nhà cung cấp AI".',
     'llm.miss.base_url': 'Base URL', 'llm.miss.model': 'tên model dựng cảnh', 'llm.miss.key': 'khoá API',
     'llm.provider': 'Nhà cung cấp',
-    'llm.p.anthropic': 'Anthropic (mặc định)', 'llm.p.openrouter': 'OpenRouter', 'llm.p.deepseek': 'DeepSeek', 'llm.p.gemini': 'Gemini (Google)',
+    'llm.p.anthropic': 'Anthropic (mặc định)', 'llm.p.openrouter': 'OpenRouter', 'llm.p.deepseek': 'DeepSeek', 'llm.p.gemini': 'Gemini (Google)', 'llm.p.aiapi-network': 'AI API (aiapi.network)',
     'llm.p.ollama': 'Ollama (chạy trên máy này)', 'llm.p.lmstudio': 'LM Studio (chạy trên máy này)', 'llm.p.custom': 'Tuỳ chỉnh',
     'llm.inUse': 'đang dùng',
     'llm.kind': 'Kiểu API', 'llm.kind.openai-compatible': 'Kiểu OpenAI', 'llm.kind.anthropic-compatible': 'Kiểu Anthropic', 'llm.kindHelp': 'Kiểu OpenAI gọi …/chat/completions; kiểu Anthropic gọi …/v1/messages.',
@@ -2683,7 +2683,7 @@
 
     // ---- Doctor: AI provider over API ----
     'dr.llm.n': 'AI provider (API)',
-    'dr.llm.off': 'Using Anthropic (key in the item just below). You can switch to OpenRouter, DeepSeek, Gemini, Ollama, LM Studio or a custom API.',
+    'dr.llm.off': 'Using Anthropic (key in the item just below). You can switch to OpenRouter, DeepSeek, Gemini, AI API, Ollama, LM Studio or a custom API.',
     'dr.llm.ok': 'Using {label}; the connection test passed.',
     'dr.llm.warn': 'Using {label}. Hit "Test connection" to make sure it works.',
     'dr.llm.missing': 'Using {label} but still missing: {list}.',
@@ -2692,7 +2692,7 @@
     'dr.ai.llm_unready': 'The selected AI provider is not fully set up (or its key was rejected) and Claude Code is not signed in. Fix it under "AI provider".',
     'llm.miss.base_url': 'Base URL', 'llm.miss.model': 'scene model name', 'llm.miss.key': 'API key',
     'llm.provider': 'Provider',
-    'llm.p.anthropic': 'Anthropic (default)', 'llm.p.openrouter': 'OpenRouter', 'llm.p.deepseek': 'DeepSeek', 'llm.p.gemini': 'Gemini (Google)',
+    'llm.p.anthropic': 'Anthropic (default)', 'llm.p.openrouter': 'OpenRouter', 'llm.p.deepseek': 'DeepSeek', 'llm.p.gemini': 'Gemini (Google)', 'llm.p.aiapi-network': 'AI API (aiapi.network)',
     'llm.p.ollama': 'Ollama (on this computer)', 'llm.p.lmstudio': 'LM Studio (on this computer)', 'llm.p.custom': 'Custom',
     'llm.inUse': 'in use',
     'llm.kind': 'API type', 'llm.kind.openai-compatible': 'OpenAI style', 'llm.kind.anthropic-compatible': 'Anthropic style', 'llm.kindHelp': 'OpenAI style calls …/chat/completions; Anthropic style calls …/v1/messages.',

@@ -15,7 +15,7 @@ inputs:
     required: false
     default: ''
   llm-provider:
-    description: 'Use another AI provider instead of Anthropic: openrouter | deepseek | gemini | custom. Empty = Anthropic.'
+    description: 'Use another AI provider instead of Anthropic: openrouter | deepseek | gemini | aiapi-network | custom. Empty = Anthropic.'
     required: false
     default: ''
   llm-api-key:
