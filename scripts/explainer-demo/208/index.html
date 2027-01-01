@@ -29,9 +29,9 @@
   const V = VideoScene, E = V.ease;
   const ctx = document.getElementById('c').getContext('2d');
   const ITEMS = [
-    { t0: 1.0, main: 'Mua sắm khi buồn chán', sub: 'giỏ hàng là chỗ trốn buồn', icon: 'cart', y: 720, rot: -0.025 },
-    { t0: 2.4, main: 'Giấu hoá đơn với người thân', sub: 'sợ bị hỏi "mua gì nữa đó?"', icon: 'receipt', y: 1050, rot: 0.02 },
-    { t0: 3.8, main: 'Mua xong thấy hối hận ngay', sub: 'vui 5 phút, tiếc cả tuần', icon: 'sad', y: 1380, rot: -0.015 },
+    { t0: 0.7, main: 'Mua sắm khi buồn chán', sub: 'giỏ hàng là chỗ trốn buồn', icon: 'cart', y: 720, rot: -0.025 },
+    { t0: 2.1, main: 'Giấu hoá đơn với người thân', sub: 'sợ bị hỏi "mua gì nữa đó?"', icon: 'receipt', y: 1050, rot: 0.02 },
+    { t0: 3.5, main: 'Mua xong thấy hối hận ngay', sub: 'vui 5 phút, tiếc cả tuần', icon: 'sad', y: 1380, rot: -0.015 },
   ];
   const PEAK = 5.4, END = 6.8;
   const hash = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -73,6 +73,16 @@
       // gạch chân bút dạ
       const ul = E.outCubic(V.prog(t, 0.5, 0.35));
       if (ul > 0) { ctx.strokeStyle = PAL.acc; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(340, 480); ctx.quadraticCurveTo(340 + 180 * ul, 470, 340 + 380 * ul, 486); ctx.stroke(); }
+      // khung chờ nét đứt có dấu "?" ở chỗ mỗi dải sắp dán, để khung mở đầu không trống
+      ITEMS.forEach((it, i) => {
+        const a = V.prog(t, 0.25 + i * 0.1, 0.25) * (1 - V.prog(t, it.t0 + 0.1, 0.2));
+        if (a <= 0) return;
+        ctx.save(); ctx.globalAlpha = a * 0.55; ctx.translate(540, it.y + 115); ctx.rotate(it.rot);
+        ctx.setLineDash([18, 14]); ctx.strokeStyle = PAL.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-470, -115, 940, 230, 14); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = PAL.ink; ctx.font = `800 110px ${PAL.title}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(i + 1), -390, 6);
+        ctx.font = `400 60px ${HAND}`; ctx.fillText("?", 40, 4);
+        ctx.restore();
+      });
       // các dải giấy
       ITEMS.forEach((it, i) => {
         const p = V.prog(t, it.t0, 0.45), k = E.outBack(p); if (p <= 0) return;
