@@ -23,7 +23,7 @@
   const VARIANT = 'a';
   // 3 biến thể: a = bản đồ đêm xanh than, b = giấy atlas, c = bạc hà phẳng
   const PAL = {
-    a: { bg: '#0F1A2B', bg2: '#13233A', dot: '#2B3D57', hi: '#FFC53D', hi2: '#FF8A3D', text: '#F5F1E8', sub: '#9FB0C8', chip: '#1C2C44', title: "'Anton', sans-serif", tw: 400, ts: 132, body: "'Be Vietnam Pro', sans-serif", grid: 'rgba(160,190,230,.06)' },
+    a: { bg: '#13223A', bg2: '#182C48', dot: '#4A6488', hi: '#FFC53D', hi2: '#FF8A3D', text: '#F5F1E8', sub: '#9FB0C8', chip: '#1C2C44', title: "'Anton', sans-serif", tw: 400, ts: 132, body: "'Be Vietnam Pro', sans-serif", grid: 'rgba(160,190,230,.06)' },
     b: { bg: '#F3EDE0', bg2: '#EAE2D0', dot: '#CDBFA6', hi: '#D9472B', hi2: '#8C2A17', text: '#2A2420', sub: '#6E6152', chip: '#FFFDF7', title: "'Playfair Display', serif", tw: 800, ts: 100, body: "'Lora', serif", grid: 'rgba(90,70,40,.07)' },
     c: { bg: '#E6F5F0', bg2: '#D8EEE7', dot: '#B5D8CC', hi: '#0B7A75', hi2: '#F2A541', text: '#0E2A28', sub: '#3F6B64', chip: '#FFFFFF', title: "'Baloo 2', sans-serif", tw: 800, ts: 128, body: "'Nunito', sans-serif", grid: 'rgba(11,122,117,.06)' },
   }[VARIANT];
@@ -35,7 +35,7 @@
   const GROUPS = [
     [1.5, ['GBR', 'IRL'], 'GBR'],
     [2.2, ['IND', 'PAK', 'BGD', 'LKA', 'NPL'], 'IND'],
-    [2.9, ['THA', 'MYS', 'IDN', 'JPN'], 'JPN'],
+    [2.9, ['THA', 'MYS', 'IDN', 'JPN'], 'THA'],
     [3.6, ['AUS', 'NZL', 'PNG'], 'AUS'],
     [4.3, ['ZAF', 'NAM', 'BWA', 'ZWE', 'ZMB', 'MOZ', 'MWI', 'TZA', 'KEN', 'UGA'], 'ZAF'],
     [5.5, ['GUY', 'SUR'], 'GUY'],
@@ -67,7 +67,7 @@
 
   function tag(t, iso, t0, big, dx = 0, dy = 0) {
     const v = view(t), c = W.center(iso), [x, y] = W.project(c[0], c[1], v);
-    const k = E.outBack(V.prog(t, t0 + 0.15, 0.35)), a = V.prog(t, t0 + 0.15, 0.2) * (big ? 1 : 1 - V.prog(t, t0 + 1.25, 0.3));
+    const k = E.outBack(V.prog(t, t0 + 0.15, 0.35)), a = V.prog(t, t0 + 0.15, 0.2) * (big ? 1 : 1 - V.prog(t, t0 + 0.6, 0.2)) // nhãn nhóm thường tắt trước khi nhãn nhóm sau bật;
     if (a <= 0) return;
     const label = W.name(iso, 'vi');
     ctx.save(); ctx.globalAlpha = a;
@@ -99,7 +99,7 @@
       for (const p of W.grid(STEP)) {
         const [x, y] = W.project(p.lon, p.lat, v);
         if (x < -20 || x > 1100 || y < 380 || y > 1600) continue;
-        const appear = V.prog(t, 0.05 + (p.lon + 180) / 360 * 0.6, 0.25);
+        const appear = V.prog(t, 0.02 + (p.lon + 180) / 360 * 0.4, 0.2); // bản đồ phủ kín trong ~0,6 s để khung mở đầu không tối
         if (appear <= 0) continue;
         const t0 = ON[p.iso];
         const on = t0 != null ? E.outCubic(V.prog(t, t0 + (p.lat % 6 + 6) * 0.012, 0.3)) : 0;
