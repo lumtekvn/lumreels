@@ -15,6 +15,7 @@ It depends on the third-party software below. These packages are **not bundled i
 | [@fontsource/*](https://fontsource.org) (25 families) | Fonts copied into `engine/fonts` at install | SIL Open Font License 1.1 (fonts), MIT (packaging) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via `pip install kokoro` | Optional English voices | Apache-2.0 |
 | VieNeu via `pip install vieneu` | Optional Vietnamese voices | Apache-2.0 (package); model weights per their model card |
+| [VieNeu API](https://docs.vieneu.io) | Optional online Vietnamese voices, only with the user's own key | Service subject to VieNeu's terms |
 | [edge-tts](https://github.com/rany2/edge-tts) | Optional online voice fallback (uses Microsoft's online TTS service) | LGPL-3.0 (package); service subject to Microsoft's terms |
 | ffmpeg, Google Chrome | Installed separately by the user | Their own licenses |
 | Edit video (`node edit/setup.mjs`, into `edit/.venv`): [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [CTranslate2](https://github.com/OpenNMT/CTranslate2) | Speech to text with word times | MIT |

@@ -39,6 +39,8 @@
     'dr.key.unsafe': ' Lưu ý: không khoá được quyền file khoá, tài khoản khác trên máy có thể đọc được.',
     'dr.key.shape': 'Khoá không đúng dạng: dán nguyên khoá bắt đầu bằng sk-ant-, không có dấu cách.',
     'dr.voice.n': 'Giọng đọc', 'dr.voice.ok': 'Có giọng đọc chạy trên máy ({list}).', 'dr.voice.warn': 'Chỉ có edge-tts (cần mạng). Cài VieNeu để đọc tiếng Việt ngay trên máy.', 'dr.voice.off': 'Chưa có giọng đọc. Video vẫn có nhạc và tiếng động.',
+    'dr.vn.label': 'Khoá VieNeu API (tuỳ chọn)', 'dr.vn.save': 'Lưu và kiểm tra', 'dr.vn.remove': 'Xoá khoá', 'dr.vn.on': 'Đang dùng khoá {hint}. Các giọng "VieNeu API" có trong ô Giọng đọc.', 'dr.vn.removed': 'Đã xoá khoá VieNeu.', 'dr.vn.get': 'Tạo khoá API', 'dr.vn.docs': 'Đọc tài liệu', 'dr.vn.docsUrl': 'https://docs.vieneu.io/vi/docs/cloud-api/quickstart', 'dr.vn.home': 'Trang chủ VieNeu',
+    'dr.vn.note': 'Đọc trên máy chủ VieNeu nên không cần cài mô hình, máy yếu vẫn nhanh. Tính theo số ký tự vào tài khoản VieNeu của bạn, và chỉ khi bạn chọn giọng "VieNeu API": lúc đó lời đọc được gửi tới api.vieneu.io. Khoá chỉ lưu trên máy này.',
     'dr.git.n': 'Git', 'dr.git.ok': 'Để app tự cập nhật bản mới.', 'dr.git.off': 'Không có Git thì app không tự cập nhật được.',
     'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Đang chạy. Dùng được làm AI viết cảnh miễn phí trên máy (chọn ở phần "AI viết cảnh").', 'dr.ollama.warn': 'Đã cài nhưng chưa chạy. Chạy lệnh dưới rồi bấm Kiểm lại.', 'dr.ollama.off': 'Không bắt buộc. Cài Ollama để AI viết cảnh miễn phí ngay trên máy (cần máy khá mạnh).',
     'dr.key.label': 'Dán khoá Anthropic', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Lưu và kiểm tra', 'dr.key.test': 'Kiểm tra khoá đang dùng', 'dr.key.remove': 'Xoá khoá trong app',
@@ -117,6 +119,8 @@
     'dr.key.unsafe': ' Warning: the key file could not be locked down; other accounts on this computer may read it.',
     'dr.key.shape': 'That does not look like a key: paste the whole key starting with sk-ant-, no spaces.',
     'dr.voice.n': 'Voice-over', 'dr.voice.ok': 'Local voices available ({list}).', 'dr.voice.warn': 'Only edge-tts (needs internet). Install VieNeu for offline Vietnamese voices.', 'dr.voice.off': 'No voices yet. Videos still get music and sound effects.',
+    'dr.vn.label': 'VieNeu API key (optional)', 'dr.vn.save': 'Save and check', 'dr.vn.remove': 'Remove key', 'dr.vn.on': 'Using key {hint}. "VieNeu API" voices are in the Voice list.', 'dr.vn.removed': 'VieNeu key removed.', 'dr.vn.get': 'Create an API key', 'dr.vn.docs': 'Read the docs', 'dr.vn.docsUrl': 'https://docs.vieneu.io/docs/cloud-api/quickstart', 'dr.vn.home': 'VieNeu website',
+    'dr.vn.note': 'Vietnamese voices read on VieNeu servers: no model to install, quick on slow machines. Billed per character to your VieNeu account, and only when you pick a "VieNeu API" voice: the narration text is then sent to api.vieneu.io. The key stays on this computer.',
     'dr.git.n': 'Git', 'dr.git.ok': 'Lets the app update itself.', 'dr.git.off': 'Without Git the app cannot update itself.',
     'dr.ollama.n': 'Ollama', 'dr.ollama.ok': 'Running. Usable as a free, on-device AI scene writer (pick it under "AI scene writer").', 'dr.ollama.warn': 'Installed but not running. Run the command below, then click Check again.', 'dr.ollama.off': 'Optional. Install Ollama to have AI write scenes for free on this computer (needs a fairly strong machine).',
     'dr.key.label': 'Paste your Anthropic key', 'dr.key.ph': 'sk-ant-…', 'dr.key.save': 'Save and check', 'dr.key.test': 'Check current key', 'dr.key.remove': 'Remove key from app',
@@ -194,6 +198,7 @@
   let data = null; // kết quả /api/doctor
   let loading = false;
   let keyMsg = null; // { cls, text }
+  let vnMsg = null; // { cls, text } của ô khoá VieNeu API
   let fvState = { hidden: false, sending: false, started: false, err: '', forced: false };
   const SEEN = 'lumreels.doctor.seen';
   const FV_HIDE = 'lumreels.firstVideo.hidden';
@@ -324,6 +329,46 @@
       h('div.dr-key-row', {}, input, save),
       msg, acts,
       h('p.dr-key-note', { id: 'drKeyNote' }, t('dr.key.note'), ' ', h('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, t('dr.key.where'))));
+  }
+
+  // ---------- khoá VieNeu API (tuỳ chọn, trong mục Giọng đọc) ----------
+  function vieneuForm(api = {}) {
+    const input = h('input.dr-key-in', { id: 'drVnKey', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'vn_sk_…', 'aria-describedby': 'drVnNote drVnMsg' });
+    const save = h('button.dr-pri', { type: 'button' }, t('dr.vn.save'));
+    const msg = h('p.dr-key-msg', { id: 'drVnMsg', role: 'status', 'aria-live': 'polite' });
+    const m = vnMsg || (api.present ? { cls: 'ok', text: t('dr.vn.on', { hint: api.hint }) } : null);
+    if (m) { msg.textContent = m.text; msg.className = 'dr-key-msg ' + m.cls; }
+    const acts = h('div.dr-key-act');
+    const send = async (method, body) => {
+      [save, ...acts.querySelectorAll('button')].forEach((x) => { x.disabled = true; });
+      msg.className = 'dr-key-msg'; msg.textContent = t('dr.key.checking');
+      try {
+        const r = await fetch('/api/doctor/vieneu', { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+        const j = await r.json();
+        vnMsg = !r.ok ? { cls: 'bad', text: I.srv(j.error) } : body ? null : { cls: 'ok', text: t('dr.vn.removed') };
+        if (r.ok && j.restricted === false) vnMsg = { cls: 'warn', text: t('dr.key.unsafe').trim() };
+        if (r.ok) window.LumAudio?.reload?.();
+      } catch { vnMsg = { cls: 'bad', text: t('dr.loadErr') }; }
+      await load({ quiet: true });
+      document.getElementById('drVnKey')?.focus();
+    };
+    save.addEventListener('click', () => {
+      const key = input.value.trim();
+      if (!key) { msg.textContent = t('dr.key.empty'); msg.className = 'dr-key-msg bad'; input.focus(); return; }
+      send('POST', { key });
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save.click(); });
+    if (api.source === 'app') {
+      const rm = h('button.mini', { type: 'button' }, t('dr.vn.remove'));
+      rm.addEventListener('click', () => send('DELETE'));
+      acts.append(rm);
+    }
+    const link = (href, key) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, t(key));
+    return h('div.dr-key', {},
+      h('label.dr-key-l', { for: 'drVnKey' }, t('dr.vn.label')),
+      h('div.dr-key-row', {}, input, save), msg, acts,
+      h('p.dr-key-note', { id: 'drVnNote' }, t('dr.vn.note')),
+      h('div.dr-key-links', {}, link('https://www.vieneu.io/#/developer?create=live', 'dr.vn.get'), link(t('dr.vn.docsUrl'), 'dr.vn.docs'), link('https://www.vieneu.io/', 'dr.vn.home')));
   }
 
   // ---------- nhà cung cấp AI qua API (generator/llm.mjs; chữ ở i18n.js 'llm.*') ----------
@@ -622,6 +667,7 @@
       else if (fix.cmd && it.id === 'ai') main.append(cmdBox(fix.cmd));
       if (fix.url && !fix.cmd) main.append(h('a.dr-link', { href: fix.url, target: '_blank', rel: 'noopener noreferrer' }, t('dr.open')));
     }
+    if (it.id === 'voice') main.append(vieneuForm(it.api));
     return li;
   }
 

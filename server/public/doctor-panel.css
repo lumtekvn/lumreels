@@ -62,6 +62,8 @@ dialog.dr-dlg { width: min(760px, calc(100vw - 16px)); }
 .dr-key-act .mini { min-height: 40px; font-size: 14px; }
 .dr-key-note { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); }
 .dr-key-note a { color: var(--accent); }
+.dr-key-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 4px; font-size: 14px; }
+.dr-key-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 .dr-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); flex: none; flex-wrap: wrap; }
 
 /* ---- thẻ Video đầu tiên ---- */

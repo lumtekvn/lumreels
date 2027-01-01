@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-s%E1%BA%B5n_s%C3%A0ng-111?style=for-the-badge">
+  <a href="https://x.com/lumtekvn"><img alt="Theo dõi @lumtekvn trên X" src="https://img.shields.io/badge/%40lumtekvn-000?style=for-the-badge&logo=x&logoColor=white"></a>
   <a href="https://zernio.link/nam-nguyen"><img alt="Đăng qua Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
@@ -50,9 +51,9 @@ Sau đó dán key Anthropic, hoặc dùng Claude Code hay model chạy trên má
 </p>
 
 <p align="center">
-  <b>Đối tác đăng bài: Zernio.</b> Đăng video đã dựng từ tab <b>Đăng</b> lên TikTok, YouTube, Facebook, X và nền tảng khác. Bọn mình đã đăng thử cả bốn qua LumReels.<br>
+  <b>Nhà tài trợ và đối tác đăng bài: Zernio.</b> Đăng video đã dựng từ tab <b>Đăng</b> lên TikTok, YouTube, Facebook, X và nền tảng khác. Bọn mình đã đăng thử cả bốn qua LumReels.<br>
   2 tài khoản kết nối đầu tiên miễn phí. Đăng lên X tính phí riêng theo từng lần gọi API, trừ vào số dư Zernio của bạn.<br>
-  <sub>Link Zernio trong README này là link giới thiệu (affiliate): Lumtek nhận hoa hồng nếu bạn trả phí qua link. Cách cài: <a href="#đăng-qua-zernio">Đăng qua Zernio</a>.</sub>
+  <sub>Zernio tài trợ LumReels. Link Zernio trong README này cũng là link giới thiệu (affiliate): Lumtek nhận hoa hồng nếu bạn trả phí qua link. Cách cài: <a href="#đăng-qua-zernio">Đăng qua Zernio</a>.</sub>
 </p>
 
 ---
@@ -187,7 +188,7 @@ Bấm **Xoá khoá trong app** thì quay về khoá ở mục 2 hoặc 3 (nếu 
 
 **AI miễn phí.** Muốn AI viết cảnh mới mà không trả tiền, Kiểm tra máy bày 3 đường cạnh nhau: Claude Code (gói Claude Pro/Max), khoá Anthropic (trả theo lượt), hoặc miễn phí: **Ollama** trên máy (tự dò `localhost:11434`, chọn model đã cài) hay model `:free` của **OpenRouter** (khoá miễn phí, khoảng 50 lượt/ngày). Model miễn phí viết cảnh yếu hơn Claude; cảnh lỗi thì bấm dựng lại hoặc dùng cảnh dựng sẵn.
 
-**Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Nhạc và tiếng động không cần cài gì thêm.
+**Giọng đọc** là tuỳ chọn: `pip install vieneu` (tiếng Việt), `pip install kokoro soundfile` (tiếng Anh), đều chạy trên máy; `pip install edge-tts` để dự phòng qua mạng. Không muốn cài Python hoặc máy yếu: [tạo khoá VieNeu API](https://www.vieneu.io/#/developer?create=live) rồi dán ở Kiểm tra máy → Giọng đọc (hoặc đặt `VIENEU_API_KEY`) để có thêm giọng Việt đọc qua mạng (`vnapi:<id>`); VieNeu tính tiền theo ký tự, và chỉ khi bạn chọn các giọng này (xem [tài liệu](https://docs.vieneu.io/vi/docs/cloud-api/quickstart), [vieneu.io](https://www.vieneu.io/)). Nhạc và tiếng động không cần cài gì thêm.
 
 ## Thử với agent của bạn
 
@@ -284,7 +285,7 @@ Agent: tool MCP `make_launch_video` (*"làm video ra mắt cho repo này"*).
 
 ## Đăng qua Zernio
 
-Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (đối tác đăng bài; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
+Đăng video đã dựng lên TikTok, Instagram Reels, YouTube Shorts và nền tảng khác qua [Zernio](https://zernio.link/nam-nguyen) (nhà tài trợ và đối tác đăng bài; 2 tài khoản kết nối đầu tiên miễn phí; đây là link giới thiệu, Lumtek nhận hoa hồng nếu bạn trả phí).
 
 1. [Tạo tài khoản Zernio](https://zernio.link/nam-nguyen), kết nối tài khoản mạng xã hội trên zernio.com, rồi tạo khoá API (Dashboard > API keys).
 2. Trong app mở tab **Đăng**, dán khoá (`sk_…` hoặc khoá giới hạn quyền `zrk_…`), bấm *Lưu và kiểm khoá*. Khoá được kiểm trước, dùng được mới lưu: dán nhầm khoá hỏng không đè khoá đang chạy. Khoá nằm ở `~/.lumreels/credentials.json` (hoặc đặt biến `ZERNIO_API_KEY`).
@@ -336,4 +337,4 @@ Video dài được render theo đoạn, chia theo các cảnh AI đã viết. �
 
 [MIT](LICENSE). Render bằng [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); font OFL. Repo không kèm video tham chiếu: mẫu nào cũng chỉ là bản mô tả phong cách bằng chữ, mọi chữ trên video lấy từ nội dung của bạn. Giấy phép bên thứ ba (GSAP không phải MIT): [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Làm bởi Lumtek · Việt Nam</sub></p>
+<p align="center"><sub>Làm bởi Lumtek · Việt Nam · <a href="https://x.com/lumtekvn">X @lumtekvn</a></sub></p>

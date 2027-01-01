@@ -9,6 +9,7 @@
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-a46bff?style=for-the-badge"></a>
   <img alt="Node 22+" src="https://img.shields.io/badge/node-22%2B-3c873a?style=for-the-badge&logo=node.js&logoColor=white">
   <img alt="MCP ready" src="https://img.shields.io/badge/MCP-ready-111?style=for-the-badge">
+  <a href="https://x.com/lumtekvn"><img alt="Follow @lumtekvn on X" src="https://img.shields.io/badge/%40lumtekvn-000?style=for-the-badge&logo=x&logoColor=white"></a>
   <a href="https://zernio.link/nam-nguyen"><img alt="Publish with Zernio" src="https://img.shields.io/badge/publish-Powered_by_Zernio-111?style=for-the-badge"></a>
   <a href="https://pahadiji.github.io/star-catcher/r/lumtekvn/lumreels/"><img alt="Star Catcher" src="https://pahadiji.github.io/star-catcher/badge/lumtekvn/lumreels/trending.svg"></a>
 </p>
@@ -50,9 +51,9 @@ Then paste an Anthropic key, or use Claude Code or a local model, and make your 
 </p>
 
 <p align="center">
-  <b>Publishing partner: Zernio.</b> Post finished videos from the <b>Publish</b> tab to TikTok, YouTube, Facebook, X and more. We test-posted to all four through LumReels.<br>
+  <b>Sponsored by Zernio, our publishing partner.</b> Post finished videos from the <b>Publish</b> tab to TikTok, YouTube, Facebook, X and more. We test-posted to all four through LumReels.<br>
   The first 2 connected accounts are free. Posting to X is billed separately, per API call, from your Zernio balance.<br>
-  <sub>Zernio links in this README are affiliate links: Lumtek earns a commission if you subscribe through them. Setup: <a href="#publish-with-zernio">Publish with Zernio</a>.</sub>
+  <sub>Zernio sponsors LumReels. Zernio links in this README are also affiliate links: Lumtek earns a commission if you subscribe through them. Setup: <a href="#publish-with-zernio">Publish with Zernio</a>.</sub>
 </p>
 
 ---
@@ -195,6 +196,8 @@ pip install vieneu             # Vietnamese voices, runs locally
 pip install edge-tts           # online fallback for both
 ```
 
+No Python, or a slow computer? [Create a VieNeu API key](https://www.vieneu.io/#/developer?create=live), then paste it in System check → Voice-over (or set `VIENEU_API_KEY`) to add online Vietnamese voices (`vnapi:<id>`). Billed per character by VieNeu, and only used when you pick one of those voices. See the [docs](https://docs.vieneu.io/docs/cloud-api/quickstart) or [vieneu.io](https://www.vieneu.io/).
+
 ## Try it with your agent
 
 ### Use it from your coding agent
@@ -288,7 +291,7 @@ Agents: MCP tool `make_launch_video` (*"make a launch video for this repo"*).
 
 ## Publish with Zernio
 
-Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our publishing partner; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
+Post a finished video to TikTok, Instagram Reels, YouTube Shorts and more through [Zernio](https://zernio.link/nam-nguyen) (our sponsor and publishing partner; the first 2 connected accounts are free; this is an affiliate link, so Lumtek gets a commission if you subscribe).
 
 1. [Create a Zernio account](https://zernio.link/nam-nguyen), connect your social accounts on zernio.com, then create an API key (Dashboard > API keys).
 2. In the app open the **Publish** tab, paste the key (`sk_…` or a restricted `zrk_…` key), press *Save and check key*. The key is checked first and only saved if it works, so a bad paste never replaces a working key. It stays in `~/.lumreels/credentials.json` (or set `ZERNIO_API_KEY`).
@@ -342,4 +345,4 @@ The detailed docs are in Vietnamese for now. Machine translation handles them we
 
 [MIT](LICENSE). Rendering by [HyperFrames](https://www.npmjs.com/package/hyperframes) (Apache-2.0); fonts under OFL; English TTS by [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). The repo ships no reference videos. Each style is only a written description, and all on-screen text comes from your content. Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<p align="center"><sub>Made by Lumtek · Vietnam</sub></p>
+<p align="center"><sub>Made by Lumtek · Vietnam · <a href="https://x.com/lumtekvn">X @lumtekvn</a></sub></p>

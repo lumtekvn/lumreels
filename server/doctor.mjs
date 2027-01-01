@@ -13,9 +13,10 @@ import path from 'node:path';
 import { ROOT, JOBS, listJobs } from '../generator/jobs.mjs';
 import { findClaude, spawnClaude } from '../generator/claude.mjs';
 import { applyKeyPriority, keyInfo } from '../generator/config.mjs';
-import { saveUserKey, removeUserKey, checkKey, cachedCheck, keyShapeOk, readUserKey, credFileRestricted } from '../generator/user-key.mjs';
+import { saveVieneuKey, removeVieneuKey, vieneuKeyShapeOk, saveUserKey, removeUserKey, checkKey, cachedCheck, keyShapeOk, readUserKey, credFileRestricted } from '../generator/user-key.mjs';
 import { publicLlm, saveProvider, removeProviderKey, testConnection, activeProviderId, LLMError, isProvider } from '../generator/llm.mjs';
 import { ttsAvailable } from '../engine/audio/prefs.mjs';
+import { vieneuApiInfo, checkVieneuKey, vieneuOrigin } from '../engine/audio/vieneu-api.mjs';
 import { findChrome } from '../engine/fontcheck.mjs';
 import { stripSecrets } from '../engine/sandbox.mjs';
 import { publicStarters } from '../generator/starters.mjs';
@@ -137,7 +138,8 @@ function checkVoice(refresh) {
   const t = ttsAvailable(refresh);
   const local = t.vieneu || t.kokoro;
   const engines = ['vieneu', 'kokoro', 'edge'].filter((k) => t[k]);
-  return { id: 'voice', level: 'optional', status: local ? 'ok' : t.edge ? 'warn' : 'off', value: engines.join(', ') || null, vieneu: t.vieneu, kokoro: t.kokoro, edge: t.edge, fix: t.vieneu ? (t.kokoro ? null : FIX.voiceEn) : FIX.voice };
+  const api = vieneuApiInfo();
+  return { id: 'voice', level: 'optional', status: local ? 'ok' : t.edge ? 'warn' : 'off', value: engines.join(', ') || null, vieneu: t.vieneu, kokoro: t.kokoro, edge: t.edge, api, fix: t.vieneu ? (t.kokoro ? null : FIX.voiceEn) : FIX.voice };
 }
 
 async function checkOllama() {
@@ -269,6 +271,35 @@ export async function handleDoctorRoute(req, res, p, url, { send, readBody, orig
     invalidateDoctor();
     console.log(`[doctor] kiểm khoá ${info.hint} (${info.source}): ${check.code}`);
     send(res, 200, { key: info, check });
+    return true;
+  }
+  // ---- khoá VieNeu API (giọng đọc qua mạng, tuỳ chọn) ----
+  //   POST   /api/doctor/vieneu   { key } → kiểm khoá (GET /balance, không tốn token) rồi MỚI lưu; khoá hỏng thì giữ khoá cũ
+  //   DELETE /api/doctor/vieneu           → xoá khoá đã lưu trong app
+  if (p === '/api/doctor/vieneu') {
+    if (!['POST', 'DELETE'].includes(req.method)) { send(res, 405, { error: 'method' }); return true; }
+    if (Date.now() - lastKeyOp < 1500) { send(res, 429, { error: 'Bấm chậm lại chút (cách nhau 2 giây)' }); return true; }
+    lastKeyOp = Date.now();
+    try {
+      if (req.method === 'DELETE') {
+        const removed = removeVieneuKey();
+        invalidateDoctor();
+        send(res, 200, { removed, api: vieneuApiInfo() });
+        return true;
+      }
+      const body = await readBody(req, 4096);
+      const k = typeof body.key === 'string' ? body.key.trim() : '';
+      if (!vieneuKeyShapeOk(k)) { send(res, 400, { error: 'Khoá VieNeu không đúng dạng: dán nguyên khoá bắt đầu bằng vn_sk_, không có dấu cách.', code: 'shape' }); return true; }
+      const check = await checkVieneuKey(k);
+      if (!check.valid) { send(res, check.valid === false ? 400 : 502, { error: check.valid === false ? 'VieNeu từ chối khoá này: sai hoặc đã thu hồi.' : 'Chưa kiểm được khoá với VieNeu, thử lại sau.', code: check.code }); return true; }
+      const saved = saveVieneuKey(k, vieneuOrigin());
+      invalidateDoctor();
+      console.log(`[doctor] lưu khoá VieNeu API ${saved.hint}`);
+      send(res, 200, { saved: true, restricted: saved.restricted, api: vieneuApiInfo() });
+    } catch (e) {
+      if (!CRED_ERR.has(e.code)) throw e;
+      send(res, e.code === 'restrict' ? 500 : 409, { error: e.message, code: e.code });
+    }
     return true;
   }
   // ---- nhà cung cấp AI (generator/llm.mjs) ----
